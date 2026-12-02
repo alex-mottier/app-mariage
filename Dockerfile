@@ -12,7 +12,10 @@ FROM ${COMPOSER_IMAGE} AS composer
 # ---------------------------------------------------------------- base
 FROM ${FRANKENPHP_IMAGE} AS base
 
-ENV PHP_OPCACHE_VALIDATE_TIMESTAMPS=1
+# Ne jamais suivre le public/hot de l'hôte (Vite de `composer dev`) : un conteneur sert toujours public/build.
+# Valeur par défaut de l'image, pour ne pas dépendre d'un .env.docker à jour.
+ENV PHP_OPCACHE_VALIDATE_TIMESTAMPS=1 \
+    VITE_HOT_FILE=/tmp/vite-hot-disabled
 
 RUN install-php-extensions pdo_pgsql pcntl intl zip bcmath gd opcache \
     && rm -rf /var/lib/apt/lists/*
