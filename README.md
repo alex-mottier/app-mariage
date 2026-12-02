@@ -10,7 +10,8 @@ Prérequis : Docker Desktop lancé. Un seul Dockerfile (cibles `dev` et `prod`) 
 make up        # crée .env.docker (APP_KEY générée), construit l'image, les assets et le bundle SSR, migre, démarre
 make trust     # une seule fois, par vous : installe la CA locale dans votre trousseau (voir ci-dessous)
 make seed      # données fictives (test@example.com / password), idempotent
-make test      # Pint + Larastan + Pest + ESLint/Prettier + tsc dans un conteneur jetable (SQLite en mémoire)
+make test      # Pint + Larastan 9 + Pest + Vite+ (lint, format) + tsc + types générés, dans un conteneur jetable (SQLite en mémoire)
+make test-pg   # Pest sur Postgres 19 (base dédiée app_mariage_test ; la base de dev n'est jamais touchée)
 make down      # arrête les conteneurs (données conservées) ; make reset supprime aussi les volumes
 make help      # toutes les cibles : logs, shell, reload, build, deps, job-test, up-prod...
 ```
@@ -45,7 +46,7 @@ pnpm build
 php artisan octane:start --server=frankenphp   # http://127.0.0.1:8000
 ```
 
-Prérequis : PHP 8.4+, Composer 2, Node 24+ (l'image Docker utilise Node 26 LTS), pnpm. Le premier `octane:start` télécharge le binaire FrankenPHP dans le dépôt (ignoré par git). `.env.example` met sessions et cache en `database` : il faut un Postgres 19 local (base et utilisateur de `DB_*`) puis `php artisan migrate`. Sans base, mettre `SESSION_DRIVER=file` et `CACHE_STORE=file` pour servir la page d'accueil. `composer types:check` peut dépasser la limite mémoire de 128 Mo du PHP de Herd : `make test` n'a pas ce défaut.
+Prérequis : PHP 8.4+, Composer 2, Node 24+ (l'image Docker utilise Node 26 LTS), pnpm 12 (version imposée par `packageManager` ; `corepack` ou `npm i -g pnpm@12.25.1`). Le premier `octane:start` télécharge le binaire FrankenPHP dans le dépôt (ignoré par git). `.env.example` met sessions et cache en `database` : il faut un Postgres 19 local (base et utilisateur de `DB_*`) puis `php artisan migrate`. Sans base, mettre `SESSION_DRIVER=file` et `CACHE_STORE=file` pour servir la page d'accueil. Sur l'hôte, lancer `pnpm build` avant `composer test` : les tests Feature rendent les pages Inertia et ont besoin de `public/build/manifest.json` (`make test` et la CI le font déjà).
 
 ## À faire par Alex : GitHub (tâche 3, dernier critère)
 

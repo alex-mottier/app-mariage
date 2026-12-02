@@ -17,19 +17,22 @@ Laravel 13, PHP 8.4+, Octane + **FrankenPHP (mode worker)**, Inertia 3, React 19
 ## Commandes
 
 ```bash
-composer install && pnpm install      # dépendances (scripts npm désactivés : .npmrc ignore-scripts)
+composer install && pnpm install      # dépendances (pnpm 12 : champ packageManager) (scripts npm désactivés : .npmrc ignore-scripts)
 cp .env.example .env && php artisan key:generate
 php artisan octane:start --server=frankenphp   # serveur worker (binaire ./frankenphp téléchargé par octane:install, ignoré par git)
 pnpm dev / pnpm build                  # Vite
-composer test                          # Pint (check) + Larastan + Pest
+composer test                          # Pint (check) + Larastan niveau 9 + Pest (suites Unit, Arch, Feature)
 composer lint                          # Pint (corrige)
-pnpm check / pnpm check:fix            # lint + format front
-pnpm types:check                       # tsc --noEmit
+composer ci:check                      # tout : pnpm check + types:check + types:fresh + composer test (= make test)
+pnpm check / pnpm check:fix            # Vite+ : oxlint + oxfmt (équivalent d'ESLint + Prettier, ADR 001)
+pnpm types:check                       # régénère Wayfinder (fichiers ignorés par git) puis tsc --noEmit ; sans build préalable
+composer types                         # régénère les types TS (laravel-data, resources/js/generated, versionnés) + Wayfinder
+composer types:fresh                   # échoue si resources/js/generated n'est pas à jour (relancer composer types, committer)
 php artisan boost:update && pnpm check:fix   # régénère guidelines/skills Laravel Boost, puis reformate CLAUDE.md
 ```
 
 Laravel Boost (dev) : serveur MCP `php artisan boost:mcp` (config locale `.mcp.json`, sans secret), skills dans `.claude/skills/`. `.mcp.json`, `.claude/` et `boost.json` sont ignorés par git : après un clone, relancer `php artisan boost:install --guidelines --skills --mcp` et ne garder que Claude Code. La section `<laravel-boost-guidelines>` en fin de ce fichier est générée : ne pas l'éditer à la main ; en cas de conflit, les règles du projet ci-dessus priment.
-Environnement Docker (même image que la prod, tâche 4) : `make up` (démarre tout, migrations incluses) / `make down` / `make test` (ci:check en conteneur) / `make seed` (données fictives) / `make job-test` / `make help`. URL : `https://app.mariage.localhost:8443`, `https://admin.mariage.localhost:8443`, `https://<slug>.invites.localhost:8443` ; hôtes et ports viennent de `.env.docker` (copié de `.env.docker.example`). Détail : README.
+Environnement Docker (même image que la prod, tâche 4) : `make up` (démarre tout, migrations incluses) / `make down` / `make test` (ci:check en conteneur, SQLite) / `make test-pg` (Pest sur Postgres 19, base `app_mariage_test`) / `make seed` (données fictives) / `make job-test` / `make help`. URL : `https://app.mariage.localhost:8443`, `https://admin.mariage.localhost:8443`, `https://<slug>.invites.localhost:8443` ; hôtes et ports viennent de `.env.docker` (copié de `.env.docker.example`). Détail : README.
 
 ## Frontières de domaines
 
