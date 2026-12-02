@@ -16,7 +16,13 @@ cp -R "$dir/." "$before/"
 # unnoticed: start from an empty directory to force a full regeneration.
 find "$dir" -type f -delete
 
-php artisan typescript:transform --no-interaction --quiet
+if ! php artisan typescript:transform --no-interaction --quiet; then
+    # Put the previous files back so a failed run never leaves the directory empty.
+    find "$dir" -type f -delete
+    cp -R "$before/." "$dir/"
+    echo "TypeScript type generation failed; $dir restored." >&2
+    exit 1
+fi
 
 if ! diff -ru "$before" "$dir"; then
     echo >&2
