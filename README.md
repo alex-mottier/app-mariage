@@ -2,7 +2,41 @@
 
 Voir `CLAUDE.md` (règles, commandes, sécurité) et `docs/adr/` (décisions d'architecture).
 
-## Démarrage local
+## Démarrage local (Docker, conditions de prod)
+
+Prérequis : Docker Desktop lancé. Un seul Dockerfile (cibles `dev` et `prod`) produit l'image commune à `app`, `worker` et `ssr` (ADR 004).
+
+```bash
+make up        # crée .env.docker (APP_KEY générée), construit l'image, les assets et le bundle SSR, migre, démarre
+make trust     # une seule fois, par vous : installe la CA locale dans votre trousseau (voir ci-dessous)
+make seed      # données fictives (test@example.com / password), idempotent
+make test      # Pint + Larastan + Pest + ESLint/Prettier + tsc dans un conteneur jetable (SQLite en mémoire)
+make down      # arrête les conteneurs (données conservées) ; make reset supprime aussi les volumes
+make help      # toutes les cibles : logs, shell, reload, build, deps, job-test, up-prod...
+```
+
+| Service              | URL locale (par défaut)                                                                        |
+| -------------------- | ---------------------------------------------------------------------------------------------- |
+| Back-office          | https://app.mariage.localhost:8443                                                             |
+| Admin plateforme     | https://admin.mariage.localhost:8443                                                           |
+| Sites invités        | https://`<slug>`.invites.localhost:8443 (ex. `demo`)                                           |
+| Mailpit (e-mails)    | http://localhost:8025 (SMTP 1025)                                                              |
+| MinIO (console / S3) | http://localhost:9001 / http://localhost:9000                                                  |
+| PostgreSQL 19        | `localhost:5433` (base `app_mariage`, utilisateur `app`, mot de passe fictif de `.env.docker`) |
+
+- **Ports** : 443, 80 et 5432 sont pris par Herd et Postgres Homebrew sur ce Mac ; HTTPS est donc sur **8443** et Postgres sur **5433**. Tout est dans `.env.docker` (`HTTPS_PORT`, `POSTGRES_HOST_PORT`...) : si Herd est coupé, mettre `HTTPS_PORT=443` et `APP_URL` en conséquence. Aucun nom d'hôte n'est en dur : `APP_HOST`, `ADMIN_HOST` et `GUEST_DOMAIN` (Caddyfile, Laravel et Compose les lisent là). `*.localhost` se résout vers 127.0.0.1 dans les navigateurs sans configuration.
+- **Toujours actif** : tous les services sont en `restart: unless-stopped`. Ils redémarrent avec Docker Desktop (activer « Start Docker Desktop when you sign in »). Pas besoin de relancer `make up`.
+- **HTTPS** : Caddy (dans FrankenPHP) signe avec sa CA locale. `make trust` copie `root.crt` depuis le conteneur et l'ajoute à votre trousseau de session (`security add-trusted-cert`, sans sudo, macOS demande confirmation) ; `make untrust` la retire. Firefox a son propre magasin : importer `docker/.local/caddy-root.crt`. Sans `make trust`, le navigateur affiche un avertissement ; avec curl : `curl --cacert docker/.local/caddy-root.crt https://app.mariage.localhost:8443/`.
+- **Code monté** (cible `dev`) : `vendor` et `node_modules` vivent dans des volumes Docker (binaires Linux). Après une modification PHP, `make reload` (Octane garde le code en mémoire) ; après une modification front, `make build` ; après un changement de lockfile, `make deps`.
+- **Cible prod** : `make up-prod` remplace app, worker et ssr par l'image autonome (sans montage, sans Composer ni pnpm, assets et SSR dans l'image, utilisateur non root, `APP_ENV=production` et `APP_DEBUG=false` imposés par `compose.prod.yaml`), comme en JD. Mêmes ports ; `make up` revient à la cible dev.
+- **Vite de l'hôte** : `VITE_HOT_FILE` (dans `.env.docker`) pointe vers un fichier inexistant : un `composer dev` lancé sur l'hôte ne détourne jamais les assets du conteneur, qui sert toujours `/build/…`.
+- **Fichier `.env` vide** : `make env` crée un `.env` vide s'il manque (point de montage du masque). Sur un clone neuf, `cp .env.example .env` l'écrase sans problème.
+- **Job de test** : `make job-test` envoie un job (`app:queue-smoke-test`) et affiche la ligne de log émise par le conteneur `worker`.
+- **Journaux** : `make logs` (ou `make logs s=worker`). Le proxy ne journalise jamais `/i/*`, ni les query strings, `Referer` ou cookies (S2). Rotation Docker : 5 fichiers de 10 Mo.
+- **Secrets** : `.env.docker` est ignoré par git ; il ne contient que des valeurs de développement fictives. Le `.env` de Laravel n'est pas lu par Docker (masqué dans le conteneur).
+- **Images** : épinglées par tag précis et digest (FrankenPHP 1.14.0 / PHP 8.5, Node 26 LTS, Postgres 19.0, Mailpit 1.34.1, aws-cli 2.43.2, Composer 2.11.3). MinIO n'a plus d'image officielle depuis octobre 2025 : `docker/minio/Dockerfile` compile le tag officiel `RELEASE.2025-10-15T17-29-55Z` depuis les sources (local seulement).
+
+### Sans Docker (Herd ou serveur PHP local)
 
 ```bash
 composer install && pnpm install
@@ -11,9 +45,7 @@ pnpm build
 php artisan octane:start --server=frankenphp   # http://127.0.0.1:8000
 ```
 
-Prérequis : PHP 8.4+, Composer 2, Node 22+, pnpm. Le premier `octane:start` (ou `octane:install --server=frankenphp`) télécharge le binaire FrankenPHP dans le dépôt (ignoré par git).
-
-La page d'accueil ne demande pas de base : `.env.example` stocke sessions et cache en fichiers. Pour les pages qui lisent la base (connexion, inscription), il faut un Postgres 17 local avec la base et l'utilisateur de `DB_*` dans `.env`, puis `php artisan migrate`. L'environnement Docker complet (Postgres compris) arrive avec la tâche 4 ; sessions et cache repasseront alors en `database`.
+Prérequis : PHP 8.4+, Composer 2, Node 24+ (l'image Docker utilise Node 26 LTS), pnpm. Le premier `octane:start` télécharge le binaire FrankenPHP dans le dépôt (ignoré par git). `.env.example` met sessions et cache en `database` : il faut un Postgres 19 local (base et utilisateur de `DB_*`) puis `php artisan migrate`. Sans base, mettre `SESSION_DRIVER=file` et `CACHE_STORE=file` pour servir la page d'accueil. `composer types:check` peut dépasser la limite mémoire de 128 Mo du PHP de Herd : `make test` n'a pas ce défaut.
 
 ## À faire par Alex : GitHub (tâche 3, dernier critère)
 

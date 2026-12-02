@@ -1,0 +1,18 @@
+# Surcharge de `make up-prod` : conditions de production (image autonome, sans montage de code).
+# `environment` l'emporte sur `env_file` : .env.docker (APP_ENV=local, APP_DEBUG=true) ne s'applique pas ici.
+x-prod-env: &prod-env
+    environment:
+        APP_ENV: production
+        APP_DEBUG: 'false'
+        LOG_LEVEL: warning
+
+services:
+    app:
+        <<: *prod-env
+        environment:
+            APP_ENV: production
+            APP_DEBUG: 'false'
+            LOG_LEVEL: warning
+            RUN_MIGRATIONS: 'true'
+    worker: *prod-env
+    ssr: *prod-env

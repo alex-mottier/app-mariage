@@ -1,0 +1,110 @@
+# Environnement local Docker (tâche 4). Tout passe par `.env.docker` (jamais par le `.env` de Laravel).
+# Prérequis : Docker Desktop lancé. `make help` liste les cibles.
+
+SHELL := /bin/bash
+COMPOSE := docker compose --env-file .env.docker
+# Charge les variables d'hôtes et de ports pour l'affichage des URL.
+-include .env.docker
+# Services à attendre (minio-init est un job qui s'arrête).
+SERVICES := app worker ssr postgres mailpit minio
+
+.DEFAULT_GOAL := help
+.PHONY: help env assets up up-prod down reset ps logs shell test seed migrate deps build reload job-test urls trust untrust
+
+help: ## Liste les cibles
+	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  make %-10s %s\n", $$1, $$2}'
+
+env: ## Crée .env.docker (avec une APP_KEY générée) s'il n'existe pas
+	@# Point de montage du masque docker/empty.env : on le crée nous-mêmes (vide) pour qu'il ne soit pas créé par Docker.
+	@[ -e .env ] || touch .env
+	@if [ ! -f .env.docker ]; then \
+		cp .env.docker.example .env.docker; \
+		key="base64:$$(openssl rand -base64 32)"; \
+		sed -i.bak "s|^APP_KEY=.*|APP_KEY=$$key|" .env.docker && rm -f .env.docker.bak; \
+		echo "Créé .env.docker (APP_KEY générée)."; \
+	fi
+
+assets: env ## Construit les assets Vite + le bundle SSR s'ils manquent (cible dev)
+	@if [ ! -f public/build/manifest.json ] || [ ! -d bootstrap/ssr ]; then \
+		$(COMPOSE) run --rm --no-deps -e RUN_MIGRATIONS=false app pnpm build:ssr; \
+	fi
+
+up: env ## Démarre tout (build de l'image, migrations, assets) ; services en restart: unless-stopped
+	$(COMPOSE) build
+	$(MAKE) assets
+	$(COMPOSE) up -d --wait $(SERVICES)
+	$(COMPOSE) up -d minio-init
+	@$(MAKE) --no-print-directory urls
+
+up-prod: env ## Essai de la cible prod (image autonome, sans montage), sur les mêmes ports
+	APP_TARGET=prod $(COMPOSE) -f compose.yaml -f compose.prod.yaml up -d --build --wait $(SERVICES)
+
+down: ## Arrête et supprime les conteneurs (les données restent dans les volumes)
+	$(COMPOSE) down
+
+reset: ## DESTRUCTIF (confirmation) : supprime aussi les volumes (base, MinIO, CA locale : refaire make trust)
+	@read -r -p "Supprimer base, fichiers MinIO et CA locale ? Tapez 'oui' : " answer; [ "$$answer" = "oui" ] || { echo "Annulé."; exit 1; }
+	$(COMPOSE) down -v
+
+ps: ## État des services
+	$(COMPOSE) ps
+
+logs: ## Journaux en continu (make logs s=worker pour un seul service)
+	$(COMPOSE) logs -f --tail=50 $(s)
+
+shell: ## Shell dans le conteneur app
+	$(COMPOSE) exec app bash
+
+# Les variables de phpunit.xml ne l'emportent pas sur celles du conteneur ($_SERVER) : on les impose ici,
+# sinon RefreshDatabase viderait la base de développement.
+TEST_ENV := -e APP_ENV=testing -e DB_CONNECTION=sqlite -e DB_DATABASE=:memory: -e DB_URL= -e CACHE_STORE=array \
+	-e SESSION_DRIVER=array -e QUEUE_CONNECTION=sync -e MAIL_MAILER=array -e BROADCAST_CONNECTION=null \
+	-e BCRYPT_ROUNDS=4 -e APP_MAINTENANCE_DRIVER=file
+
+test: env ## Pint + Larastan + Pest + ESLint/Prettier + tsc, dans un conteneur jetable (SQLite en mémoire)
+	$(COMPOSE) run --rm --no-deps -e RUN_MIGRATIONS=false $(TEST_ENV) app composer ci:check
+
+seed: ## Données fictives de développement (idempotent)
+	$(COMPOSE) exec app php artisan db:seed --force
+
+migrate: ## Applique les migrations
+	$(COMPOSE) exec app php artisan migrate --force
+
+deps: ## Réinstalle composer et pnpm dans les volumes (après un changement de lockfile)
+	$(COMPOSE) run --rm --no-deps -e RUN_MIGRATIONS=false app sh -c 'composer install && pnpm install --frozen-lockfile'
+
+build: ## Reconstruit assets + SSR puis recharge (après un changement front)
+	$(COMPOSE) run --rm --no-deps -e RUN_MIGRATIONS=false app pnpm build:ssr
+	$(MAKE) --no-print-directory reload
+
+reload: ## Recharge Octane et redémarre worker et ssr (après un changement de code PHP)
+	$(COMPOSE) exec app php artisan octane:reload
+	$(COMPOSE) restart worker ssr
+
+job-test: ## Envoie un job de test et affiche la ligne de log du worker
+	@ref=$$($(COMPOSE) exec -T app php artisan app:queue-smoke-test | awk '{print $$NF}'); \
+	echo "Job $$ref envoyé, attente du worker..."; \
+	for i in $$(seq 1 20); do \
+		if $(COMPOSE) logs --no-log-prefix worker 2>&1 | grep -F "$$ref" | grep -q "processed"; then \
+			$(COMPOSE) logs worker 2>&1 | grep -F "$$ref" | tail -3; exit 0; fi; \
+		sleep 1; done; \
+	echo "Aucun log du worker pour $$ref" >&2; exit 1
+
+urls: ## Affiche les URL locales
+	@echo "Back-office  https://$(APP_HOST):$(HTTPS_PORT)"
+	@echo "Admin        https://$(ADMIN_HOST):$(HTTPS_PORT)"
+	@echo "Site invité  https://<slug>.$(GUEST_DOMAIN):$(HTTPS_PORT)  (ex. https://demo.$(GUEST_DOMAIN):$(HTTPS_PORT))"
+	@echo "Mailpit      http://localhost:$(MAILPIT_UI_PORT)"
+	@echo "MinIO        http://localhost:$(MINIO_CONSOLE_PORT)  (S3 : http://localhost:$(MINIO_API_PORT))"
+	@echo "Postgres     localhost:$(POSTGRES_HOST_PORT)  (base $(DB_DATABASE), utilisateur $(DB_USERNAME))"
+
+# Installe la CA locale de Caddy dans le trousseau de session (login) : sans sudo, macOS demande
+# la confirmation de l'utilisateur. À lancer par la personne qui possède le Mac, jamais par un agent.
+trust: ## Installe la CA locale dans votre trousseau (macOS ; Firefox : importer docker/.local/caddy-root.crt)
+	@mkdir -p docker/.local
+	$(COMPOSE) cp app:/data/caddy/pki/authorities/local/root.crt docker/.local/caddy-root.crt
+	security add-trusted-cert -r trustRoot -k "$$HOME/Library/Keychains/login.keychain-db" docker/.local/caddy-root.crt
+	@echo "CA installée. Redémarrez le navigateur si besoin."
+
+untrust: ## Retire la CA locale du trousseau
+	security delete-certificate -c "Caddy Local Authority" "$$HOME/Library/Keychains/login.keychain-db"

@@ -12,7 +12,7 @@ SaaS multi-mariages : site invité personnalisé, invitations par QR, RSVP par �
 
 ## Stack
 
-Laravel 13, PHP 8.4+, Octane + **FrankenPHP (mode worker)**, Inertia 3, React 19 + TypeScript, Tailwind 4, shadcn/ui, PostgreSQL 17, queues `database`, S3 privé (MinIO en local), Pest, Larastan, Pint, ESLint/Prettier. Détail : `docs/adr/001-stack.md`.
+Laravel 13, PHP 8.4+, Octane + **FrankenPHP (mode worker)**, Inertia 3, React 19 + TypeScript, Tailwind 4, shadcn/ui, PostgreSQL 19, queues `database`, S3 privé (MinIO en local), Pest, Larastan, Pint, ESLint/Prettier. Détail : `docs/adr/001-stack.md`.
 
 ## Commandes
 
@@ -29,7 +29,7 @@ php artisan boost:update && pnpm check:fix   # régénère guidelines/skills Lar
 ```
 
 Laravel Boost (dev) : serveur MCP `php artisan boost:mcp` (config locale `.mcp.json`, sans secret), skills dans `.claude/skills/`. `.mcp.json`, `.claude/` et `boost.json` sont ignorés par git : après un clone, relancer `php artisan boost:install --guidelines --skills --mcp` et ne garder que Claude Code. La section `<laravel-boost-guidelines>` en fin de ce fichier est générée : ne pas l'éditer à la main ; en cas de conflit, les règles du projet ci-dessus priment.
-Les cibles `make up / down / test / seed` (Docker, même image que la prod) arrivent avec la tâche 4. Domaines locaux prévus : `app.mariage.localhost`, `admin.mariage.localhost`, `<slug>.invites.localhost` (HTTPS).
+Environnement Docker (même image que la prod, tâche 4) : `make up` (démarre tout, migrations incluses) / `make down` / `make test` (ci:check en conteneur) / `make seed` (données fictives) / `make job-test` / `make help`. URL : `https://app.mariage.localhost:8443`, `https://admin.mariage.localhost:8443`, `https://<slug>.invites.localhost:8443` ; hôtes et ports viennent de `.env.docker` (copié de `.env.docker.example`). Détail : README.
 
 ## Frontières de domaines
 
