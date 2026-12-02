@@ -12,7 +12,7 @@ SaaS multi-mariages : site invité personnalisé, invitations par QR, RSVP par �
 
 ## Stack
 
-Laravel 13, PHP 8.4+, Octane + **FrankenPHP (mode worker)**, Inertia 3, React 19 + TypeScript, Tailwind 4, shadcn/ui, PostgreSQL 17, queues `database`, S3 privé (MinIO en local), Pest, Larastan, Pint, ESLint/Prettier. Détail : `docs/adr/001-stack.md`.
+Laravel 13, PHP 8.4+, Octane + **FrankenPHP (mode worker)**, Inertia 3, React 19 + TypeScript, Tailwind 4, shadcn/ui, PostgreSQL 19, queues `database`, S3 privé (MinIO en local), Pest, Larastan, Pint, ESLint/Prettier. Détail : `docs/adr/001-stack.md`.
 
 ## Commandes
 

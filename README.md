@@ -22,7 +22,7 @@ make help      # toutes les cibles : logs, shell, reload, build, deps, job-test,
 | Sites invités        | https://`<slug>`.invites.localhost:8443 (ex. `demo`)                                           |
 | Mailpit (e-mails)    | http://localhost:8025 (SMTP 1025)                                                              |
 | MinIO (console / S3) | http://localhost:9001 / http://localhost:9000                                                  |
-| PostgreSQL 17        | `localhost:5433` (base `app_mariage`, utilisateur `app`, mot de passe fictif de `.env.docker`) |
+| PostgreSQL 19        | `localhost:5433` (base `app_mariage`, utilisateur `app`, mot de passe fictif de `.env.docker`) |
 
 - **Ports** : 443, 80 et 5432 sont pris par Herd et Postgres Homebrew sur ce Mac ; HTTPS est donc sur **8443** et Postgres sur **5433**. Tout est dans `.env.docker` (`HTTPS_PORT`, `POSTGRES_HOST_PORT`...) : si Herd est coupé, mettre `HTTPS_PORT=443` et `APP_URL` en conséquence. Aucun nom d'hôte n'est en dur : `APP_HOST`, `ADMIN_HOST` et `GUEST_DOMAIN` (Caddyfile, Laravel et Compose les lisent là). `*.localhost` se résout vers 127.0.0.1 dans les navigateurs sans configuration.
 - **Toujours actif** : tous les services sont en `restart: unless-stopped`. Ils redémarrent avec Docker Desktop (activer « Start Docker Desktop when you sign in »). Pas besoin de relancer `make up`.
@@ -32,7 +32,7 @@ make help      # toutes les cibles : logs, shell, reload, build, deps, job-test,
 - **Job de test** : `make job-test` envoie un job (`app:queue-smoke-test`) et affiche la ligne de log émise par le conteneur `worker`.
 - **Journaux** : `make logs` (ou `make logs s=worker`). Le proxy ne journalise jamais `/i/*`, ni les query strings, `Referer` ou cookies (S2). Rotation Docker : 5 fichiers de 10 Mo.
 - **Secrets** : `.env.docker` est ignoré par git ; il ne contient que des valeurs de développement fictives. Le `.env` de Laravel n'est pas lu par Docker (masqué dans le conteneur).
-- **Images** : épinglées par tag précis et digest (FrankenPHP 1.14.0 / PHP 8.5, Node 26 LTS, Postgres 17.12, Mailpit 1.34.1, aws-cli 2.43.2, Composer 2.11.3). MinIO n'a plus d'image officielle depuis octobre 2025 : `docker/minio/Dockerfile` compile le tag officiel `RELEASE.2025-10-15T17-29-55Z` depuis les sources (local seulement).
+- **Images** : épinglées par tag précis et digest (FrankenPHP 1.14.0 / PHP 8.5, Node 26 LTS, Postgres 19.0, Mailpit 1.34.1, aws-cli 2.43.2, Composer 2.11.3). MinIO n'a plus d'image officielle depuis octobre 2025 : `docker/minio/Dockerfile` compile le tag officiel `RELEASE.2025-10-15T17-29-55Z` depuis les sources (local seulement).
 
 ### Sans Docker (Herd ou serveur PHP local)
 
@@ -43,7 +43,7 @@ pnpm build
 php artisan octane:start --server=frankenphp   # http://127.0.0.1:8000
 ```
 
-Prérequis : PHP 8.4+, Composer 2, Node 22+, pnpm. Le premier `octane:start` télécharge le binaire FrankenPHP dans le dépôt (ignoré par git). `.env.example` met sessions et cache en `database` : il faut un Postgres 17 local (base et utilisateur de `DB_*`) puis `php artisan migrate`. Sans base, mettre `SESSION_DRIVER=file` et `CACHE_STORE=file` pour servir la page d'accueil. `composer types:check` peut dépasser la limite mémoire de 128 Mo du PHP de Herd : `make test` n'a pas ce défaut.
+Prérequis : PHP 8.4+, Composer 2, Node 22+, pnpm. Le premier `octane:start` télécharge le binaire FrankenPHP dans le dépôt (ignoré par git). `.env.example` met sessions et cache en `database` : il faut un Postgres 19 local (base et utilisateur de `DB_*`) puis `php artisan migrate`. Sans base, mettre `SESSION_DRIVER=file` et `CACHE_STORE=file` pour servir la page d'accueil. `composer types:check` peut dépasser la limite mémoire de 128 Mo du PHP de Herd : `make test` n'a pas ce défaut.
 
 ## À faire par Alex : GitHub (tâche 3, dernier critère)
 
