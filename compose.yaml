@@ -99,6 +99,8 @@ services:
     # Le bucket applicatif et le bucket de tests (`<bucket>-test`, utilisé par `make test`) sont créés au démarrage
     # (S3_BUCKET) ; ils restent privés : seules les clés AWS_* y accèdent. Télémétrie coupée, WebDAV, Iceberg et Lance
     # désactivés. API S3 sur 8333, console d'administration sur 12535 (sans mot de passe : hôte 127.0.0.1 seulement).
+    # Le processus weed tourne déjà en utilisateur `seaweed` (uid 1000) : l'entrypoint démarre en root seulement pour
+    # chown /data puis rend la main (su-exec). Le healthcheck attend aussi que les buckets existent (filer, port 8888).
     s3:
         image: chrislusf/seaweedfs:4.56@sha256:01e431db4f26c46be5c9a038e52931e7a067066b4d1fa3cbf08f720481f8466d
         restart: unless-stopped
@@ -123,7 +125,7 @@ services:
             test:
                 [
                     'CMD-SHELL',
-                    'curl -fs http://127.0.0.1:8333/healthz >/dev/null',
+                    'curl -fs http://127.0.0.1:8333/healthz >/dev/null && for b in $$(echo "$$S3_BUCKET" | tr "," " "); do curl -fs "http://127.0.0.1:8888/buckets/$$b/" >/dev/null || exit 1; done',
                 ]
             interval: 5s
             retries: 12
