@@ -1,0 +1,23 @@
+#!/bin/sh
+# Fails when the committed TypeScript types generated from PHP (laravel-data, enums) are stale.
+# Regenerates into resources/js/generated, then compares with the copy taken before. The regenerated
+# files stay in place so the fix is simply to commit them (or run `composer types`).
+# Wayfinder output (routes, actions) is not versioned: `pnpm types:check` regenerates it every time.
+set -eu
+
+dir=resources/js/generated
+before=$(mktemp -d)
+trap 'rm -rf "$before"' EXIT
+
+mkdir -p "$dir"
+cp -R "$dir/." "$before/"
+
+php artisan typescript:transform --no-interaction --quiet
+
+if ! diff -ru "$before" "$dir"; then
+    echo >&2
+    echo "Generated TypeScript types are out of date: run 'composer types' and commit $dir." >&2
+    exit 1
+fi
+
+echo "Generated TypeScript types are up to date."
