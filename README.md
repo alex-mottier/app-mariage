@@ -16,14 +16,14 @@ make down      # arrête les conteneurs (données conservées) ; make reset supp
 make help      # toutes les cibles : logs, shell, reload, build, deps, job-test, up-prod...
 ```
 
-| Service              | URL locale (par défaut)                                                                        |
-| -------------------- | ---------------------------------------------------------------------------------------------- |
-| Back-office          | https://app.mariage.localhost:8443                                                             |
-| Admin plateforme     | https://admin.mariage.localhost:8443                                                           |
-| Sites invités        | https://`<slug>`.invites.localhost:8443 (ex. `demo`)                                           |
-| Mailpit (e-mails)    | http://localhost:8025 (SMTP 1025)                                                              |
-| MinIO (console / S3) | http://localhost:9001 / http://localhost:9000                                                  |
-| PostgreSQL 19        | `localhost:5433` (base `app_mariage`, utilisateur `app`, mot de passe fictif de `.env.docker`) |
+| Service                     | URL locale (par défaut)                                                                        |
+| --------------------------- | ---------------------------------------------------------------------------------------------- |
+| Back-office                 | https://app.mariage.localhost:8443                                                             |
+| Admin plateforme            | https://admin.mariage.localhost:8443                                                           |
+| Sites invités               | https://`<slug>`.invites.localhost:8443 (ex. `demo`)                                           |
+| Mailpit (e-mails)           | http://localhost:8025 (SMTP 1025)                                                              |
+| Stockage S3 (console / API) | http://localhost:12535 / http://localhost:8333 (SeaweedFS, bucket privé `app-mariage-local`)   |
+| PostgreSQL 19               | `localhost:5433` (base `app_mariage`, utilisateur `app`, mot de passe fictif de `.env.docker`) |
 
 - **Ports** : 443, 80 et 5432 sont pris par Herd et Postgres Homebrew sur ce Mac ; HTTPS est donc sur **8443** et Postgres sur **5433**. Tout est dans `.env.docker` (`HTTPS_PORT`, `POSTGRES_HOST_PORT`...) : si Herd est coupé, mettre `HTTPS_PORT=443` et `APP_URL` en conséquence. Aucun nom d'hôte n'est en dur : `APP_HOST`, `ADMIN_HOST` et `GUEST_DOMAIN` (Caddyfile, Laravel et Compose les lisent là). `*.localhost` se résout vers 127.0.0.1 dans les navigateurs sans configuration.
 - **Toujours actif** : tous les services sont en `restart: unless-stopped`. Ils redémarrent avec Docker Desktop (activer « Start Docker Desktop when you sign in »). Pas besoin de relancer `make up`.
@@ -35,7 +35,7 @@ make help      # toutes les cibles : logs, shell, reload, build, deps, job-test,
 - **Job de test** : `make job-test` envoie un job (`app:queue-smoke-test`) et affiche la ligne de log émise par le conteneur `worker`.
 - **Journaux** : `make logs` (ou `make logs s=worker`). Le proxy ne journalise jamais `/i/*`, ni les query strings, `Referer` ou cookies (S2). Rotation Docker : 5 fichiers de 10 Mo.
 - **Secrets** : `.env.docker` est ignoré par git ; il ne contient que des valeurs de développement fictives. Le `.env` de Laravel n'est pas lu par Docker (masqué dans le conteneur).
-- **Images** : épinglées par tag précis et digest (FrankenPHP 1.14.0 / PHP 8.5, Node 26 LTS, Postgres 19.0, Mailpit 1.34.1, aws-cli 2.43.2, Composer 2.11.3). MinIO n'a plus d'image officielle depuis octobre 2025 : `docker/minio/Dockerfile` compile le tag officiel `RELEASE.2025-10-15T17-29-55Z` depuis les sources (local seulement).
+- **Images** : épinglées par tag précis et digest (FrankenPHP 1.14.0 / PHP 8.5, Node 26 LTS, Postgres 19.0, Mailpit 1.34.1, Composer 2.11.3). Le stockage S3 local est **SeaweedFS 4.56** (image officielle `chrislusf/seaweedfs`, service `s3`) : MinIO n'a plus d'image officielle ni de correctifs (ADR 006). Les buckets `app-mariage-local` et `app-mariage-local-test` (tests) sont créés au démarrage et restent privés ; la télémétrie est coupée. `make test` et `make test-pg` exécutent le test de contrat `tests/Feature/Storage/S3StorageTest.php` contre ce service (bucket `-test`) ; il est sauté tout seul si le S3 est injoignable (CI GitHub, Herd).
 
 ### Sans Docker (Herd ou serveur PHP local)
 

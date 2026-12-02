@@ -5,11 +5,10 @@ SHELL := /bin/bash
 COMPOSE := docker compose --env-file .env.docker
 # Charge les variables d'hôtes et de ports pour l'affichage des URL.
 -include .env.docker
-# Services à attendre (minio-init est un job qui s'arrête).
-SERVICES := app worker ssr postgres mailpit minio
+SERVICES := app worker ssr postgres mailpit s3
 
 .DEFAULT_GOAL := help
-.PHONY: help env assets up up-prod down reset ps logs shell test test-pg seed migrate deps build reload job-test urls trust untrust
+.PHONY: check-bucket help env assets up up-prod down reset ps logs shell test test-pg seed migrate deps build reload job-test urls trust untrust
 
 help: ## Liste les cibles
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  make %-10s %s\n", $$1, $$2}'
@@ -33,7 +32,6 @@ up: env ## Démarre tout (build de l'image, migrations, assets) ; services en re
 	$(COMPOSE) build
 	$(MAKE) assets
 	$(COMPOSE) up -d --wait $(SERVICES)
-	$(COMPOSE) up -d minio-init
 	@$(MAKE) --no-print-directory urls
 
 up-prod: env ## Essai de la cible prod (image autonome, sans montage), sur les mêmes ports
@@ -42,8 +40,8 @@ up-prod: env ## Essai de la cible prod (image autonome, sans montage), sur les m
 down: ## Arrête et supprime les conteneurs (les données restent dans les volumes)
 	$(COMPOSE) down
 
-reset: ## DESTRUCTIF (confirmation) : supprime aussi les volumes (base, MinIO, CA locale : refaire make trust)
-	@read -r -p "Supprimer base, fichiers MinIO et CA locale ? Tapez 'oui' : " answer; [ "$$answer" = "oui" ] || { echo "Annulé."; exit 1; }
+reset: ## DESTRUCTIF (confirmation) : supprime aussi les volumes (base, fichiers S3, CA locale : refaire make trust)
+	@read -r -p "Supprimer base, fichiers S3 et CA locale ? Tapez 'oui' : " answer; [ "$$answer" = "oui" ] || { echo "Annulé."; exit 1; }
 	$(COMPOSE) down -v
 
 ps: ## État des services
@@ -59,16 +57,22 @@ shell: ## Shell dans le conteneur app
 # sinon RefreshDatabase viderait la base de développement.
 TEST_ENV_COMMON := -e APP_ENV=testing -e DB_URL= -e CACHE_STORE=array -e SESSION_DRIVER=array \
 	-e QUEUE_CONNECTION=sync -e MAIL_MAILER=array -e BROADCAST_CONNECTION=null -e BCRYPT_ROUNDS=4 \
-	-e APP_MAINTENANCE_DRIVER=file
+	-e APP_MAINTENANCE_DRIVER=file -e AWS_BUCKET=$(AWS_BUCKET)-test \
+	-e S3_REQUIRE_VERSIONING=true
 TEST_ENV := $(TEST_ENV_COMMON) -e DB_CONNECTION=sqlite -e DB_DATABASE=:memory:
+# Les tests S3 utilisent le bucket `<AWS_BUCKET>-test` (créé par le service s3), jamais le bucket de développement.
 # Base dédiée aux tests Postgres : le garde-fou de tests/TestCase.php exige un nom en _test.
 TEST_DB := $(DB_DATABASE)_test
 
-test: env ## Pint + Larastan + Pest + lint front + tsc + types générés, dans un conteneur jetable (SQLite en mémoire)
+check-bucket:
+	@grep -qE '^AWS_BUCKET=.+' .env.docker || { echo "AWS_BUCKET est vide dans .env.docker : le bucket de tests serait « -test »." >&2; exit 1; }
+
+test: env check-bucket ## Pint + Larastan + Pest + lint front + tsc + types générés, dans un conteneur jetable (SQLite en mémoire, S3 de la pile)
+	$(COMPOSE) up -d --wait s3
 	$(COMPOSE) run --rm --no-deps -e RUN_MIGRATIONS=false $(TEST_ENV) app composer ci:check
 
-test-pg: env ## Pest sur Postgres 19 (base dédiée $(TEST_DB), créée si besoin ; la base de dev n'est jamais touchée)
-	$(COMPOSE) up -d --wait postgres
+test-pg: env check-bucket ## Pest sur Postgres 19 (base dédiée $(TEST_DB), créée si besoin ; la base de dev n'est jamais touchée) + S3 de la pile
+	$(COMPOSE) up -d --wait postgres s3
 	@$(COMPOSE) exec -T postgres sh -c "psql -U \"\$$POSTGRES_USER\" -d \"\$$POSTGRES_DB\" -tAc \"SELECT 1 FROM pg_database WHERE datname = '$(TEST_DB)'\" | grep -q 1 || createdb -U \"\$$POSTGRES_USER\" $(TEST_DB)"
 	$(COMPOSE) run --rm -e RUN_MIGRATIONS=false $(TEST_ENV_COMMON) -e DB_DATABASE=$(TEST_DB) app php artisan test --compact
 
@@ -103,7 +107,7 @@ urls: ## Affiche les URL locales
 	@echo "Admin        https://$(ADMIN_HOST):$(HTTPS_PORT)"
 	@echo "Site invité  https://<slug>.$(GUEST_DOMAIN):$(HTTPS_PORT)  (ex. https://demo.$(GUEST_DOMAIN):$(HTTPS_PORT))"
 	@echo "Mailpit      http://localhost:$(MAILPIT_UI_PORT)"
-	@echo "MinIO        http://localhost:$(MINIO_CONSOLE_PORT)  (S3 : http://localhost:$(MINIO_API_PORT))"
+	@echo "Stockage S3  http://localhost:$(S3_CONSOLE_PORT)  (API S3 : http://localhost:$(S3_API_PORT), bucket $(AWS_BUCKET))"
 	@echo "Postgres     localhost:$(POSTGRES_HOST_PORT)  (base $(DB_DATABASE), utilisateur $(DB_USERNAME))"
 
 # Installe la CA locale de Caddy dans le trousseau de session (login) : sans sudo, macOS demande
