@@ -25,3 +25,15 @@ storage/framework/views/*
 .mcp.json
 boost.json
 docker/volumes
+tests
+docs
+Dockerfile
+Makefile
+compose*.yaml
+phpunit.xml
+phpstan.neon
+pint.json
+*.md
+docker/minio
+docker/.local
+public/fonts-manifest.dev.json

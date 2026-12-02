@@ -12,20 +12,13 @@ FROM ${COMPOSER_IMAGE} AS composer
 # ---------------------------------------------------------------- base
 FROM ${FRANKENPHP_IMAGE} AS base
 
-ARG PNPM_VERSION=9.15.4
 ENV PHP_OPCACHE_VALIDATE_TIMESTAMPS=1
 
 RUN install-php-extensions pdo_pgsql pcntl intl zip bcmath gd opcache \
     && rm -rf /var/lib/apt/lists/*
 
-# Node (SSR et build) : binaire + npm du stage officiel ; pnpm installé sans scripts.
+# Node : binaire seul (le serveur SSR n'a besoin de rien d'autre). Pas de npm/pnpm/composer dans l'image prod.
 COPY --from=node /usr/local/bin/node /usr/local/bin/node
-COPY --from=node /usr/local/lib/node_modules /usr/local/lib/node_modules
-RUN ln -s ../lib/node_modules/npm/bin/npm-cli.js /usr/local/bin/npm \
-    && ln -s ../lib/node_modules/npm/bin/npx-cli.js /usr/local/bin/npx \
-    && npm install --global --ignore-scripts "pnpm@${PNPM_VERSION}" \
-    && npm cache clean --force
-COPY --from=composer /usr/bin/composer /usr/local/bin/composer
 
 # Utilisateur sans privilège (ports > 1024 seulement).
 ENV XDG_DATA_HOME=/data XDG_CONFIG_HOME=/config \
@@ -39,13 +32,25 @@ COPY --chmod=0755 docker/entrypoint.sh /usr/local/bin/entrypoint
 ENTRYPOINT ["entrypoint"]
 USER www-data
 
+# ---------------------------------------------------------------- tools (build et dev seulement)
+FROM base AS tools
+ARG PNPM_VERSION=9.15.4
+USER root
+COPY --from=node /usr/local/lib/node_modules /usr/local/lib/node_modules
+RUN ln -s ../lib/node_modules/npm/bin/npm-cli.js /usr/local/bin/npm \
+    && ln -s ../lib/node_modules/npm/bin/npx-cli.js /usr/local/bin/npx \
+    && npm install --global --ignore-scripts "pnpm@${PNPM_VERSION}" \
+    && npm cache clean --force
+COPY --from=composer /usr/bin/composer /usr/local/bin/composer
+USER www-data
+
 # ---------------------------------------------------------------- vendor (prod, sans dev)
-FROM base AS vendor
+FROM tools AS vendor
 COPY --chown=www-data composer.json composer.lock ./
 RUN composer install --no-dev --no-scripts --no-autoloader --no-interaction --prefer-dist
 
 # ---------------------------------------------------------------- build des assets (Vite + SSR)
-FROM base AS build
+FROM tools AS build
 COPY --chown=www-data . .
 COPY --from=vendor --chown=www-data /app/vendor ./vendor
 # Wayfinder appelle `php artisan` pendant le build : ni base ni clé réelle n'y sont requises.
@@ -57,7 +62,7 @@ RUN composer dump-autoload --no-dev --optimize --no-scripts \
 
 # ---------------------------------------------------------------- dev (local)
 # Le code est monté depuis l'hôte (compose.override.yaml) ; vendor et node_modules vivent dans des volumes.
-FROM base AS dev
+FROM tools AS dev
 ENV APP_ENV=local PHP_OPCACHE_VALIDATE_TIMESTAMPS=1
 COPY --chown=www-data composer.json composer.lock package.json pnpm-lock.yaml pnpm-workspace.yaml .npmrc ./
 RUN composer install --no-scripts --no-autoloader --no-interaction --prefer-dist \
@@ -66,13 +71,24 @@ COPY --chown=www-data . .
 RUN composer dump-autoload --optimize --no-scripts
 
 # ---------------------------------------------------------------- prod (JD)
+# Sans Composer, pnpm ni sources front ; seulement ce que l'application exécute. Le healthcheck est porté par
+# Compose (local) ou par le déploiement (JD) : curl sur /up depuis le conteneur app.
 FROM base AS prod
 ENV APP_ENV=production APP_DEBUG=false PHP_OPCACHE_VALIDATE_TIMESTAMPS=0
-COPY --chown=www-data . .
-COPY --from=vendor --chown=www-data /app/vendor ./vendor
+COPY --chown=www-data artisan composer.json ./
+COPY --chown=www-data app ./app
+COPY --chown=www-data bootstrap ./bootstrap
+COPY --chown=www-data config ./config
+COPY --chown=www-data database ./database
+COPY --chown=www-data public ./public
+COPY --chown=www-data routes ./routes
+COPY --chown=www-data resources/views ./resources/views
+COPY --chown=www-data storage ./storage
+COPY --chown=www-data docker/caddy ./docker/caddy
+COPY --from=build --chown=www-data /app/vendor ./vendor
 COPY --from=build --chown=www-data /app/public/build ./public/build
 COPY --from=build --chown=www-data /app/bootstrap/ssr ./bootstrap/ssr
+# Le bundle SSR importe React et Inertia depuis node_modules (externalisés par Vite).
 COPY --from=build --chown=www-data /app/node_modules ./node_modules
-RUN composer dump-autoload --no-dev --optimize --no-scripts \
-    && php artisan package:discover --ansi \
-    && mkdir -p storage/framework/cache storage/framework/sessions storage/framework/views storage/logs bootstrap/cache
+RUN mkdir -p storage/framework/cache storage/framework/sessions storage/framework/views storage/logs bootstrap/cache \
+    && php artisan package:discover --ansi
