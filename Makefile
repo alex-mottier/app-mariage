@@ -9,7 +9,7 @@ COMPOSE := docker compose --env-file .env.docker
 SERVICES := app worker ssr postgres mailpit minio
 
 .DEFAULT_GOAL := help
-.PHONY: help env assets up up-prod down reset ps logs shell test seed migrate deps build reload job-test urls trust untrust
+.PHONY: help env assets up up-prod down reset ps logs shell test test-pg seed migrate deps build reload job-test urls trust untrust
 
 help: ## Liste les cibles
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  make %-10s %s\n", $$1, $$2}'
@@ -57,12 +57,20 @@ shell: ## Shell dans le conteneur app
 
 # Les variables de phpunit.xml ne l'emportent pas sur celles du conteneur ($_SERVER) : on les impose ici,
 # sinon RefreshDatabase viderait la base de développement.
-TEST_ENV := -e APP_ENV=testing -e DB_CONNECTION=sqlite -e DB_DATABASE=:memory: -e DB_URL= -e CACHE_STORE=array \
-	-e SESSION_DRIVER=array -e QUEUE_CONNECTION=sync -e MAIL_MAILER=array -e BROADCAST_CONNECTION=null \
-	-e BCRYPT_ROUNDS=4 -e APP_MAINTENANCE_DRIVER=file
+TEST_ENV_COMMON := -e APP_ENV=testing -e DB_URL= -e CACHE_STORE=array -e SESSION_DRIVER=array \
+	-e QUEUE_CONNECTION=sync -e MAIL_MAILER=array -e BROADCAST_CONNECTION=null -e BCRYPT_ROUNDS=4 \
+	-e APP_MAINTENANCE_DRIVER=file
+TEST_ENV := $(TEST_ENV_COMMON) -e DB_CONNECTION=sqlite -e DB_DATABASE=:memory:
+# Base dédiée aux tests Postgres : le garde-fou de tests/TestCase.php exige un nom en _test.
+TEST_DB := $(DB_DATABASE)_test
 
-test: env ## Pint + Larastan + Pest + ESLint/Prettier + tsc, dans un conteneur jetable (SQLite en mémoire)
+test: env ## Pint + Larastan + Pest + lint front + tsc + types générés, dans un conteneur jetable (SQLite en mémoire)
 	$(COMPOSE) run --rm --no-deps -e RUN_MIGRATIONS=false $(TEST_ENV) app composer ci:check
+
+test-pg: env ## Pest sur Postgres 19 (base dédiée $(TEST_DB), créée si besoin ; la base de dev n'est jamais touchée)
+	$(COMPOSE) up -d --wait postgres
+	@$(COMPOSE) exec -T postgres sh -c "psql -U \"\$$POSTGRES_USER\" -d \"\$$POSTGRES_DB\" -tAc \"SELECT 1 FROM pg_database WHERE datname = '$(TEST_DB)'\" | grep -q 1 || createdb -U \"\$$POSTGRES_USER\" $(TEST_DB)"
+	$(COMPOSE) run --rm -e RUN_MIGRATIONS=false $(TEST_ENV_COMMON) -e DB_DATABASE=$(TEST_DB) app php artisan test --compact
 
 seed: ## Données fictives de développement (idempotent)
 	$(COMPOSE) exec app php artisan db:seed --force
