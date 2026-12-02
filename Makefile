@@ -15,6 +15,8 @@ help: ## Liste les cibles
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  make %-10s %s\n", $$1, $$2}'
 
 env: ## Crée .env.docker (avec une APP_KEY générée) s'il n'existe pas
+	@# Point de montage du masque docker/empty.env : on le crée nous-mêmes (vide) pour qu'il ne soit pas créé par Docker.
+	@[ -e .env ] || touch .env
 	@if [ ! -f .env.docker ]; then \
 		cp .env.docker.example .env.docker; \
 		key="base64:$$(openssl rand -base64 32)"; \
@@ -35,12 +37,13 @@ up: env ## Démarre tout (build de l'image, migrations, assets) ; services en re
 	@$(MAKE) --no-print-directory urls
 
 up-prod: env ## Essai de la cible prod (image autonome, sans montage), sur les mêmes ports
-	APP_TARGET=prod $(COMPOSE) -f compose.yaml up -d --build --wait $(SERVICES)
+	APP_TARGET=prod $(COMPOSE) -f compose.yaml -f compose.prod.yaml up -d --build --wait $(SERVICES)
 
 down: ## Arrête et supprime les conteneurs (les données restent dans les volumes)
 	$(COMPOSE) down
 
-reset: ## DESTRUCTIF : supprime aussi les volumes (base, fichiers MinIO, CA locale)
+reset: ## DESTRUCTIF (confirmation) : supprime aussi les volumes (base, MinIO, CA locale : refaire make trust)
+	@read -r -p "Supprimer base, fichiers MinIO et CA locale ? Tapez 'oui' : " answer; [ "$$answer" = "oui" ] || { echo "Annulé."; exit 1; }
 	$(COMPOSE) down -v
 
 ps: ## État des services
