@@ -1,0 +1,24 @@
+# Chargé automatiquement avec compose.yaml (cible dev : code monté depuis l'hôte).
+# Pour essayer la cible prod, sans montage : `make up-prod` (voir README).
+x-dev-mounts: &dev-mounts
+    volumes:
+        - .:/app
+        # Masque le .env de Laravel (celui de Herd) : la config vient de .env.docker uniquement.
+        - ./docker/empty.env:/app/.env:ro
+        - vendor:/app/vendor
+        - node-modules:/app/node_modules
+
+services:
+    app:
+        volumes:
+            - .:/app
+            - ./docker/empty.env:/app/.env:ro
+            - vendor:/app/vendor
+            - node-modules:/app/node_modules
+            - caddy-data:/data
+    worker: *dev-mounts
+    ssr: *dev-mounts
+
+volumes:
+    vendor:
+    node-modules:
