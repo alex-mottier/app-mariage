@@ -14,8 +14,11 @@ use Illuminate\Support\Str;
  * (SeaweedFS en local), puis un jour contre un bucket Infomaniak jetable.
  *
  * Ces tests sont sautés si le stockage n'est pas configuré ou pas joignable (CI GitHub, Herd, SQLite seul).
- * Ils écrivent sous un préfixe unique `contract-tests/<uuid>/` du bucket configuré et nettoient après eux ;
+ * Garde-fou : s'il est joignable mais que AWS_BUCKET ne finit pas par `-test`, ils ÉCHOUENT sans rien écrire
+ * (jamais de test dans le bucket de développement ; `make test` impose `<bucket>-test`).
+ * Ils écrivent sous un préfixe unique `contract-tests/<uuid>/` et nettoient après eux ;
  * le test de versioning utilise un bucket temporaire à part.
+ * S3_REQUIRE_VERSIONING=true : un versioning impossible est un échec et non un saut (posé par make test).
  */
 
 beforeEach(function (): void {
@@ -37,6 +40,10 @@ beforeEach(function (): void {
 
     fclose($socket);
 
+    if (! str_ends_with((string) $config['bucket'], '-test')) {
+        $this->fail("Refusing to run S3 contract tests against bucket [{$config['bucket']}]: its name must end with '-test' (use make test).");
+    }
+
     $this->prefix = 'contract-tests/'.Str::uuid()->toString();
     $this->disk = Storage::build([...$config, 'throw' => true]);
 });
@@ -51,6 +58,17 @@ afterEach(function (): void {
 function s3Client(): S3Client
 {
     return Storage::build([...config('filesystems.disks.s3'), 'throw' => true])->getClient();
+}
+
+/** Nombre de parts d'un objet d'après son ETag (`<md5>-N`), 1 pour un envoi simple. */
+function multipartPartCount(string $key): int
+{
+    $etag = trim((string) s3Client()->headObject([
+        'Bucket' => config('filesystems.disks.s3.bucket'),
+        'Key' => $key,
+    ])['ETag'], '"');
+
+    return preg_match('/-(\d+)$/', $etag, $matches) === 1 ? (int) $matches[1] : 1;
 }
 
 /** En-têtes d'une URL présignée, sans Host (le client HTTP le pose lui-même). */
@@ -91,7 +109,7 @@ it('serves a signed GET URL over real HTTP', function (): void {
         ->and($response->body())->toBe('signed content');
 });
 
-it('rejects an expired or tampered signed GET URL', function (): void {
+it('rejects a tampered signed GET URL', function (): void {
     $this->disk->put("{$this->prefix}/signed.txt", 'signed content');
 
     $url = $this->disk->temporaryUrl("{$this->prefix}/signed.txt", now()->addMinutes(5));
@@ -99,6 +117,18 @@ it('rejects an expired or tampered signed GET URL', function (): void {
 
     expect($tampered)->not->toBe($url)
         ->and(Http::get($tampered)->status())->toBeIn([401, 403]);
+});
+
+it('rejects an expired signed GET URL', function (): void {
+    $this->disk->put("{$this->prefix}/expiring.txt", 'short lived');
+
+    $url = $this->disk->temporaryUrl("{$this->prefix}/expiring.txt", now()->addSecond());
+
+    expect(Http::get($url)->status())->toBe(200);
+
+    sleep(3);
+
+    expect(Http::get($url)->status())->toBeIn([401, 403]);
 });
 
 it('accepts a signed PUT URL over real HTTP', function (): void {
@@ -125,6 +155,7 @@ it('assembles a multipart upload larger than 5 MB', function (): void {
         $uploader->upload();
 
         expect($this->disk->size($key))->toBe($size)
+            ->and(multipartPartCount($key))->toBeGreaterThanOrEqual(2)
             ->and(hash('sha256', $this->disk->get($key)))->toBe(hash_file('sha256', $source));
     } finally {
         @unlink($source);
@@ -142,6 +173,7 @@ it('streams a file above the Flysystem multipart threshold', function (): void {
         fclose($stream);
 
         expect($this->disk->size("{$this->prefix}/big.bin"))->toBe($size)
+            ->and(multipartPartCount("{$this->prefix}/big.bin"))->toBeGreaterThanOrEqual(2)
             ->and(hash('sha256', $this->disk->get("{$this->prefix}/big.bin")))->toBe(hash_file('sha256', $source));
     } finally {
         @unlink($source);
@@ -181,7 +213,13 @@ it('versions objects on a temporary bucket when versioning can be enabled', func
         try {
             $client->putBucketVersioning(['Bucket' => $bucket, 'VersioningConfiguration' => ['Status' => 'Enabled']]);
         } catch (Throwable $exception) {
-            $this->markTestSkipped('Versioning cannot be enabled on this storage: '.$exception->getMessage());
+            $message = 'Versioning cannot be enabled on this storage: '.$exception->getMessage();
+
+            if (filter_var(env('S3_REQUIRE_VERSIONING', false), FILTER_VALIDATE_BOOLEAN)) {
+                $this->fail($message);
+            }
+
+            $this->markTestSkipped($message);
         }
 
         $client->putObject(['Bucket' => $bucket, 'Key' => 'v.txt', 'Body' => 'one']);
