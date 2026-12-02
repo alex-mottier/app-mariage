@@ -34,6 +34,5 @@ phpunit.xml
 phpstan.neon
 pint.json
 *.md
-docker/minio
 docker/.local
 public/fonts-manifest.dev.json
