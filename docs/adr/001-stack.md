@@ -14,7 +14,7 @@ Produit solo développé avec des agents, hébergé en Suisse, avec un site invi
 - **Liaison** : **Inertia**, un seul monolithe (pas d'API publique en phase 1).
 - **Front** : React + TypeScript, Tailwind 4, shadcn/ui (starter kit officiel Laravel React).
 - **Base** : PostgreSQL 19 (décision d'Alex du 2026-12-02, qui remplace la 17 du plan ; image `postgres:19.0`). **Queues** : driver `database`, pas de Redis en phase 1.
-- **Fichiers** : stockage S3 privé (MinIO en local).
+- **Fichiers** : stockage S3 privé (SeaweedFS en local, voir l'ADR 006 ; MinIO n'est plus maintenu).
 - **Qualité** : Pest 5 (tests, archi), Larastan niveau 9, Pint, **Vite+ (`vp check` = oxlint + oxfmt)** en équivalent d'ESLint et Prettier, `tsc`, audits de dépendances, gitleaks, Trivy, Renovate (les trois derniers : tâche 6).
 - Éditeur Puck, types PHP vers TS (laravel-data, Wayfinder) : voir le plan et l'ADR 005 à venir.
 
