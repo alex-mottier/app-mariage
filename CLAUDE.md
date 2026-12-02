@@ -1,0 +1,291 @@
+# App mariage
+
+SaaS multi-mariages : site invité personnalisé, invitations par QR, RSVP par événement, gestion des invités, planning. Phase 1 = socle web. Monolithe modulaire Laravel + Inertia/React, hébergé en Suisse (Infomaniak, voir `docs/adr/`).
+
+## Règles du lab (non négociables)
+
+- **Jamais de commit sur `main`.** Une branche par tâche (`chore/…`, `feat/…`, `infra/…`), une PR par branche, **Alex merge**.
+- Les specs, le plan et les tâches sont dans **`~/projects/ai_lab/Projets/app-mariage/`** (`plan.md`, `taches-J0.md`, `taches-J1.md`, `infra.md`, `securite.md`, `_etat.md`). Lancer Claude Code avec `claude --add-dir ~/projects/ai_lab`.
+- Ne démarrer une tâche que si ses entrées sont `validé`. Les critères d'acceptation de la tâche définissent « fini ». Lire `_etat.md` en premier, le mettre à jour en fin de session, puis s'arrêter pour la review.
+- Code, identifiants et commits en anglais (`chore: …`, `feat: …`) ; textes d'interface en français (i18n, aucune chaîne en dur dans les composants). Documentation en français.
+- Ne jamais créer de compte ou de ressource payante, ni déployer, sans accord explicite d'Alex.
+
+## Stack
+
+Laravel 13, PHP 8.4+, Octane + **FrankenPHP (mode worker)**, Inertia 3, React 19 + TypeScript, Tailwind 4, shadcn/ui, PostgreSQL 17, queues `database`, S3 privé (MinIO en local), Pest, Larastan, Pint, ESLint/Prettier. Détail : `docs/adr/001-stack.md`.
+
+## Commandes
+
+```bash
+composer install && pnpm install      # dépendances (scripts npm désactivés : .npmrc ignore-scripts)
+cp .env.example .env && php artisan key:generate
+php artisan octane:start --server=frankenphp   # serveur worker (binaire ./frankenphp téléchargé par octane:install, ignoré par git)
+pnpm dev / pnpm build                  # Vite
+composer test                          # Pint (check) + Larastan + Pest
+composer lint                          # Pint (corrige)
+pnpm check / pnpm check:fix            # lint + format front
+pnpm types:check                       # tsc --noEmit
+php artisan boost:update && pnpm check:fix   # régénère guidelines/skills Laravel Boost, puis reformate CLAUDE.md
+```
+
+Laravel Boost (dev) : serveur MCP `php artisan boost:mcp` (config locale `.mcp.json`, sans secret), skills dans `.claude/skills/`. `.mcp.json`, `.claude/` et `boost.json` sont ignorés par git : après un clone, relancer `php artisan boost:install --guidelines --skills --mcp` et ne garder que Claude Code. La section `<laravel-boost-guidelines>` en fin de ce fichier est générée : ne pas l'éditer à la main ; en cas de conflit, les règles du projet ci-dessus priment.
+Les cibles `make up / down / test / seed` (Docker, même image que la prod) arrivent avec la tâche 4. Domaines locaux prévus : `app.mariage.localhost`, `admin.mariage.localhost`, `<slug>.invites.localhost` (HTTPS).
+
+## Frontières de domaines
+
+Monolithe modulaire (ADR 002) : `app/Domains/<Domaine>/{Public,Internal}` + noyau `Core` (Weddings, People, Events). Domaines : Access, Guests/Rsvp, Site, Planning, Search, Export, Compliance.
+
+- Un domaine n'importe que le `Public` (Actions, Queries, Events) d'un autre domaine, ou `Core`. Jamais son `Internal` (modèles, Policies). Un test d'archi l'imposera (tâche 13).
+- `Http/` : contrôleurs minces, FormRequests, DTO laravel-data vers props Inertia. La logique métier vit dans des **Actions** (réutilisables par une future API mobile).
+- Support transverses : `Support/Tenancy`, `Support/Blocks`, `Support/Crypto`.
+
+## Règles d'isolation multi-mariages (S5, S6, S7)
+
+- Toute table métier : `id` UUIDv7 et `wedding_id` ; modèles avec le trait `BelongsToWedding` (scope global + remplissage auto).
+- `WeddingContext` lié en **`scoped`** (réinitialisé par Octane à chaque requête et job) et **fail-closed** : contexte absent = exception, jamais « pas de filtre ».
+- Interdits hors liste blanche explicite : `DB::table`, `DB::select`/SQL brut, `withoutGlobalScopes`, règles `exists:`/`unique:` en chaîne (utiliser `WeddingRule`).
+- Cache `w:{id}:…` et fichiers `weddings/{id}/…` via les helpers, jamais `Cache::`/`Storage::` directs dans `Domains/`.
+- Aucun état statique mutable ni singleton avec état de requête (mode worker).
+- Pas de RLS PostgreSQL en phase 1 (à réévaluer avant l'inscription libre).
+- Toute PR marquée security inclut un test d'isolation A/B (helper documenté après la tâche 16).
+
+## Règles de sécurité (S1-S19 résumées ; détail : `securite.md`)
+
+- **S1 robots d'aperçu** : un GET ne consomme jamais un lien à usage unique (POST seulement) ; balises OG génériques ; marquer les aperçus au journal.
+- **S2 jeton dans les journaux/Referer** : `/i/{token}` répond 303 vers une URL propre ; masquer `/i/*` (proxy, Laravel, suivi d'erreurs) ; `Referrer-Policy: no-referrer` ; limite de débit.
+- **S3 session invité** : `session()->regenerate()` à l'échange ; révocation revérifiée à chaque requête ; cookies `__Host-`, `Secure`, `HttpOnly`, `SameSite=Lax`, `SESSION_DOMAIN` vide ; le foyer appartient au mariage du sous-domaine.
+- **S4 XSS éditeur** : jamais `dangerouslySetInnerHTML` ; texte riche assaini côté serveur ; URL `https:`/`mailto:` seulement ; CSP stricte ; domaine invité distinct du back-office.
+- **S5 contournement du scope** : voir isolation ci-dessus ; tests d'archi.
+- **S6 état résiduel worker** : contexte réinitialisé par requête et par job (un job sans `wedding_id` échoue).
+- **S7 RLS** : non en phase 1, réévaluation planifiée.
+- **S8 props Inertia** : uniquement des DTO laravel-data ; props partagées minimales (distinctes pour le site invité) ; une prop sensible n'est déclarée que si autorisée ; `Cache-Control: private, no-store` sur les pages personnalisées.
+- **S9 élévation de droits** : on n'accorde que ce qu'on a (groupes porteurs de grants inclus), pas d'auto-modification ; `budget.view` vérifié sur tout montant ; chaque route du back-office a une Policy (refus par défaut).
+- **S10 « Voir comme… »** : lecture seule (aucun POST), audité.
+- **S11 admin plateforme** : TOTP obligatoire, sous-domaine dédié, `is_platform_admin` non `fillable`, contournements du scope audités, pas d'allergies dans la console.
+- **S12 santé** : jamais en clair dans journaux, `audit_events.meta`, `rsvp_submissions`, suivi d'erreurs ou export ; permission `guests.health.view`.
+- **S13 clés** : chiffreur santé à clé dédiée (distincte d'`APP_KEY`), hors image et hors sauvegardes ; `APP_PREVIOUS_KEYS` pour la rotation.
+- **S14 uploads** : rasters seulement (`finfo`), ré-encodage, EXIF supprimé, taille max, bucket privé + URL signées, `nosniff`.
+- **S15 import/export** : import en job avec limites ; préfixer `'` les cellules CSV commençant par `= + - @`.
+- **S16 fichiers sensibles** : PDF des QR et exports privés, route authentifiée, expiration 24-48 h, purge, audit.
+- **S17 secrets/config** : jamais de secret dans le code ni le vault ; `APP_DEBUG=false` en prod ; pas de Telescope/Debugbar en prod ; gitleaks en CI.
+- **S18 dépendances** : versions exactes, lockfiles, `composer audit` + `pnpm audit`, Renovate, scripts d'installation npm désactivés (liste blanche explicite).
+- **S19 bourrage d'identifiants** : limites de débit, TOTP proposé aux mariés, e-mail à la nouvelle connexion.
+- **C conformité** : polices auto-hébergées, OpenStreetMap, aucun service tiers hors Suisse/UE pour les données invités ; purges planifiées (allergies J+30 après le mariage, journaux d'accès 90 j, exports 48 h).
+
+## Conventions
+
+- `declare(strict_types=1)` partout ; Larastan doit passer ; Pint formate.
+- UUIDv7 partout ; montants en centimes + devise.
+- Une tâche = une branche = une PR courte. Commits petits et clairs, terminés par la ligne `Co-Authored-By` de l'agent.
+- Ne jamais éditer une migration existante : en créer une nouvelle.
+- Secrets : variables d'environnement uniquement (`.env` ignoré par git ; `.env.example` sans valeur sensible).
+
+===
+
+<laravel-boost-guidelines>
+=== foundation rules ===
+
+# Laravel Boost Guidelines
+
+## Foundational Context
+
+This application is a Laravel application running on PHP 8.5. Always use the APIs that match the installed major version of each package — do not assume a version.
+
+Before relying on a package's API, confirm its installed version:
+
+- PHP packages: run `composer show --direct` to list direct dependencies with versions, or `composer show <vendor/package>` for a single package.
+- JS packages: check `package.json` for the installed versions.
+
+## Skills Activation
+
+This project has domain-specific skills available in `**/skills/**`. You MUST activate the relevant skill whenever you work in that domain — don't wait until you're stuck.
+
+## Conventions
+
+- You must follow all existing code conventions used in this application. When creating or editing a file, check sibling files for the correct structure, approach, and naming.
+- Use descriptive names for variables and methods. For example, `isRegisteredForDiscounts`, not `discount()`.
+- Check for existing components to reuse before writing a new one.
+
+## Verification Scripts
+
+- Do not create verification scripts or tinker when tests cover that functionality and prove they work. Unit and feature tests are more important.
+
+## Application Structure & Architecture
+
+- Stick to existing directory structure; don't create new base folders without approval.
+- Do not change the application's dependencies without approval.
+
+## Frontend Bundling
+
+- If a frontend change doesn't show in the UI or you get a "Unable to locate file in Vite manifest" error, run `pnpm run build` or ask the user to run `pnpm run dev` or `composer run dev`.
+
+## Documentation Files
+
+- You must only create documentation files if explicitly requested by the user.
+
+=== boost rules ===
+
+# Laravel Boost
+
+## Tools
+
+- Laravel Boost is an MCP server with tools designed specifically for this application. Prefer Boost tools over manual alternatives like shell commands or file reads.
+- Use `database-query` to run read-only queries against the database instead of writing raw SQL in tinker.
+- Use `database-schema` to inspect table structure before writing migrations or models.
+- Use `get-absolute-url` to resolve the correct scheme, domain, and port for project URLs. Always use this before sharing a URL with the user.
+- Use `browser-logs` to read browser logs, errors, and exceptions. Only recent logs are useful, ignore old entries.
+
+## Searching Documentation (IMPORTANT)
+
+- Use `search-docs` before changes that depend on Laravel ecosystem APIs, behavior, configuration, or version-specific syntax. Skip it for copy-only edits and other changes where package documentation is irrelevant. Reuse sufficient results already in context instead of searching again.
+- Pass a `packages` array to scope results when you know which packages are relevant.
+- Use multiple broad, topic-based queries: `['rate limiting', 'routing rate limiting', 'routing']`. Expect the most relevant results first.
+- Do not add package names to queries because package info is already shared. Use `test resource table`, not `filament 4 test resource table`.
+
+### Search Syntax
+
+1. Use words for auto-stemmed AND logic: `rate limit` matches both "rate" AND "limit".
+2. Use `"quoted phrases"` for exact position matching: `"infinite scroll"` requires adjacent words in order.
+3. Combine words and phrases for mixed queries: `middleware "rate limit"`.
+4. Use multiple queries for OR logic: `queries=["authentication", "middleware"]`.
+
+## Project Rules
+
+- This project contains committed, area-grouped rules in `.ai/rules` when that directory exists, including path-scoped framework guidelines under `.ai/rules/boost`. Before you enter plan mode or create/edit any file, you MUST first: open @.ai/rules/index.md (it maps file globs to rule files), read every rule file whose globs cover the path(s) in scope, and run `grep -rin 'keyword' .ai/rules` to catch what a path match alone misses. Do not write code until you have read and are following every matching rule. If `.ai/rules` does not exist, continue without it.
+
+## Artisan
+
+- Run Artisan commands directly via the command line (e.g., `php artisan route:list`). Use `php artisan list` to discover available commands and `php artisan [command] --help` to check parameters.
+- Inspect routes with `php artisan route:list`. Filter with: `--method=GET`, `--name=users`, `--path=api`, `--except-vendor`, `--only-vendor`.
+- Read configuration values using dot notation: `php artisan config:show app.name`, `php artisan config:show database.default`. Or read config files directly from the `config/` directory.
+
+## Tinker
+
+- Execute PHP in app context for debugging and testing code. Do not create models without user approval, prefer tests with factories instead. Prefer existing Artisan commands over custom tinker code.
+- Always use single quotes to prevent shell expansion: `php artisan tinker --execute 'Your::code();'`
+    - Double quotes for PHP strings inside: `php artisan tinker --execute 'User::where("active", true)->count();'`
+
+=== php rules ===
+
+# PHP
+
+- Always use curly braces for control structures, even for single-line bodies.
+- Use PHP 8 constructor property promotion: `public function __construct(public GitHub $github) { }`. Do not leave empty zero-parameter `__construct()` methods unless the constructor is private.
+- Use explicit return type declarations and type hints for all method parameters: `function isAccessible(User $user, ?string $path = null): bool`
+- Use TitleCase for Enum keys: `FavoritePerson`, `BestLake`, `Monthly`.
+- Prefer PHPDoc blocks over inline comments. Only add inline comments for exceptionally complex logic.
+- Use array shape type definitions in PHPDoc blocks.
+
+=== deployments rules ===
+
+# Deployment
+
+- Laravel can be deployed using [Laravel Cloud](https://cloud.laravel.com/), which is the fastest way to deploy and scale production Laravel applications.
+- Activate the `deploying-to-cloud` skill whenever deploying to Laravel Cloud, configuring Cloud environments or resources, using the Cloud CLI, or troubleshooting Cloud deployments.
+
+=== tests rules ===
+
+# Test Enforcement
+
+- Add or update tests for behavior and logic changes when a test provides meaningful regression coverage.
+- Pure copy, styling, and layout-only changes do not require new or updated tests.
+- When test coverage applies, run the affected tests and ensure they pass.
+- Test the changed behavior and its important failure modes, but do not add tests beyond them.
+- Read the `testing-best-practices` skill before writing tests.
+
+=== inertia-laravel/core rules ===
+
+# Inertia
+
+- Inertia creates fully client-side rendered SPAs without modern SPA complexity, leveraging existing server-side patterns.
+- Components live in `resources/js/pages` (unless specified in `vite.config.js`). Use `Inertia::render()` for server-side routing instead of Blade views.
+- ALWAYS use `search-docs` tool for version-specific Inertia documentation and updated code examples.
+- IMPORTANT: Activate `inertia-react-development` when working with Inertia client-side patterns.
+
+# Inertia v3
+
+- Use all Inertia features from v1, v2, and v3. Check the documentation before making changes to ensure the correct approach.
+- New v3 features: standalone HTTP requests (`useHttp` hook), optimistic updates with automatic rollback, layout props (`useLayoutProps` hook), instant visits, simplified SSR via `@inertiajs/vite` plugin, custom exception handling for error pages.
+- Carried over from v2: deferred props, infinite scroll, merging props, polling, prefetching, once props, flash data.
+- When using deferred props, add an empty state with a pulsing or animated skeleton.
+- Axios has been removed. Use the built-in XHR client with interceptors, or install Axios separately if needed.
+- `Inertia::lazy()` / `LazyProp` has been removed. Use `Inertia::optional()` instead.
+- Prop types (`Inertia::optional()`, `Inertia::defer()`, `Inertia::merge()`) work inside nested arrays with dot-notation paths.
+- SSR works automatically in Vite dev mode with `@inertiajs/vite` - no separate Node.js server needed during development.
+- Event renames: `invalid` is now `httpException`, `exception` is now `networkError`.
+- `router.cancel()` replaced by `router.cancelAll()`.
+- The `future` configuration namespace has been removed - all v2 future options are now always enabled.
+
+=== laravel/core rules ===
+
+# Do Things the Laravel Way
+
+- Use `php artisan make:` commands to create new files (i.e. migrations, controllers, models, etc.). You can list available Artisan commands using `php artisan list` and check their parameters with `php artisan [command] --help`.
+- If you're creating a generic PHP class, use `php artisan make:class`.
+- Pass `--no-interaction` to all Artisan commands to ensure they work without user input. You should also pass the correct `--options` to ensure correct behavior.
+
+### Model Creation
+
+- When creating new models, create useful factories and seeders for them too. Ask the user if they need any other things, using `php artisan make:model --help` to check the available options.
+
+## APIs & Eloquent Resources
+
+- For APIs, default to using Eloquent API Resources and API versioning unless existing API routes do not, then you should follow existing application convention.
+
+## URL Generation
+
+- When generating links to other pages, prefer named routes and the `route()` function.
+
+## Testing
+
+- When creating models for tests, use the factories for the models. Check if the factory has custom states that can be used before manually setting up the model.
+- Faker: Use methods such as `$this->faker->word()` or `fake()->randomDigit()`. Follow existing conventions whether to use `$this->faker` or `fake()`.
+- When creating tests, make use of `php artisan make:test [options] {name}` to create a feature test, and pass `--unit` to create a unit test. Most tests should be feature tests.
+
+=== laravel-octane/core rules ===
+
+# Laravel Octane
+
+This application uses Laravel Octane, a long-running PHP server. The application bootstraps once and handles many requests within the same process.
+
+- Never store request-specific state in singletons or static properties, because it can leak across requests.
+- Use `config('octane.server')` to detect the active driver (`swoole`, `roadrunner`, or `frankenphp`).
+- Prefer scoped bindings (`$this->app->scoped()`) over singletons for per-request services.
+
+When working on Octane-specific features (concurrency, shared tables, memory, driver configuration, testing), invoke `octane-development` for detailed rules.
+
+=== wayfinder/core rules ===
+
+# Laravel Wayfinder
+
+Use Wayfinder to generate TypeScript functions for Laravel routes. Import from `@/actions/` (controllers) or `@/routes/` (named routes).
+
+=== pint/core rules ===
+
+# Laravel Pint Code Formatter
+
+- If you have modified any PHP files, you must run `vendor/bin/pint --dirty --format agent` before finalizing changes to ensure your code matches the project's expected style.
+- Do not run `vendor/bin/pint --test --format agent`, simply run `vendor/bin/pint --format agent` to fix any formatting issues.
+
+=== pest/core rules ===
+
+# Pest
+
+- This project uses Pest. Create tests with `php artisan make:test --pest {name}`.
+- Do not include the test suite directory in `{name}`. Use `SomeFeatureTest`, not `Feature/SomeFeatureTest`.
+- Read the `testing-best-practices` skill for guidance on coverage, naming, structure, dependency isolation, and review.
+- Do not delete tests or test files without approval. They are part of the application.
+
+## Running Tests
+
+- Run the narrowest set of tests that covers the change. Pass a file path or `--filter=testName` to `php artisan test --compact`.
+- Rerun a test after each change to it.
+- Run `vendor/bin/pest` to call the test runner directly. It accepts the same file path and `--filter=testName` arguments.
+
+=== inertia-react/core rules ===
+
+# Inertia + React
+
+- IMPORTANT: Activate `inertia-react-development` when working with Inertia React client-side patterns.
+
+</laravel-boost-guidelines>
