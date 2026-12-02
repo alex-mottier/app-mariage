@@ -12,6 +12,10 @@ trap 'rm -rf "$before"' EXIT
 mkdir -p "$dir"
 cp -R "$dir/." "$before/"
 
+# The transformer skips files whose source hash matches its manifest, so a hand-edited output would go
+# unnoticed: start from an empty directory to force a full regeneration.
+find "$dir" -type f -delete
+
 php artisan typescript:transform --no-interaction --quiet
 
 if ! diff -ru "$before" "$dir"; then
