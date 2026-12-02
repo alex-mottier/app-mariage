@@ -17,6 +17,19 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Vite hot file
+    |--------------------------------------------------------------------------
+    |
+    | Chemin du fichier « hot » de Vite. Null = public/hot. L'environnement Docker
+    | pointe vers un fichier qui n'existe jamais, pour que le serveur Vite lancé
+    | sur l'hôte (composer dev) ne détourne pas les assets du conteneur.
+    |
+    */
+
+    'vite_hot_file' => env('VITE_HOT_FILE'),
+
+    /*
+    |--------------------------------------------------------------------------
     | Application Environment
     |--------------------------------------------------------------------------
     |
