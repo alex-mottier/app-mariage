@@ -16,6 +16,8 @@ Produit solo développé avec des agents, hébergé en Suisse, avec un site invi
 - **Qualité** : Pest, Larastan, Pint, ESLint/Prettier, `tsc`, audits de dépendances, gitleaks, Trivy, Renovate.
 - Éditeur Puck, types PHP vers TS (laravel-data, Wayfinder) : voir le plan et l'ADR 005 à venir.
 
+- **Outillage IA** : Laravel Boost 2.11 (dev) : guidelines injectées dans `CLAUDE.md` (section balisée), skills Laravel et serveur MCP pour Claude Code. Mise à jour par `php artisan boost:update`. Laravel Agent Kit non retenu (starter kit pour bots, sans frontend, hors sujet).
+
 ## Versions réellement installées (bootstrap, 2026-12-02)
 Laravel 13.45, Octane 2.26, Inertia 3.8 (serveur) / 3.11 (client), React 19.3, Tailwind 4.3, TypeScript 5.9, Pest 5.3, Larastan 3.15. PHP 8.5 en local (`composer.json` exige ^8.3 ; la cible d'image reste PHP 8.4+, à fixer en tâche 4). **Écart au plan** : Pest 5 au lieu de Pest 4, Inertia 3 au lieu de « v2+ » (compatible), outillage front du kit basé sur `vite-plus`.
 
