@@ -37,7 +37,7 @@ USER www-data
 
 # ---------------------------------------------------------------- tools (build et dev seulement)
 FROM base AS tools
-ARG PNPM_VERSION=9.15.4
+ARG PNPM_VERSION=12.25.1
 USER root
 COPY --from=node /usr/local/lib/node_modules /usr/local/lib/node_modules
 RUN ln -s ../lib/node_modules/npm/bin/npm-cli.js /usr/local/bin/npm \
@@ -61,7 +61,7 @@ RUN composer dump-autoload --no-dev --optimize --no-scripts \
     && php artisan package:discover --ansi \
     && pnpm install --frozen-lockfile \
     && pnpm build:ssr \
-    && pnpm prune --prod --ignore-scripts
+    && pnpm prune --prod --no-optional --ignore-scripts
 
 # ---------------------------------------------------------------- dev (local)
 # Le code est monté depuis l'hôte (compose.override.yaml) ; vendor et node_modules vivent dans des volumes.
