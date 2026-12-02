@@ -3,6 +3,7 @@
 SaaS multi-mariages : site invité personnalisé, invitations par QR, RSVP par événement, gestion des invités, planning. Phase 1 = socle web. Monolithe modulaire Laravel + Inertia/React, hébergé en Suisse (Infomaniak, voir `docs/adr/`).
 
 ## Règles du lab (non négociables)
+
 - **Jamais de commit sur `main`.** Une branche par tâche (`chore/…`, `feat/…`, `infra/…`), une PR par branche, **Alex merge**.
 - Les specs, le plan et les tâches sont dans **`~/projects/ai_lab/Projets/app-mariage/`** (`plan.md`, `taches-J0.md`, `taches-J1.md`, `infra.md`, `securite.md`, `_etat.md`). Lancer Claude Code avec `claude --add-dir ~/projects/ai_lab`.
 - Ne démarrer une tâche que si ses entrées sont `validé`. Les critères d'acceptation de la tâche définissent « fini ». Lire `_etat.md` en premier, le mettre à jour en fin de session, puis s'arrêter pour la review.
@@ -10,9 +11,11 @@ SaaS multi-mariages : site invité personnalisé, invitations par QR, RSVP par �
 - Ne jamais créer de compte ou de ressource payante, ni déployer, sans accord explicite d'Alex.
 
 ## Stack
+
 Laravel 13, PHP 8.4+, Octane + **FrankenPHP (mode worker)**, Inertia 3, React 19 + TypeScript, Tailwind 4, shadcn/ui, PostgreSQL 17, queues `database`, S3 privé (MinIO en local), Pest, Larastan, Pint, ESLint/Prettier. Détail : `docs/adr/001-stack.md`.
 
 ## Commandes
+
 ```bash
 composer install && pnpm install      # dépendances (scripts npm désactivés : .npmrc ignore-scripts)
 cp .env.example .env && php artisan key:generate
@@ -22,18 +25,22 @@ composer test                          # Pint (check) + Larastan + Pest
 composer lint                          # Pint (corrige)
 pnpm check / pnpm check:fix            # lint + format front
 pnpm types:check                       # tsc --noEmit
-php artisan boost:update               # régénère guidelines/skills Laravel Boost après mise à jour des paquets
+php artisan boost:update && pnpm check:fix   # régénère guidelines/skills Laravel Boost, puis reformate CLAUDE.md
 ```
+
 Laravel Boost (dev) : serveur MCP `php artisan boost:mcp` (config locale `.mcp.json`, sans secret), skills dans `.claude/skills/`. `.mcp.json`, `.claude/` et `boost.json` sont ignorés par git : après un clone, relancer `php artisan boost:install --guidelines --skills --mcp` et ne garder que Claude Code. La section `<laravel-boost-guidelines>` en fin de ce fichier est générée : ne pas l'éditer à la main ; en cas de conflit, les règles du projet ci-dessus priment.
 Les cibles `make up / down / test / seed` (Docker, même image que la prod) arrivent avec la tâche 4. Domaines locaux prévus : `app.mariage.localhost`, `admin.mariage.localhost`, `<slug>.invites.localhost` (HTTPS).
 
 ## Frontières de domaines
+
 Monolithe modulaire (ADR 002) : `app/Domains/<Domaine>/{Public,Internal}` + noyau `Core` (Weddings, People, Events). Domaines : Access, Guests/Rsvp, Site, Planning, Search, Export, Compliance.
+
 - Un domaine n'importe que le `Public` (Actions, Queries, Events) d'un autre domaine, ou `Core`. Jamais son `Internal` (modèles, Policies). Un test d'archi l'imposera (tâche 13).
 - `Http/` : contrôleurs minces, FormRequests, DTO laravel-data vers props Inertia. La logique métier vit dans des **Actions** (réutilisables par une future API mobile).
 - Support transverses : `Support/Tenancy`, `Support/Blocks`, `Support/Crypto`.
 
 ## Règles d'isolation multi-mariages (S5, S6, S7)
+
 - Toute table métier : `id` UUIDv7 et `wedding_id` ; modèles avec le trait `BelongsToWedding` (scope global + remplissage auto).
 - `WeddingContext` lié en **`scoped`** (réinitialisé par Octane à chaque requête et job) et **fail-closed** : contexte absent = exception, jamais « pas de filtre ».
 - Interdits hors liste blanche explicite : `DB::table`, `DB::select`/SQL brut, `withoutGlobalScopes`, règles `exists:`/`unique:` en chaîne (utiliser `WeddingRule`).
@@ -43,6 +50,7 @@ Monolithe modulaire (ADR 002) : `app/Domains/<Domaine>/{Public,Internal}` + noya
 - Toute PR marquée security inclut un test d'isolation A/B (helper documenté après la tâche 16).
 
 ## Règles de sécurité (S1-S19 résumées ; détail : `securite.md`)
+
 - **S1 robots d'aperçu** : un GET ne consomme jamais un lien à usage unique (POST seulement) ; balises OG génériques ; marquer les aperçus au journal.
 - **S2 jeton dans les journaux/Referer** : `/i/{token}` répond 303 vers une URL propre ; masquer `/i/*` (proxy, Laravel, suivi d'erreurs) ; `Referrer-Policy: no-referrer` ; limite de débit.
 - **S3 session invité** : `session()->regenerate()` à l'échange ; révocation revérifiée à chaque requête ; cookies `__Host-`, `Secure`, `HttpOnly`, `SameSite=Lax`, `SESSION_DOMAIN` vide ; le foyer appartient au mariage du sous-domaine.
@@ -65,6 +73,7 @@ Monolithe modulaire (ADR 002) : `app/Domains/<Domaine>/{Public,Internal}` + noya
 - **C conformité** : polices auto-hébergées, OpenStreetMap, aucun service tiers hors Suisse/UE pour les données invités ; purges planifiées (allergies J+30 après le mariage, journaux d'accès 90 j, exports 48 h).
 
 ## Conventions
+
 - `declare(strict_types=1)` partout ; Larastan doit passer ; Pint formate.
 - UUIDv7 partout ; montants en centimes + devise.
 - Une tâche = une branche = une PR courte. Commits petits et clairs, terminés par la ligne `Co-Authored-By` de l'agent.
@@ -83,6 +92,7 @@ Monolithe modulaire (ADR 002) : `app/Domains/<Domaine>/{Public,Internal}` + noya
 This application is a Laravel application running on PHP 8.5. Always use the APIs that match the installed major version of each package — do not assume a version.
 
 Before relying on a package's API, confirm its installed version:
+
 - PHP packages: run `composer show --direct` to list direct dependencies with versions, or `composer show <vendor/package>` for a single package.
 - JS packages: check `package.json` for the installed versions.
 
@@ -153,7 +163,7 @@ This project has domain-specific skills available in `**/skills/**`. You MUST ac
 
 - Execute PHP in app context for debugging and testing code. Do not create models without user approval, prefer tests with factories instead. Prefer existing Artisan commands over custom tinker code.
 - Always use single quotes to prevent shell expansion: `php artisan tinker --execute 'Your::code();'`
-  - Double quotes for PHP strings inside: `php artisan tinker --execute 'User::where("active", true)->count();'`
+    - Double quotes for PHP strings inside: `php artisan tinker --execute 'User::where("active", true)->count();'`
 
 === php rules ===
 
