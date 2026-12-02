@@ -57,3 +57,8 @@
 		}
 	}
 }
+
+# Tout autre en-tête Host (SNI valide mais Host inconnu) : 421 explicite, jamais une réponse vide en 200.
+:{$HTTPS_PORT} {
+	respond "Misdirected Request" 421
+}
