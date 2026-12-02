@@ -1,4 +1,6 @@
 /.phpunit.cache
+/.env.docker
+/docker/.local
 /bootstrap/ssr
 /node_modules
 /public/build
@@ -50,3 +52,6 @@ frankenphp-worker.php
 /frankenphp
 /frankenphp-worker.php
 /caddy/
+
+# Caddyfile versionné de l'environnement Docker (le motif **/caddy ci-dessus vise le binaire d'Octane)
+!/docker/caddy/

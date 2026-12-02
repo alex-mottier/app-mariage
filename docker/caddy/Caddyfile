@@ -1,0 +1,59 @@
+# Caddyfile FrankenPHP pour Octane (`octane:frankenphp --caddyfile=...`).
+# Dérivé du stub d'Octane ; les hôtes viennent UNIQUEMENT de l'environnement (APP_HOST, ADMIN_HOST,
+# GUEST_DOMAIN, HTTPS_PORT). TLS : CA locale de Caddy (`make trust` l'installe côté Mac).
+{
+	{$CADDY_GLOBAL_OPTIONS}
+
+	admin {$CADDY_SERVER_ADMIN_HOST}:{$CADDY_SERVER_ADMIN_PORT}
+
+	# Pas d'installation de la CA dans le conteneur ; HTTP/1.1 et HTTP/2 seulement (pas d'UDP).
+	skip_install_trust
+	servers {
+		protocols h1 h2
+	}
+
+	frankenphp {
+		worker {
+			file "{$APP_PUBLIC_PATH}/frankenphp-worker.php"
+			{$CADDY_SERVER_WORKER_DIRECTIVE}
+			{$CADDY_SERVER_WATCH_DIRECTIVES}
+		}
+	}
+}
+
+{$APP_HOST}:{$HTTPS_PORT}, {$ADMIN_HOST}:{$HTTPS_PORT}, *.{$GUEST_DOMAIN}:{$HTTPS_PORT} {
+	tls internal
+
+	# S2 : le jeton d'invitation ne doit apparaître dans aucun journal.
+	# /i/* n'est pas journalisé du tout ; ailleurs, ni query string ni Referer ni cookies.
+	@invitation path /i/*
+	log_skip @invitation
+
+	log {
+		level {$CADDY_SERVER_LOG_LEVEL}
+		format filter {
+			wrap {$CADDY_SERVER_LOGGER}
+			fields {
+				request>uri regexp \?.* ""
+				request>headers>Referer delete
+				request>headers>Cookie delete
+				request>headers>Authorization delete
+			}
+		}
+	}
+
+	@compressible not path /.well-known/mercure
+
+	route {
+		root * "{$APP_PUBLIC_PATH}"
+		encode @compressible zstd br gzip
+
+		{$CADDY_SERVER_EXTRA_DIRECTIVES}
+
+		php_server {
+			index frankenphp-worker.php
+			try_files {path} frankenphp-worker.php
+			resolve_root_symlink
+		}
+	}
+}
