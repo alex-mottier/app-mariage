@@ -8,7 +8,11 @@ use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 
 /**
- * Table du modèle de test : créée dans la transaction de test (RefreshDatabase), donc retirée avec elle.
+ * Tables des modèles de test : créées dans la transaction de test (RefreshDatabase), donc retirées avec elle.
+ *
+ * - `tenancy_test_notes` (`Note`, `SoftNote`) : `unique(wedding_id, id)` est la clé d'`upsert` d'une table scopée.
+ * - `tenancy_test_tags` (`Tag`) : seconde table scopée, pour les jointures.
+ * - `tenancy_test_labels` : table sans `wedding_id` (jointure permise).
  */
 final class NoteTable
 {
@@ -18,7 +22,23 @@ final class NoteTable
             $table->uuid('id')->primary();
             $table->foreignUuid('wedding_id')->constrained('weddings');
             $table->string('body');
+            $table->unsignedInteger('views')->default(0);
             $table->timestamps();
+            $table->softDeletes();
+            $table->unique(['wedding_id', 'id']);
+        });
+
+        Schema::create('tenancy_test_tags', function (Blueprint $table): void {
+            $table->uuid('id')->primary();
+            $table->foreignUuid('wedding_id')->constrained('weddings');
+            $table->uuid('note_id');
+            $table->string('name');
+            $table->timestamps();
+        });
+
+        Schema::create('tenancy_test_labels', function (Blueprint $table): void {
+            $table->uuid('id')->primary();
+            $table->string('name');
         });
     }
 }

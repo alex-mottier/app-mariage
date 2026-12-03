@@ -25,4 +25,9 @@ final class WeddingContextMismatch extends LogicException
     {
         return new self('Refusing to move a row to another wedding.');
     }
+
+    public static function forForeignRow(string $expected, string $actual, string $operation): self
+    {
+        return new self("Refusing to {$operation} a row of wedding [{$actual}] in the context of wedding [{$expected}].");
+    }
 }
