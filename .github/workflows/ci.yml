@@ -6,7 +6,6 @@ on:
   push:
     branches:
       - main
-      - chore/ci # TEMPORAIRE (tâche 6) : à retirer avant la PR
   schedule:
     # Hebdomadaire : de nouvelles CVE apparaissent sans nouveau commit (audits, Trivy).
     - cron: '17 5 * * 1'
