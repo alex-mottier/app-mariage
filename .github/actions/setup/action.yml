@@ -1,0 +1,43 @@
+name: Setup application
+description: PHP 8.5, Node, pnpm, then composer and pnpm dependencies (versions read from the lockfiles and packageManager).
+
+inputs:
+  build:
+    description: Run `pnpm build` after installing (Feature tests and the bundle budget need public/build/manifest.json).
+    required: false
+    default: 'false'
+
+runs:
+  using: composite
+  steps:
+    - name: Setup PHP
+      uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
+      with:
+        php-version: '8.5'
+        extensions: bcmath, gd, intl, pcntl, pdo_pgsql, zip
+        tools: composer:v2
+        coverage: none
+
+    - name: Setup pnpm
+      # Version read from the packageManager field of package.json (single source of truth).
+      uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+    - name: Setup Node
+      uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+      with:
+        node-version: '26'
+        cache: pnpm
+
+    - name: Install dependencies
+      shell: bash
+      # Order matters: Wayfinder calls `php artisan` (needs vendor/, .env and an app key) during pnpm build and types:check.
+      run: |
+        composer install --no-interaction --no-progress --prefer-dist
+        cp .env.example .env
+        php artisan key:generate --ansi
+        pnpm install --frozen-lockfile
+
+    - name: Build assets
+      if: inputs.build == 'true'
+      shell: bash
+      run: pnpm build
