@@ -3,6 +3,8 @@
 declare(strict_types=1);
 
 use App\Models\User;
+use Database\Factories\WeddingFactory;
+use Database\Seeders\DatabaseSeeder;
 use Tests\Support\Tenancy\Note;
 use Tests\Support\Tenancy\TenantAB;
 use Tests\Support\Tenancy\UnscopedNote;
@@ -20,8 +22,8 @@ it('has no model of app/ on a wedding table without BelongsToWedding', function 
 });
 
 it('reads the real schema: the migrated tables have no stray wedding_id', function (): void {
-    // Garde-fou du test lui-même : il voit bien les modèles de `app/`, dont `User` (table globale, sans wedding_id).
-    expect(WeddingModelCoverage::appClasses(base_path()))->toContain(User::class)
+    // Garde-fou du test lui-même : il voit les classes autoloadées en production (`app/`, factories, seeders), dont `User`.
+    expect(WeddingModelCoverage::appClasses(base_path()))->toContain(User::class, WeddingFactory::class, DatabaseSeeder::class)
         ->and(WeddingModelCoverage::violations([User::class]))->toBe([]);
 });
 

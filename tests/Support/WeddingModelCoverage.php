@@ -61,7 +61,8 @@ final class WeddingModelCoverage
     }
 
     /**
-     * Classes déclarées sous `app/` (PSR-4 `App\`), chargeables.
+     * Classes autoloadées en production (`app/`, `database/factories`, `database/seeders`, selon le PSR-4 de composer.json),
+     * hors migrations.
      *
      * @return list<class-string>
      */
@@ -69,11 +70,13 @@ final class WeddingModelCoverage
     {
         $classes = [];
 
-        foreach (RuntimeRules::files($root, 'app') as $path) {
-            $class = 'App\\'.str_replace('/', '\\', substr($path, strlen('app/'), -strlen('.php')));
+        foreach (['app' => 'App\\', 'database/factories' => 'Database\\Factories\\', 'database/seeders' => 'Database\\Seeders\\'] as $directory => $namespace) {
+            foreach (RuntimeRules::files($root, $directory) as $path) {
+                $class = $namespace.str_replace('/', '\\', substr($path, strlen($directory) + 1, -strlen('.php')));
 
-            if (class_exists($class)) {
-                $classes[] = $class;
+                if (class_exists($class)) {
+                    $classes[] = $class;
+                }
             }
         }
 

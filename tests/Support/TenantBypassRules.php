@@ -37,6 +37,8 @@ use RecursiveIteratorIterator;
  * - `wedding-query` : toute requête directe sur `Wedding` (`Wedding::query()`, `where`, `find*`, `create`, `on`…,
  *   `new Wedding`), sauf `Wedding::class` et `Wedding::factory()`, et tout `->query()` appelé sur une instance ;
  *   à l'exécution, `WeddingRootQueryBuilder` refuse de toute façon de lister les mariages ;
+ * - `table` : `setTable()`, l'affectation `->from =` ou `->table =`, `new class extends …` : changer de table sans `from()`
+ *   (un modèle sans trait sur une table de mariage, que `WeddingModelCoverageTest` ne voit pas) ;
  * - `subquery` : `from`, `fromSub`, `fromRaw`, `selectSub`, `union(All)`, `where(Not)Exists` : une sous-requête ou un changement de
  *   table n'est pas borné au mariage (à l'exécution, `WeddingQueryBuilder` n'accepte que le builder Eloquent scopé) ;
  * - `route-bind` : `Route::bind`, `Route::model`, `$router->bind()`, `$router->model()`, les classes `Router` et
@@ -152,6 +154,10 @@ final class TenantBypassRules
         }
 
         foreach ($tokens as $i => $token) {
+            if ($token->is(T_NEW) && ($tokens[$i + 1] ?? null)?->is(T_CLASS)) {
+                self::checkAnonymousClass($tokens, $i, $add);
+            }
+
             if ($token->is(T_CONSTANT_ENCAPSED_STRING) || $token->is(T_ENCAPSED_AND_WHITESPACE)) {
                 self::checkString($tokens, $i, $add);
 
@@ -160,6 +166,10 @@ final class TenantBypassRules
 
             if ($token->is([T_OBJECT_OPERATOR, T_NULLSAFE_OBJECT_OPERATOR, T_DOUBLE_COLON])) {
                 $next = $tokens[$i + 1] ?? null;
+
+                if ($token->is([T_OBJECT_OPERATOR, T_NULLSAFE_OBJECT_OPERATOR]) && $next?->is(T_STRING) && in_array(strtolower($next->text), ['from', 'table'], true) && ($tokens[$i + 2] ?? null)?->text === '=') {
+                    $add('table', $token->line, "assigns ->{$next->text}: it changes the table of a query or a model without from()");
+                }
 
                 if (($next?->text === '{' && self::callFollowsBraces($tokens, $i + 1)) || ($next?->is(T_VARIABLE) && ($tokens[$i + 2] ?? null)?->text === '(')) {
                     $add('dynamic', $token->line, 'calls a method whose name is not written out: it could hide a forbidden call');
@@ -306,6 +316,8 @@ final class TenantBypassRules
             $add('quiet', $line, "calls {$display}(): it silences the model events that check the wedding");
         } elseif (in_array($name, self::BULK_CALLS, true)) {
             $add('bulk', $line, "calls {$display}(): a bulk write accepts any wedding_id");
+        } elseif ($name === 'settable') {
+            $add('table', $line, 'calls setTable(): it points a model at another table, so a wedding table could be read without BelongsToWedding');
         } elseif (in_array($name, self::SUBQUERY_CALLS, true)) {
             $add('subquery', $line, "calls {$display}(): a sub-query or a changed table is not bound to the wedding (use whereHas(), withCount(), or whereIn('id', Model::query()->select('id')))");
         } elseif (in_array($name, self::JOIN_CALLS, true)) {
@@ -321,6 +333,24 @@ final class TenantBypassRules
                 $add('route-bind', $line, "calls {$owner->text}->{$display}(): a hand-made route binding");
             } elseif ($owner?->text === ')' && self::routerCallChain($tokens, $i - 2)) {
                 $add('route-bind', $line, "calls app('router')->{$display}(): a hand-made route binding");
+            }
+        }
+    }
+
+    /**
+     * `new class extends Model { protected $table = '…'; }` : un modèle sans trait sur une table de mariage, que le test de
+     * couverture ne peut pas lister (classe anonyme). Toute classe anonyme qui étend quelque chose est refusée.
+     *
+     * @param  list<PhpToken>  $tokens
+     * @param  callable(string, int, string): void  $add
+     */
+    private static function checkAnonymousClass(array $tokens, int $i, callable $add): void
+    {
+        for ($j = $i + 2; isset($tokens[$j]) && $tokens[$j]->text !== '{'; $j++) {
+            if ($tokens[$j]->is(T_EXTENDS)) {
+                $add('table', $tokens[$i]->line, 'declares an anonymous class that extends another: a model declared this way escapes the BelongsToWedding coverage test');
+
+                return;
             }
         }
     }

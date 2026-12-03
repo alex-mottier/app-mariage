@@ -346,6 +346,30 @@ describe('the subquery rule', function (): void {
     ]);
 });
 
+describe('the table rule', function (): void {
+    it('rejects changing the table without from()', function (string $code): void {
+        expect(bypassRules($code))->toContain('table');
+    })->with([
+        'setTable' => '(new Label)->setTable("tenancy_test_notes")->where("id", 1)->get();',
+        'setTable, static chain' => 'Label::query()->getModel()->setTable("notes");',
+        'anonymous model' => 'new class extends Model { protected $table = "notes"; };',
+        'anonymous model, aliased' => 'use Illuminate\\Database\\Eloquent\\Model as M; $m = new class() extends M {};',
+        'from property' => '$q->from = "notes";',
+        'from property, nullsafe' => '$q?->from = "notes";',
+        'table property' => '$this->table = "notes";',
+    ]);
+
+    it('allows comparisons, reads, anonymous classes without a parent and unrelated names', function (string $code): void {
+        expect(bypassRules($code))->not->toContain('table');
+    })->with([
+        'comparison' => 'if ($mail->from == $x) {} $y = $a->table === 1;',
+        'read' => '$f = $mail->from; $t = $this->table;',
+        'array arrow' => '$a = ["from" => 1]; $b = $o->fromDate = 2;',
+        'anonymous class without parent' => '$o = new class { public int $x = 1; };',
+        'a comment' => '// $q->from = "notes";',
+    ]);
+});
+
 describe('the join rule', function (): void {
     it('rejects every join', function (string $code): void {
         expect(bypassRules($code))->toContain('join');
