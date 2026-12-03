@@ -1,0 +1,153 @@
+name: Release
+
+# Push sur `main` (= merge d'une PR de release ou de hotfix, par merge commit) :
+#   1. publie le tag `vX.Y.Z` et la GitHub Release (notes = section du CHANGELOG), si la Release n'existe pas encore ;
+#   2. ouvre la PR de rapatriement `main` -> `develop` (via une branche `backmerge/*` posée sur main : le bouton
+#      « Update branch » de GitHub ne doit jamais viser `main`).
+# Lancement manuel (Actions > Release > Run workflow, branche `main`) : rouvre la PR de rapatriement (par exemple après un
+# rapatriement fusionné en squash par erreur) ; la publication n'est pas rejouée, seule la PR de rapatriement est ouverte.
+# La version vient de `.release-please-manifest.json` (clé ".", écrite par release-please dans la PR de release, relue par Alex ;
+# la stratégie `simple` ne crée pas `version.txt` s'il n'existe pas). Pas de checkout :
+# aucun code du dépôt n'est exécuté dans ce job, qui détient le jeton de l'App (lecture des fichiers par l'API).
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+# Le GITHUB_TOKEN du workflow n'a aucun droit : tout passe par le jeton de l'App (contents + pull-requests, ce dépôt seul).
+permissions: {}
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: release
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    # Les secrets de l'App vivent dans cet environnement (branches de déploiement : `main` et `develop`, puis `main` seule, README).
+    environment: release
+    steps:
+      - name: Require the release GitHub App secrets
+        env:
+          RELEASE_APP_CLIENT_ID: ${{ secrets.RELEASE_APP_CLIENT_ID }}
+          RELEASE_APP_PRIVATE_KEY: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
+        run: |
+          set -euo pipefail
+          # Échec explicite : jamais de repli silencieux sur le GITHUB_TOKEN (la PR de rapatriement n'aurait pas de CI).
+          missing=0
+          for name in RELEASE_APP_CLIENT_ID RELEASE_APP_PRIVATE_KEY; do
+            if [ -z "${!name}" ]; then
+              echo "::error title=Missing secret::The secret ${name} is not set in the 'release' environment. Create the release GitHub App and the environment secrets (README, section Branches et releases)."
+              missing=1
+            fi
+          done
+          exit "$missing"
+
+      - name: Create the GitHub App token
+        id: app-token
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ secrets.RELEASE_APP_CLIENT_ID }}
+          private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
+          # Défaut : ce dépôt seul. Droits demandés = ceux de l'App, plafonnés ici.
+          permission-contents: write
+          permission-pull-requests: write
+
+      - name: Publish the tag and the GitHub Release
+        if: github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          GH_REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          raw='Accept: application/vnd.github.raw'
+          manifest=$(gh api -H "$raw" "repos/${GH_REPO}/contents/.release-please-manifest.json?ref=${SHA}")
+          version=$(jq -r '.["."] // empty' <<< "$manifest")
+          if ! [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error title=Invalid version::.release-please-manifest.json does not hold a X.Y.Z version under \".\"."
+            exit 1
+          fi
+          tag="v${version}"
+          if gh release view "$tag" > /dev/null 2>&1; then
+            echo "Release ${tag} already exists: this push is not a release (nothing to publish)."
+            exit 0
+          fi
+          tag_exists=false
+          if gh api "repos/${GH_REPO}/git/ref/tags/${tag}" > /dev/null 2>&1; then
+            tag_exists=true
+            echo "Tag ${tag} exists without a Release (partial failure): creating the Release."
+          fi
+          gh api -H "$raw" "repos/${GH_REPO}/contents/CHANGELOG.md?ref=${SHA}" > "$RUNNER_TEMP/CHANGELOG.md"
+          # Section de la version : de « ## [X.Y.Z]… » ou « ## X.Y.Z… » jusqu'au titre suivant, titre exclu.
+          awk -v v="$version" '
+            /^## / { if (found) exit; if (index($0, "## [" v "]") == 1 || index($0, "## " v " ") == 1) { found = 1 }; next }
+            found { print }
+          ' "$RUNNER_TEMP/CHANGELOG.md" > "$RUNNER_TEMP/notes.raw"
+          if ! grep -q '[^[:space:]]' "$RUNNER_TEMP/notes.raw"; then
+            if [ "$tag_exists" = "true" ]; then
+              echo "Tag ${tag} exists and CHANGELOG.md has no section for it: this push is not a release (nothing to publish)."
+              exit 0
+            fi
+            echo "::error title=No release notes::CHANGELOG.md has no section for ${version}."
+            exit 1
+          fi
+          # Les @mentions notifient les personnes visées : une espace de largeur nulle les neutralise (pr-title les interdit déjà).
+          sed 's/@\([A-Za-z0-9_-]\)/@\xe2\x80\x8b\1/g' "$RUNNER_TEMP/notes.raw" > "$RUNNER_TEMP/notes.md"
+          if [ "$tag_exists" = "true" ]; then
+            gh release create "$tag" --verify-tag --title "$tag" --notes-file "$RUNNER_TEMP/notes.md" --latest
+          else
+            # Le tag est créé par l'App sur le commit de main qui vient d'être poussé (jamais sur un autre commit).
+            gh release create "$tag" --target "$SHA" --title "$tag" --notes-file "$RUNNER_TEMP/notes.md" --latest
+          fi
+          echo "Published ${tag}" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Open the back-merge PR into develop
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          GH_REPO: ${{ github.repository }}
+          EVENT_NAME: ${{ github.event_name }}
+          PUSH_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          # Push : le commit poussé. Lancement manuel : la tête actuelle de main.
+          if [ "$EVENT_NAME" = "push" ]; then
+            sha="$PUSH_SHA"
+          else
+            sha=$(gh api "repos/${GH_REPO}/git/ref/heads/main" --jq .object.sha)
+          fi
+          main_only=$(gh api "repos/${GH_REPO}/compare/develop...main" --jq .ahead_by)
+          if ! [[ "$main_only" =~ ^[0-9]+$ ]]; then
+            echo "::error title=Compare failed::Cannot compare develop with main."
+            exit 1
+          fi
+          if [ "$main_only" -eq 0 ]; then
+            echo "develop already contains main: no back-merge needed."
+            exit 0
+          fi
+          branch="backmerge/main-${sha:0:7}"
+          # Seules les PR de ce dépôt sont concernées (jamais une PR de fork dont la branche s'appellerait backmerge/…).
+          olds=$(gh pr list --base develop --state open --json number,headRefName,isCrossRepository --jq '.[] | select(.isCrossRepository | not) | select(.headRefName | startswith("backmerge/")) | "\(.number) \(.headRefName)"')
+          while read -r number head; do
+            [ -n "$number" ] || continue
+            if [ "$head" = "$branch" ]; then
+              echo "Back-merge PR #${number} is already open for ${sha:0:7}."
+              exit 0
+            fi
+            # Une PR de rapatriement plus ancienne est remplacée par une neuve, qui contient tout main.
+            gh pr close "$number" --delete-branch --comment "Superseded by a newer back-merge PR."
+          done <<< "$olds"
+          # Branche orpheline d'un essai précédent (PR fermée) : on repart d'une branche neuve.
+          gh api -X DELETE "repos/${GH_REPO}/git/refs/heads/${branch}" > /dev/null 2>&1 || true
+          gh api -X POST "repos/${GH_REPO}/git/refs" -f "ref=refs/heads/${branch}" -f "sha=${sha}" > /dev/null
+          cat > "$RUNNER_TEMP/body.md" <<'BODY'
+          Back-merge of `main` into `develop` after a release or a hotfix.
+
+          Merge with **Merge commit** (never squash), as soon as the checks are green. If GitHub says the branch is out of date, use "Update branch". A hotfix can conflict with develop: resolve it on this branch.
+          BODY
+          url=$(gh pr create --base develop --head "$branch" --title "chore: back-merge main into develop" --body-file "$RUNNER_TEMP/body.md")
+          echo "Back-merge PR: ${url}" >> "$GITHUB_STEP_SUMMARY"
+          echo "$url"
