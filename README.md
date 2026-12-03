@@ -111,10 +111,10 @@ chore/x ─ PR, squash ─▶ develop ─ « Prepare release » ─▶ release/2
 hotfix/x (depuis main) ─ « Prepare release » (entrée hotfix_branch) ─ PR, merge commit ─▶ main ─▶ tag + rapatriement
 ```
 
-| Branche | Rôle | Reçoit | Méthode de merge |
-| --- | --- | --- | --- |
+| Branche   | Rôle                            | Reçoit                                                                     | Méthode de merge                     |
+| --------- | ------------------------------- | -------------------------------------------------------------------------- | ------------------------------------ |
 | `develop` | intégration, branche par défaut | PR de tâche (`chore/…`, `feat/…`, `infra/…`), Renovate, PR de rapatriement | squash (rapatriement : merge commit) |
-| `main` | production | PR `release/*` ou `hotfix/*` uniquement | **merge commit** |
+| `main`    | production                      | PR `release/*` ou `hotfix/*` uniquement                                    | **merge commit**                     |
 
 Les rulesets `develop` et `main` exigent : PR, commits signés, checks verts, branche à jour. Les messages de squash et de merge sont **le titre de la PR, corps vide** : seul le titre compte pour le changelog.
 
