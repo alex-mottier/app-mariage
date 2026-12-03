@@ -11,8 +11,9 @@ on:
       - develop
       - main
 
-# Aucun droit, aucun checkout, aucun secret.
-permissions: {}
+# Lecture seule du dépôt (comparaison de branches pour l'avertissement), aucun checkout, aucun secret.
+permissions:
+  contents: read
 
 concurrency:
   group: main-source-${{ github.event.pull_request.number }}
@@ -31,7 +32,9 @@ jobs:
           HEAD_REF: ${{ github.head_ref }}
           HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
           REPO: ${{ github.repository }}
+          GH_TOKEN: ${{ github.token }}
         run: |
+          set -euo pipefail
           if [ "$BASE_REF" != "main" ]; then
             echo "Base is not main: nothing to check."
             exit 0
@@ -41,6 +44,14 @@ jobs:
             case "$HEAD_REF" in
               release/* | hotfix/* | release-please--branches--main)
                 echo "Source branch accepted for main."
+                # Fenêtre de release : un commit fusionné dans develop après « Prepare release » n'est dans aucune release
+                # (la release suivante part du tag). Simple avertissement, le check reste vert.
+                if [[ "$HEAD_REF" =~ ^release/[A-Za-z0-9._-]+$ ]]; then
+                  ahead=$(gh api "repos/${REPO}/compare/${HEAD_REF}...develop" --jq .ahead_by 2>/dev/null || true)
+                  if [[ "$ahead" =~ ^[0-9]+$ ]] && [ "$ahead" -gt 0 ]; then
+                    echo "::warning title=develop moved::develop has ${ahead} commit(s) that this release does not contain. They will be missing from the changelog and the next version. Close this PR, delete the release branch and run Prepare release again, or accept the gap."
+                  fi
+                fi
                 exit 0
                 ;;
             esac
