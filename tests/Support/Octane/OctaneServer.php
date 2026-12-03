@@ -128,6 +128,16 @@ final class OctaneServer
     }
 
     /**
+     * Motif de `pkill -f` du `frankenphp` de ce serveur. `[f]rankenphp` ne se reconnaît pas lui-même : la ligne de
+     * commande du `sh` du watchdog contient ce texte et le dossier, et sous Linux `pkill` n'exclut pas ses ancêtres
+     * (macOS si) ; avec `frankenphp.*dossier`, le watchdog se tuerait avant le `rm -rf`.
+     */
+    public static function killPattern(string $directory): string
+    {
+        return '[f]rankenphp.*'.$directory;
+    }
+
+    /**
      * Garde : si le processus de test disparaît sans passer par `stop()` (SIGTERM, `kill -9`), le serveur ne doit pas
      * rester actif avec son port et son dossier. Un petit `sh` indépendant surveille le test, puis arrête Octane
      * (SIGTERM), tue le `frankenphp` qui porte encore le dossier de test dans sa ligne de commande, et le supprime.
@@ -136,9 +146,9 @@ final class OctaneServer
     private function startWatchdog(): void
     {
         $script = 'while kill -0 "$1" 2>/dev/null; do sleep 1; done; kill -TERM "$2" 2>/dev/null; sleep 2; '
-            .'pkill -KILL -f "frankenphp.*$3" 2>/dev/null; rm -rf "$3"';
+            .'pkill -KILL -f "$3" 2>/dev/null; rm -rf "$4"';
 
-        $this->watchdog = new Process(['sh', '-c', $script, 'octane-watchdog', (string) getmypid(), (string) $this->process?->getPid(), $this->directory]);
+        $this->watchdog = new Process(['sh', '-c', $script, 'octane-watchdog', (string) getmypid(), (string) $this->process?->getPid(), self::killPattern($this->directory), $this->directory]);
         $this->watchdog->setTimeout(null);
         $this->watchdog->start();
     }
