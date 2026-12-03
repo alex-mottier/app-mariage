@@ -35,4 +35,13 @@ final readonly class ResolveBackOfficeWedding
 
         return $next($request);
     }
+
+    /**
+     * Le contexte est lié en `scoped` (Octane le recrée à chaque requête) ; on le vide aussi à la fin de la requête,
+     * pour qu'aucun exécuteur qui ne réinitialise pas le conteneur (tests, `serve`) ne le garde.
+     */
+    public function terminate(Request $request, Response $response): void
+    {
+        $this->context->clear();
+    }
 }

@@ -16,6 +16,11 @@ final class WeddingContextMismatch extends LogicException
         return new self("Refusing to write a row of wedding [{$actual}] in the context of wedding [{$expected}].");
     }
 
+    public static function forContextChange(string $current, string $requested): self
+    {
+        return new self("Refusing to replace the context of wedding [{$current}] by wedding [{$requested}].");
+    }
+
     public static function forMove(): self
     {
         return new self('Refusing to move a row to another wedding.');

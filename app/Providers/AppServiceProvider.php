@@ -11,7 +11,6 @@ use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
-use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Vite;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Validation\Rules\Password;
@@ -40,22 +39,12 @@ class AppServiceProvider extends ServiceProvider
     }
 
     /**
-     * `/w/{wedding}` : le mariage lié est celui du contexte, posé par `ResolveBackOfficeWedding` (une seule requête,
-     * un seul mariage). Sans contexte (route `{wedding}` hors du groupe protégé), la résolution échoue au lieu de
-     * rendre un mariage non autorisé (fail-closed).
-     *
      * `access-wedding` : refusé pour tous tant que les memberships n'existent pas (tâche 20, qui le remplace).
+     * La liaison d'un `Wedding` à une route est dans `Wedding::resolveRouteBinding()`, pas ici : aucune closure ne
+     * doit capturer `$this->app` (l'application de base d'Octane, pas celle de la requête).
      */
     protected function configureWeddingRouting(): void
     {
-        Route::bind('wedding', function (string $slug): Wedding {
-            $wedding = $this->app->make(WeddingContext::class)->wedding();
-
-            abort_unless($wedding->slug === $slug, 404);
-
-            return $wedding;
-        });
-
         Gate::define('access-wedding', fn (?User $user, Wedding $wedding): bool => false);
     }
 

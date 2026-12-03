@@ -18,8 +18,16 @@ final class WeddingContext
 {
     private ?Wedding $wedding = null;
 
+    /**
+     * Pose le mariage courant. Un second appel avec un autre mariage échoue : le contexte ne change pas en cours de
+     * requête (utiliser `run()`, à réserver aux jobs, seeders et à la console admin auditée).
+     */
     public function set(Wedding $wedding): void
     {
+        if ($this->wedding !== null && $this->wedding->id !== $wedding->id) {
+            throw WeddingContextMismatch::forContextChange($this->wedding->id, $wedding->id);
+        }
+
         $this->wedding = $wedding;
     }
 
