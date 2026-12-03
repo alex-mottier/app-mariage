@@ -35,7 +35,8 @@ return [
         'local' => [
             'driver' => 'local',
             'root' => storage_path('app/private'),
-            'serve' => true,
+            // Route signée `storage/{path}` : sans hôte, donc valable sur tous les groupes ; réservée au développement (ADR 003).
+            'serve' => in_array(env('APP_ENV', 'production'), ['local', 'testing'], true),
             'throw' => false,
             'report' => false,
         ],

@@ -26,7 +26,7 @@ concurrency:
 jobs:
   lint:
     name: lint
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 10
     steps:
       - name: Checkout
@@ -43,7 +43,7 @@ jobs:
 
   types:
     name: types
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 10
     steps:
       - name: Checkout
@@ -60,7 +60,7 @@ jobs:
 
   tests:
     name: tests
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 20
     env:
       # Le garde-fou de tests/TestCase.php exige une base dont le nom finit par _test.
@@ -104,7 +104,7 @@ jobs:
 
   bundle-budget:
     name: bundle-budget
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 10
     steps:
       - name: Checkout
@@ -119,7 +119,7 @@ jobs:
 
   audit:
     name: audit
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 10
     steps:
       - name: Checkout
@@ -134,7 +134,7 @@ jobs:
 
   gitleaks:
     name: gitleaks
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 10
     env:
       # Binaire officiel, version et SHA-256 épinglés (gitleaks-action ne scanne que les commits de la PR).
@@ -159,7 +159,7 @@ jobs:
 
   image:
     name: image
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 30
     steps:
       - name: Checkout
@@ -183,7 +183,7 @@ jobs:
   trivy:
     name: trivy
     needs: image
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 20
     env:
       # Binaire officiel, version et SHA-256 épinglés (pas d'action : les tags de trivy-action ont été réécrits en mars 2026).
