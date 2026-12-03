@@ -53,6 +53,8 @@ final class OctaneServer
             $required ? Assert::fail("{$reason} (FRANKENPHP_REQUIRED=true).") : test()->markTestSkipped($reason);
         }
 
+        self::ensurePublicWorkerScript();
+
         $directory = sys_get_temp_dir().'/octane-test-'.bin2hex(random_bytes(6));
 
         foreach (['', '/storage/logs', '/storage/framework/cache', '/storage/framework/sessions', '/storage/framework/views', '/xdg'] as $sub) {
@@ -194,6 +196,24 @@ final class OctaneServer
         }
 
         CADDY);
+    }
+
+    /**
+     * `octane:start` exige `public/frankenphp-worker.php` (ignoré par git) et le copie du stub d'Octane s'il manque,
+     * sans `declare(strict_types=1)` : Pint (`composer lint:check`) échouerait ensuite sur ce fichier généré. On le crée
+     * donc déjà conforme ; le serveur de test n'utilise pas ce fichier (son worker est celui de `writeWorkerFiles`).
+     */
+    private static function ensurePublicWorkerScript(): void
+    {
+        $target = public_path('frankenphp-worker.php');
+
+        if (is_file($target)) {
+            return;
+        }
+
+        $stub = (string) file_get_contents(base_path('vendor/laravel/octane/src/Commands/stubs/frankenphp-worker.php'));
+
+        file_put_contents($target, preg_replace('/\A<\?php\n+/', "<?php\n\ndeclare(strict_types=1);\n\n", $stub, 1));
     }
 
     private static function freePort(): int
