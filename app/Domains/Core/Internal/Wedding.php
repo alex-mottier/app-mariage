@@ -81,6 +81,6 @@ class Wedding extends Model
     {
         $wedding = app(WeddingContext::class)->wedding();
 
-        return (string) $wedding->getAttribute($field ?? $this->getRouteKeyName()) === (string) $value ? $wedding : null;
+        return is_string($value) && $wedding->getAttribute($field ?? $this->getRouteKeyName()) === $value ? $wedding : null;
     }
 }

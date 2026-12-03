@@ -4,8 +4,11 @@ declare(strict_types=1);
 
 use App\Domains\Core\Internal\Wedding;
 use App\Domains\Core\Public\Exceptions\InvalidWeddingSlug;
+use App\Domains\Core\Public\Exceptions\WeddingSlugImmutable;
 use App\Support\Hosts\Slug;
+use Illuminate\Database\QueryException;
 use Illuminate\Database\UniqueConstraintViolationException;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 it('creates a wedding with a UUIDv7 id and a valid slug', function (): void {
@@ -37,12 +40,30 @@ it('refuses xn-- slugs and other shapes the guest route does not serve', functio
     'space' => 'de mo',
 ]);
 
-it('validates the slug when it changes, not only at creation', function (): void {
+it('never changes the slug after creation, whatever its new value', function (string $new): void {
     $wedding = Wedding::factory()->create(['slug' => 'demo']);
 
-    expect(fn () => $wedding->update(['slug' => 'www']))->toThrow(InvalidWeddingSlug::class)
+    expect(fn () => $wedding->update(['slug' => $new]))->toThrow(WeddingSlugImmutable::class)
         ->and($wedding->fresh()?->slug)->toBe('demo');
+})->with(['a valid one' => 'autre', 'a reserved one' => 'www', 'same name, other case' => 'Demo']);
+
+it('lets other attributes change, and a save without change pass', function (): void {
+    $wedding = Wedding::factory()->create(['slug' => 'demo']);
+
+    $wedding->touch();
+    $wedding->slug = 'demo';
+
+    expect($wedding->save())->toBeTrue();
 });
+
+it('refuses a malformed slug at the database level, even when the model guard is bypassed', function (string $slug): void {
+    if (DB::connection()->getDriverName() !== 'pgsql') {
+        $this->markTestSkipped('CHECK constraint on the slug shape: PostgreSQL only (SQLite is used for tests, not for data).');
+    }
+
+    expect(fn () => DB::table('weddings')->insert(['id' => (string) Str::uuid7(), 'slug' => $slug]))
+        ->toThrow(QueryException::class);
+})->with(['uppercase' => 'Bravo', 'leading hyphen' => '-a', 'trailing hyphen' => 'a-', 'underscore' => 'a_b', 'empty' => '', 'too long' => str_repeat('a', 64)]);
 
 it('accepts what the guest route accepts', function (string $slug): void {
     expect(Slug::isValid($slug))->toBeTrue()
