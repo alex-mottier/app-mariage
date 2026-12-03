@@ -1,0 +1,16 @@
+{
+    "name": "hotfix-branches-signed",
+    "target": "branch",
+    "enforcement": "active",
+    "conditions": {
+        "ref_name": {
+            "include": ["refs/heads/hotfix/**"],
+            "exclude": []
+        }
+    },
+    "bypass_actors": [],
+    "rules": [
+        { "type": "non_fast_forward" },
+        { "type": "required_signatures" }
+    ]
+}
