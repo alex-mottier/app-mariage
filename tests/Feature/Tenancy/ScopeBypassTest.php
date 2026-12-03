@@ -9,6 +9,7 @@ use App\Support\Tenancy\WeddingScope;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Database\Eloquent\SoftDeletingScope;
 use Illuminate\Database\QueryException;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Tests\Support\Tenancy\Note;
 use Tests\Support\Tenancy\SoftNote;
@@ -163,11 +164,12 @@ describe('bulk writes', function (): void {
     ]);
 
     it('does not overwrite a row of B by its primary key, even with the wedding of A', function (): void {
-        $this->ab->attackFromA(fn (TenantAB $ab) => Note::query()->upsert(
+        // Savepoint : sur PostgreSQL, une violation de clé annule la transaction du test sans lui.
+        $this->ab->attackFromA(fn (TenantAB $ab) => DB::transaction(fn () => Note::query()->upsert(
             ['id' => $ab->victims()[0]->getKey(), 'wedding_id' => $ab->a->id, 'body' => 'pwned'],
             ['wedding_id', 'id'],
             ['body'],
-        ));
+        )));
 
         expect($this->ab->thrown)->toBeInstanceOf(QueryException::class);
     });
