@@ -17,7 +17,7 @@ Laravel 13, PHP 8.4+, Octane + **FrankenPHP (mode worker)**, Inertia 3, React 19
 ## Commandes
 
 ```bash
-composer install && pnpm install      # dépendances (pnpm 12 : champ packageManager) (scripts npm désactivés : .npmrc ignore-scripts)
+composer install && pnpm install      # dépendances (pnpm 12 : champ packageManager) (scripts npm désactivés : `ignoreScripts` + `allowBuilds` dans pnpm-workspace.yaml)
 cp .env.example .env && php artisan key:generate
 php artisan octane:start --server=frankenphp   # serveur worker (binaire ./frankenphp téléchargé par octane:install, ignoré par git)
 pnpm dev / pnpm build                  # Vite
