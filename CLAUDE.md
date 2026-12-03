@@ -9,6 +9,7 @@ SaaS multi-mariages : site invité personnalisé, invitations par QR, RSVP par �
 - Ne démarrer une tâche que si ses entrées sont `validé`. Les critères d'acceptation de la tâche définissent « fini ». Lire `_etat.md` en premier, le mettre à jour en fin de session, puis s'arrêter pour la review.
 - Code, identifiants et commits en anglais (`chore: …`, `feat: …`) ; textes d'interface en français (i18n, aucune chaîne en dur dans les composants). Documentation en français.
 - Ne jamais créer de compte ou de ressource payante, ni déployer, sans accord explicite d'Alex.
+- **Titre de PR en Conventional Commits** (`feat: …`, `fix: …`, `chore: …`, `docs: …`, `test: …`, `ci: …`, `style: …`), en anglais, vérifié par le check `pr-title` : merge en squash, le titre devient le commit et alimente le CHANGELOG (release-please, tâche 6b ; README « Releases »).
 
 ## Stack
 

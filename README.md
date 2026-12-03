@@ -98,3 +98,41 @@ Workflow `.github/workflows/ci.yml` (déclenché sur PR, push sur `main`, tous l
     3. changer la version **et** le SHA-256 dans `ci.yml` (`gh api repos/<propriétaire>/<dépôt>/releases/tags/<tag> --jq '.assets[] | .name + " " + .digest'`) ; ce digest vient de la même release, il ne protège pas d'une release malveillante (cas de Trivy 0.69.4 en mars 2026) ;
     4. pour Trivy, vérifier la signature une fois, à la main : télécharger l'archive et son bundle `.sigstore.json` depuis la release, puis `cosign verify-blob --bundle <fichier>.sigstore.json --certificate-identity-regexp '^https://github.com/aquasecurity/trivy/' --certificate-oidc-issuer https://token.actions.githubusercontent.com <archive>` (identité exacte à relire dans la doc de Trivy avant usage) ;
     5. autres épingles manuelles (Renovate ne les voit pas) : l'image BuildKit (`driver-opts` de `setup-buildx-action`) et le frontend `# syntax=` du Dockerfile.
+
+## Releases (tâche 6b)
+
+Flux : GitHub flow, **Conventional Commits** et **release-please**. Pas de branche `develop`, pas de branche de release.
+
+1. Une branche par tâche, une PR vers `main`. Le titre de la PR suit `type(scope)?: description` (100 caractères max) ; le check **`pr-title`** (`.github/workflows/pr-title.yml`) le vérifie. Types : `feat`, `fix`, `docs`, `test`, `ci`, `style`, `chore`, plus `refactor`, `perf`, `build`, `revert`. `!` après le type signale un changement cassant (`feat!: …`).
+2. Merge en **squash** : le titre de la PR devient le message du commit sur `main`. Le titre est donc la seule chose qui compte pour le changelog.
+3. À chaque push sur `main`, le workflow `release-please.yml` ouvre ou met à jour **une PR de release** (`chore: release 0.1.0`) : `CHANGELOG.md`, `version.txt`, `.release-please-manifest.json`. Elle déclenche la CI et `pr-title` comme toute PR.
+4. **Alex merge la PR de release quand il veut publier.** release-please crée alors le tag `vX.Y.Z` et la GitHub Release (notes = section du changelog). Tant qu'elle n'est pas mergée, les commits s'accumulent dans la PR.
+5. Numéros de version (SemVer, **0.x** jusqu'à la première version stable) : `fix:` → patch, `feat:` → minor, `feat!:` ou `BREAKING CHANGE:` → **minor** aussi (`bump-minor-pre-major`) tant qu'on est en 0.x. Passer en 1.0.0 : un commit dont le message contient `Release-As: 1.0.0` (corps de la PR, repris par le squash). Sections du changelog (en anglais, comme les commits) : Features, Bug Fixes, Performance, Reverts, Refactoring ; `docs`, `test`, `ci`, `build`, `style`, `chore` n'apparaissent pas (une PR de release n'est ouverte que s'il y a au moins un commit visible).
+6. `release-type: simple` : app Laravel et pnpm **sans publication de paquet**. Les types `node` et `php` mettent à jour `package.json` ou `composer.json`, qui n'ont pas de champ `version` utile ici (starter kit, `private`) et dont l'édition par un robot toucherait `pnpm-lock.yaml`. `simple` ne touche que `CHANGELOG.md` et `version.txt` (la version du déploiement, lisible par l'app plus tard).
+7. **Retour arrière (tâche 10)** : l'image Docker sera publiée sur GHCR à chaque tag `vX.Y.Z` (tâche 10, déploiement) ; revenir en arrière = redéployer le tag précédent (`infra.md`). Pas encore d'image ni de déploiement à ce stade.
+
+Autres points :
+
+- Renovate ouvre ses PR en `chore(deps): …` (`semanticCommits`), donc elles passent `pr-title` et ne déclenchent pas de release.
+- La PR de release est ouverte par une **GitHub App**, pas par le `GITHUB_TOKEN` : une PR créée avec ce dernier ne déclenche pas la CI, donc ne pourrait jamais passer les checks requis. Les actions `actions/create-github-app-token` et `googleapis/release-please-action` sont épinglées par SHA et suivies par Renovate (groupe `github actions`).
+- **Sans les secrets, le workflow `Release` échoue** avec un message explicite (aucun repli sur le `GITHUB_TOKEN`).
+- Commits de la PR de release : release-please les crée par l'API REST Git (`git.createCommit`) sans auteur ni committer imposés, donc GitHub les signe au nom de l'App (« Verified »). Lecture du code, **à confirmer sur la première PR de release** : `gh api repos/alex-mottier/app-mariage/commits/<sha> --jq .commit.verification` doit donner `verified: true`. Dans tous les cas, le ruleset exige des commits signés **sur `main`** : le squash fait par GitHub à la fusion est signé par GitHub.
+- Le tag est créé par l'App (API des releases). Pour le protéger : `.github/rulesets/protect-release-tags.json` (voir ci-dessous).
+
+### À faire par Alex : GitHub App de release et secrets
+
+Avant de merger la PR de la tâche 6b (sinon le workflow `Release` est rouge sur `main` jusqu'à l'étape 4).
+
+1. **Créer l'App** : https://github.com/settings/apps/new (compte personnel `alex-mottier`).
+    - Nom : `app-mariage-release` (unique sur GitHub ; ajouter un suffixe si pris). Homepage : l'URL du dépôt.
+    - Webhook : **décocher « Active »** (aucun webhook).
+    - Permissions du dépôt, **et seulement celles-ci** : `Contents: Read and write`, `Pull requests: Read and write`, `Metadata: Read-only` (obligatoire, ajoutée d'office). Rien d'autre. Si le premier run échoue sur les labels `autorelease: …` avec une erreur 403, ajouter `Issues: Read and write` (mise à jour de l'App, acceptée par l'installation) ; sinon ne pas l'ajouter.
+    - « Where can this GitHub App be installed? » : **Only on this account**.
+2. **Générer la clé privée** : page de l'App, « Private keys » > « Generate a private key » : un fichier `.pem` est téléchargé. Noter aussi le **Client ID** (`Iv…`, en haut de la page de l'App).
+3. **Installer l'App sur ce seul dépôt** : « Install App » > compte `alex-mottier` > **Only select repositories** > `app-mariage`. Pas « All repositories ».
+4. **Ajouter les secrets** (Settings > Secrets and variables > Actions > New repository secret, ou `gh secret set` depuis le dossier du dépôt) :
+    - `RELEASE_APP_CLIENT_ID` = le Client ID ;
+    - `RELEASE_APP_PRIVATE_KEY` = le contenu complet du `.pem` (`gh secret set RELEASE_APP_PRIVATE_KEY < ~/Downloads/app-mariage-release.<date>.private-key.pem`).
+5. **Détruire le `.pem`** local une fois le secret enregistré (`rm -P`), ne jamais le commiter. En cas de fuite : supprimer la clé dans la page de l'App, en générer une autre.
+6. **Ajouter `pr-title` aux checks requis** du ruleset `main` (id 28588873) une fois le workflow présent sur `main` (le check n'existe pas avant son premier run). La PR de release a besoin des 9 checks, comme les autres.
+7. **Protéger les tags** (accord d'Alex requis) : relever l'**App ID** numérique (page de l'App, ou `gh api /apps/<slug> --jq .id`), le mettre dans `actor_id` de `.github/rulesets/protect-release-tags.json`, puis `gh api -X POST repos/alex-mottier/app-mariage/rulesets --input .github/rulesets/protect-release-tags.json`. Le ruleset interdit à tous (administrateurs compris) de créer, déplacer ou supprimer un tag `v*`, **sauf l'App** (bypass). Limite : un bypass vaut pour les quatre règles ; l'App pourrait donc aussi réécrire un tag (elle ne le fait pas : release-please ne crée que des tags neufs). Pour un tag exceptionnel fait à la main, désactiver le ruleset le temps de l'opération.

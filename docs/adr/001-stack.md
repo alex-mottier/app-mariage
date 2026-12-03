@@ -15,7 +15,7 @@ Produit solo développé avec des agents, hébergé en Suisse, avec un site invi
 - **Front** : React + TypeScript, Tailwind 4, shadcn/ui (starter kit officiel Laravel React).
 - **Base** : PostgreSQL 19 (décision d'Alex du 2026-12-02, qui remplace la 17 du plan ; image `postgres:19.0`). **Queues** : driver `database`, pas de Redis en phase 1.
 - **Fichiers** : stockage S3 privé (SeaweedFS en local, voir l'ADR 006 ; MinIO n'est plus maintenu).
-- **Qualité** : Pest 5 (tests, archi), Larastan niveau 9, Pint, **Vite+ (`vp check` = oxlint + oxfmt)** en équivalent d'ESLint et Prettier, `tsc`, `composer audit` et `pnpm audit`, gitleaks (historique complet), Trivy (image prod), Renovate, le tout en CI GitHub Actions (tâche 6, voir README « CI »).
+- **Qualité** : Pest 5 (tests, archi), Larastan niveau 9, Pint, **Vite+ (`vp check` = oxlint + oxfmt)** en équivalent d'ESLint et Prettier, `tsc`, `composer audit` et `pnpm audit`, gitleaks (historique complet), Trivy (image prod), Renovate, le tout en CI GitHub Actions (tâche 6, voir README « CI »), releases par release-please (tâche 6b, voir plus bas).
 - Éditeur Puck, types PHP vers TS (laravel-data, Wayfinder) : voir le plan et l'ADR 005 à venir.
 
 - **Outillage IA** : Laravel Boost 2.11 (dev) : guidelines injectées dans `CLAUDE.md` (section balisée), skills Laravel et serveur MCP pour Claude Code. Mise à jour par `php artisan boost:update`. Laravel Agent Kit non retenu (starter kit pour bots, sans frontend, hors sujet).
@@ -28,6 +28,14 @@ Produit solo développé avec des agents, hébergé en Suisse, avec un site invi
 - **Types TS depuis PHP** : `spatie/laravel-data` + `spatie/laravel-typescript-transformer` (v3). Les classes `#[TypeScript]` et les DTO `Data` de `app/` produisent `resources/js/generated/generated.d.ts` (`composer types`). Ces fichiers sont **versionnés** : un changement de contrat PHP apparaît dans le diff de la PR, et `composer types:fresh` (dans `ci:check`, donc en CI) échoue si la régénération diffère du commité.
 - **Wayfinder** (`resources/js/routes`, `actions`, `wayfinder`) : **non versionné**, régénéré à chaque `pnpm types:check` (`pnpm wayfinder:generate && tsc --noEmit`). Choix : la sortie est volumineuse et déterministe depuis les routes, donc un contrôle de fraîcheur est inutile (régénérer suffit) ; `types:check` passe sur un clone propre sans `pnpm build` ; seul prérequis : `composer install` et `.env` (Wayfinder appelle `php artisan`).
 - **pnpm 12** (champ `packageManager` de `package.json` pour la CI ; l'`ARG PNPM_VERSION` du Dockerfile en est une copie, mise à jour dans la même PR par Renovate). pnpm 12 ne lit plus `ignore-scripts` ni `save-exact` dans `.npmrc` (vide) : `saveExact`, `ignoreScripts`, `strictDepBuilds` et la liste blanche `allowBuilds` (vide) sont dans `pnpm-workspace.yaml`. Outils de build (`vite`, Vite+, plugins, TypeScript, Tailwind) en `devDependencies` ; en prod, `pnpm prune --prod --no-optional` ne laisse dans `node_modules` que ce que le bundle SSR externalise.
+
+## Releases (tâche 6b)
+
+- **GitHub flow** : une branche par tâche, PR vers `main`, pas de branche de release. **Conventional Commits** imposés sur le **titre de la PR** (check `pr-title`).
+- **Merge en squash uniquement** (ruleset `main`) : un commit par PR, dont le message est le titre de la PR. L'historique de `main` est donc linéaire et lisible par un outil, et la signature du commit de fusion est celle de GitHub (le ruleset exige des commits signés).
+- **release-please** (`release-type: simple`, 0.x, `bump-minor-pre-major`) : une PR de release tient à jour `CHANGELOG.md` et `version.txt` ; la merger crée le tag `vX.Y.Z` et la GitHub Release. `simple` plutôt que `node` ou `php` : aucune publication de paquet, et pas de `version` à maintenir dans `package.json` ou `composer.json` (ce qui toucherait aux lockfiles).
+- Jeton d'une **GitHub App** dédiée (`contents` et `pull-requests`, ce dépôt seul), pas de PAT et pas de `GITHUB_TOKEN` : la CI doit se déclencher sur la PR de release. Alternatives écartées : semantic-release (publie à chaque merge, sans PR de relecture), changesets (conçu pour des paquets npm), tags à la main (oublis).
+- Tags `v*` protégés par un ruleset de tags (préparé dans `.github/rulesets/`). L'image GHCR publiée à chaque tag et le retour arrière par tag arrivent avec le déploiement (tâche 10).
 
 ## Versions réellement installées (bootstrap, 2026-12-02)
 
