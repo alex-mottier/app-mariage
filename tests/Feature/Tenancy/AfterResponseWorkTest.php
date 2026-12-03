@@ -10,6 +10,7 @@ use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Route;
 use Tests\Support\Tenancy\CallbackJob;
 use Tests\Support\Tenancy\Note;
+use Tests\Support\Tenancy\RecordingJob;
 
 /*
  * Travail après la réponse (S6, relecture sécurité de la tâche 14, P2-1).
@@ -96,4 +97,46 @@ it('passes arguments and the return value through, and restores the previous con
 
     expect($carried(2, 3))->toBe([5, $a->id])
         ->and($context->id())->toBe($b->id);
+});
+
+/*
+ * Un vrai `WeddingJob` (`ShouldQueue`) passe par la file `sync` en `dispatchSync` comme en `afterResponse()` : le
+ * middleware `RestoreWeddingContext` s'applique, `carry()` n'est pas nécessaire. (Un objet qui n'est pas `ShouldQueue`,
+ * comme `CallbackJob`, n'a pas de middleware : voir plus haut.)
+ */
+it('runs a wedding job dispatched synchronously in its own wedding, then restores the caller context', function (): void {
+    $context = app(WeddingContext::class);
+    $other = Wedding::factory()->create(['slug' => 'bravo']);
+    $output = tempnam(sys_get_temp_dir(), 'wedding-sync-');
+    $job = $context->run($this->wedding, fn () => new RecordingJob('sync', $output));
+
+    $context->run($other, function () use ($job, $context, $other): void {
+        dispatch_sync($job);
+
+        expect($context->id())->toBe($other->id);
+    });
+
+    expect(file_get_contents($output))->toContain('"wedding":"alpha"');
+    unlink($output);
+});
+
+it('runs a wedding job dispatched after the response in the wedding of the request', function (): void {
+    Exceptions::fake();
+    $output = tempnam(sys_get_temp_dir(), 'wedding-after-');
+
+    Route::middleware(['web', 'wedding.context'])
+        ->domain(config('hosts.app'))
+        ->prefix('w/{wedding}')
+        ->get('_test/after-job', function (Wedding $wedding) use ($output) {
+            dispatch(new RecordingJob('after', $output))->afterResponse();
+
+            return response('ok');
+        });
+
+    $this->get('https://'.config('hosts.app').'/w/alpha/_test/after-job')->assertOk();
+
+    Exceptions::assertNothingReported();
+    expect(file_get_contents($output))->toContain('"wedding":"alpha"')
+        ->and(app(WeddingContext::class)->has())->toBeFalse();
+    unlink($output);
 });
