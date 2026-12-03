@@ -1,6 +1,10 @@
 packages:
     - '.'
-# Scripts d'installation des dépendances : refusés par défaut (`ignore-scripts=true` dans .npmrc, S18).
+# pnpm 12 ne lit plus `ignore-scripts` ni `save-exact` dans .npmrc : les réglages vivent ici (S18).
+# Versions exactes à chaque `pnpm add` ; scripts d'installation des dépendances refusés par défaut.
+saveExact: true
+ignoreScripts: true
+strictDepBuilds: true
 # Liste blanche explicite, vide : aucune dépendance n'a de script preinstall/install/postinstall
 # (vérifié sur les 233 paquets du lockfile). Pour en autoriser un : `allowBuilds: { <paquet>: true }` + justification ici.
 allowBuilds: {}
