@@ -10,6 +10,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Vite;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Validation\Rules\Password;
+use Laravel\Passkeys\Passkeys;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -18,7 +19,7 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
-        //
+        $this->confineAuthRoutesToBackOffice();
     }
 
     /**
@@ -27,6 +28,18 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         $this->configureDefaults();
+    }
+
+    /**
+     * Les routes d'authentification des paquets (Fortify, Passkeys) n'existent que sous l'hôte du back-office
+     * (ADR 003) : jamais sur l'hôte admin ni sur un site invité. Passkeys n'a pas d'option de domaine ; ses routes
+     * sont donc chargées par routes/web.php, dans le groupe du back-office.
+     */
+    protected function confineAuthRoutesToBackOffice(): void
+    {
+        config(['fortify.domain' => config('hosts.app')]);
+
+        Passkeys::ignoreRoutes();
     }
 
     /**

@@ -129,10 +129,18 @@ return [
     |
     */
 
-    'cookie' => env(
-        'SESSION_COOKIE',
-        Str::slug((string) env('APP_NAME', 'laravel')).'-session',
-    ),
+    // Préfixe `__Host-` imposé (ADR 003, S3) : le navigateur refuse alors tout cookie de ce nom qui ne serait pas
+    // `Secure`, `Path=/` et sans `Domain`. Un site frère ne peut donc ni le lire ni le remplacer.
+    'cookie' => '__Host-'.Str::slug((string) env('APP_NAME', 'laravel')).'-session',
+
+    // Un nom de cookie par groupe d'hôtes, choisi à chaque requête par App\Http\Middleware\StartHostBoundSession (ADR 003).
+    // Laravel lie la valeur chiffrée au nom : un cookie recopié d'un groupe vers un autre est rejeté. `cookie` ci-dessus
+    // ne sert plus que pour un hôte hors groupes (réponse 404).
+    'cookies' => [
+        'app' => '__Host-app-session',
+        'admin' => '__Host-admin-session',
+        'guest' => '__Host-guest-session',
+    ],
 
     /*
     |--------------------------------------------------------------------------
@@ -145,7 +153,7 @@ return [
     |
     */
 
-    'path' => env('SESSION_PATH', '/'),
+    'path' => '/',
 
     /*
     |--------------------------------------------------------------------------
@@ -158,7 +166,8 @@ return [
     |
     */
 
-    'domain' => env('SESSION_DOMAIN'),
+    // Toujours vide : cookie « host-only », jamais partagé entre sous-domaines (S3). Non configurable.
+    'domain' => null,
 
     /*
     |--------------------------------------------------------------------------
@@ -171,7 +180,9 @@ return [
     |
     */
 
-    'secure' => env('SESSION_SECURE_COOKIE'),
+    // Imposé par le préfixe `__Host-`. Localement : HTTPS (Docker, Herd) ou http://localhost (Chrome, Firefox ; Safari
+    // refuse un cookie Secure sur http://localhost : utiliser la pile Docker en HTTPS).
+    'secure' => true,
 
     /*
     |--------------------------------------------------------------------------
@@ -184,7 +195,7 @@ return [
     |
     */
 
-    'http_only' => env('SESSION_HTTP_ONLY', true),
+    'http_only' => true,
 
     /*
     |--------------------------------------------------------------------------
@@ -201,7 +212,7 @@ return [
     |
     */
 
-    'same_site' => env('SESSION_SAME_SITE', 'lax'),
+    'same_site' => 'lax',
 
     /*
     |--------------------------------------------------------------------------

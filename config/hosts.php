@@ -1,0 +1,36 @@
+<?php
+
+declare(strict_types=1);
+
+use App\Support\Hosts\Slug;
+
+/*
+ * Noms d'hôtes des trois groupes de routes (ADR 003). Seule source : l'environnement, jamais de nom en dur
+ * dans le code. Les mêmes variables alimentent le Caddyfile local et Compose (.env.docker).
+ *
+ * - app          : back-office (couples, invités connectés comme membres), ex. app.mariage.localhost
+ * - admin        : console plateforme, ex. admin.mariage.localhost (groupe absent si non défini)
+ * - guest_domain : domaine des sites invités, un sous-domaine par mariage `<slug>.<guest_domain>`
+ *                  (groupe absent si non défini). Domaine distinct de celui du back-office (ADR 003).
+ */
+
+$appUrlHost = parse_url((string) env('APP_URL', 'http://localhost'), PHP_URL_HOST);
+
+return [
+
+    // Les noms d'hôtes sont insensibles à la casse : tout est normalisé en minuscules (sans point final).
+    'app' => strtolower(rtrim((string) (env('APP_HOST') ?: (is_string($appUrlHost) ? $appUrlHost : 'localhost')), '.')),
+
+    'admin' => env('ADMIN_HOST') ? strtolower(rtrim((string) env('ADMIN_HOST'), '.')) : null,
+
+    'guest_domain' => env('GUEST_DOMAIN') ? strtolower(rtrim((string) env('GUEST_DOMAIN'), '.')) : null,
+
+    // Vrai si APP_HOST est renseigné (sinon l'hôte est déduit d'APP_URL, toléré en local seulement).
+    'app_explicit' => (bool) env('APP_HOST'),
+
+    // Slugs réservés et motif de route : source unique App\Support\Hosts\Slug (réutilisée à la création du mariage).
+    'reserved_slugs' => Slug::RESERVED,
+
+    'slug_pattern' => Slug::pattern(),
+
+];
