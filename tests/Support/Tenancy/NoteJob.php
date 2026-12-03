@@ -8,6 +8,7 @@ use App\Support\Tenancy\CarriesWeddingId;
 use App\Support\Tenancy\WeddingJob;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
+use LogicException;
 use ReflectionProperty;
 
 /**
@@ -44,6 +45,8 @@ final class NoteJob implements ShouldQueue, WeddingJob
     /** Comme un worker : le payload est sérialisé puis restauré (modèles rechargés sans scope). */
     public function throughPayload(): self
     {
-        return unserialize(serialize($this));
+        $restored = unserialize(serialize($this));
+
+        return $restored instanceof self ? $restored : throw new LogicException('Payload round trip lost the job.');
     }
 }
