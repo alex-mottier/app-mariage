@@ -1,0 +1,16 @@
+{
+    "description": "Budgets de poids gzip (en kB, 1 kB = 1000 octets) des entrées Vite, contrôlés par scripts/check-bundle-budget.mjs après pnpm build. Provisoire : l'entrée invité (guest.tsx) naît en tâche 12 ; d'ici là, seule l'unique entrée actuelle (back-office du kit) est mesurée, avec une marge d'environ 10 % sur le poids du 2026-12-03 (JS 182,1 kB, CSS 15,2 kB). La tâche 12 retire l'entrée actuelle si elle disparaît et fixe le vrai seuil de l'entrée invité (4G).",
+    "entries": {
+        "resources/js/app.tsx": {
+            "maxJsGzipKb": 200,
+            "maxCssGzipKb": 17,
+            "cssEntries": ["resources/css/app.css"]
+        },
+        "resources/js/guest.tsx": {
+            "optional": true,
+            "maxJsGzipKb": 100,
+            "maxCssGzipKb": 15,
+            "cssEntries": ["resources/css/guest.css"]
+        }
+    }
+}
