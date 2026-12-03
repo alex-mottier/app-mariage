@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 // Budget de poids des entrées Vite (tâche 6, perf du site invité : 4G, entrée légère).
 // Lit bundle-budget.json et public/build/manifest.json (donc après `pnpm build`).
-// Poids = JS gzip de l'entrée et de ses imports statiques (les imports dynamiques, chargés à la demande, sont exclus)
-// + CSS gzip associé. Échec (code 1) si un seuil est dépassé, si une entrée requise manque du manifeste.
+// Trois mesures par entrée : entrée seule (imports statiques) ; total (statiques + dynamiques, pages comprises) ;
+// page la plus lourde (entrée + page + ses imports statiques) ; plus le CSS de l'entrée, tout en gzip. Échec (code 1) si un seuil est dépassé, si une entrée requise manque du manifeste.
 // Usage : node scripts/check-bundle-budget.mjs [--config <fichier>] [--manifest <fichier>]
 import { readFileSync, existsSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -30,24 +30,42 @@ const gzipBytes = (file) =>
     gzipSync(readFileSync(join(buildDir, file)), { level: 9 }).length;
 const kb = (bytes) => (bytes / 1000).toFixed(1);
 
-/** Parcourt l'entrée et ses imports statiques ; renvoie les fichiers JS et CSS concernés. */
-function collect(entry) {
+/** Parcourt un chunk et ses imports (statiques, et dynamiques si demandé) ; renvoie les fichiers JS et CSS. */
+function collect(entry, { dynamic = false } = {}) {
     const js = new Set();
     const css = new Set();
+    const seen = new Set();
     const visit = (key) => {
         const chunk = manifest[key];
-        if (!chunk || js.has(chunk.file)) {
+        if (!chunk || seen.has(key)) {
             return;
         }
+        seen.add(key);
         js.add(chunk.file);
         (chunk.css ?? []).forEach((file) => css.add(file));
         (chunk.imports ?? []).forEach(visit);
+        if (dynamic) {
+            (chunk.dynamicImports ?? []).forEach(visit);
+        }
     };
     visit(entry);
     return { js: [...js], css: [...css] };
 }
 
+const sum = (files) =>
+    files.reduce((total, file) => total + gzipBytes(file), 0);
+
 let failed = false;
+const report = (entry, label, size, max) => {
+    if (max === undefined) {
+        return;
+    }
+    const ok = size <= max * 1000;
+    failed ||= !ok;
+    console.log(
+        `${ok ? 'OK   ' : 'FAIL '} ${entry} ${label} : ${kb(size)} kB / budget ${max} kB`,
+    );
+};
 
 for (const [entry, budget] of Object.entries(config.entries)) {
     if (!manifest[entry]) {
@@ -64,33 +82,46 @@ for (const [entry, budget] of Object.entries(config.entries)) {
         continue;
     }
 
-    const { js, css } = collect(entry);
+    const initial = collect(entry);
     // Une entrée CSS (resources/css/app.css) a son propre fichier : elle compte dans le CSS si elle est listée.
     const cssEntries = (budget.cssEntries ?? []).flatMap((key) =>
         manifest[key] ? [manifest[key].file] : [],
     );
-    const cssFiles = [...new Set([...css, ...cssEntries])];
+    const initialCss = [...new Set([...initial.css, ...cssEntries])];
 
-    const measures = [
-        [
-            'JS',
-            js.reduce((sum, file) => sum + gzipBytes(file), 0),
-            budget.maxJsGzipKb,
-        ],
-        [
-            'CSS',
-            cssFiles.reduce((sum, file) => sum + gzipBytes(file), 0),
-            budget.maxCssGzipKb,
-        ],
-    ];
+    // 1. Entrée seule (imports statiques) : le poids chargé avant toute page.
+    report(
+        entry,
+        'JS gzip, entrée (imports statiques)',
+        sum(initial.js),
+        budget.maxJsGzipKb,
+    );
+    report(entry, 'CSS gzip, entrée', sum(initialCss), budget.maxCssGzipKb);
 
-    for (const [label, size, max] of measures) {
-        const ok = size <= max * 1000;
-        failed ||= !ok;
-        console.log(
-            `${ok ? 'OK   ' : 'FAIL '} ${entry} ${label} gzip : ${kb(size)} kB / budget ${max} kB`,
-        );
+    // 2. Total : l'entrée et tous ses chunks, statiques et dynamiques (pages comprises).
+    const all = collect(entry, { dynamic: true });
+    report(
+        entry,
+        'JS gzip, total (statiques et dynamiques)',
+        sum(all.js),
+        budget.maxTotalJsGzipKb,
+    );
+
+    // 3. Page la plus lourde : entrée + page + les imports statiques de la page (ce que le navigateur télécharge).
+    let heaviest = { size: 0, page: '(aucune page dynamique)' };
+    for (const page of manifest[entry].dynamicImports ?? []) {
+        const files = new Set([...initial.js, ...collect(page).js]);
+        const size = sum([...files]);
+        if (size > heaviest.size) {
+            heaviest = { size, page };
+        }
     }
+    report(
+        entry,
+        `JS gzip, page la plus lourde (${heaviest.page})`,
+        heaviest.size,
+        budget.maxPageJsGzipKb,
+    );
 }
 
 process.exit(failed ? 1 : 0);
