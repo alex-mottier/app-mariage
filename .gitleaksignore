@@ -1,0 +1,3 @@
+# Faux positif (règle generic-api-key) : entropie d'une liste de mots (« Livewire/Filament ») dans l'ADR 001, commit d'origine.
+# Aucun secret : la ligne est « Alternatives écartées : API Laravel + SPA, Next.js + API, Livewire/Filament (incompatible Puck) ».
+228a63b0840d8ae2cdd1cec3d3d65d0363fea2c1:docs/adr/001-stack.md:generic-api-key:25
