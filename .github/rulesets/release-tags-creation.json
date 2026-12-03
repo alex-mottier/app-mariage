@@ -1,5 +1,5 @@
 {
-    "name": "protect-release-tags",
+    "name": "release-tags-creation",
     "target": "tag",
     "enforcement": "active",
     "conditions": {
@@ -15,10 +15,5 @@
             "bypass_mode": "always"
         }
     ],
-    "rules": [
-        { "type": "creation" },
-        { "type": "update" },
-        { "type": "deletion" },
-        { "type": "non_fast_forward" }
-    ]
+    "rules": [{ "type": "creation" }]
 }
