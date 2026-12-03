@@ -26,7 +26,7 @@ La réévaluation est **obligatoire avant le premier de ces événements** :
 1. l'ouverture de **l'inscription libre** (des mariages créés par des inconnus, sans lien de confiance avec l'équipe) ;
 2. l'arrivée de la **phase 3** (reconnaissance de visages, argent, données biométriques ou financières).
 
-Elle est aussi déclenchée par : une fuite entre mariages constatée, un contournement du scope trouvé en relecture et non couvert par un test d'architecture, ou l'ouverture d'une API publique ou tierce qui lirait la base hors du code applicatif.
+Elle est aussi déclenchée par : une fuite entre mariages constatée, un contournement du scope trouvé en relecture ou en audit **qui n'était refusé ni par une protection à l'exécution ni par un test d'architecture** (un contournement déjà refusé par l'un des deux n'est pas un déclencheur), ou l'ouverture d'une API publique ou tierce qui lirait la base hors du code applicatif.
 
 Contenu attendu de la réévaluation : prototype sur une table (rôle d'exécution non propriétaire, `FORCE ROW LEVEL SECURITY`, `SET LOCAL` dans un middleware de requête et de job), test d'isolation A/B sur PostgreSQL, mesure du coût (transactions, plan de requête), et décision d'un nouvel ADR.
 
@@ -34,4 +34,5 @@ Contenu attendu de la réévaluation : prototype sur une table (rôle d'exécuti
 
 - Aucune politique RLS ni rôle séparé n'est créé ; `DB_USERNAME` reste un seul rôle en local et en CI.
 - Toute lecture ou écriture qui échappe au code applicatif (`DB::`, SQL brut, console SQL, migration de données) n'est pas bornée par la base : elles sont interdites hors liste blanche par `tests/Arch/TenantBypassTest.php`, et les migrations (DDL, hors requête) sont les seules à ne pas être lues par ce test.
+- Un pivot de mariage (table de liaison avec `wedding_id`) doit porter une **clé étrangère composite** `(wedding_id, x_id)` vers chaque table liée : sans elle, rien en base n'empêche d'attacher l'id d'un autre mariage (le code vérifie le `wedding_id` du pivot, pas celui de la cible).
 - La liste blanche explicite du test d'architecture est la liste des endroits à revoir lors de la réévaluation.
