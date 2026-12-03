@@ -1,0 +1,16 @@
+{
+    "name": "backmerge-branches-signed",
+    "target": "branch",
+    "enforcement": "active",
+    "conditions": {
+        "ref_name": {
+            "include": ["refs/heads/backmerge/**"],
+            "exclude": []
+        }
+    },
+    "bypass_actors": [],
+    "rules": [
+        { "type": "non_fast_forward" },
+        { "type": "required_signatures" }
+    ]
+}
