@@ -67,6 +67,17 @@
             "datasourceTemplate": "github-releases",
             "depNameTemplate": "aquasecurity/trivy",
             "extractVersionTemplate": "^v(?<version>.+)$"
+        },
+        {
+            "description": "FrankenPHP binary of the real-worker tests in .github/workflows (version only; FRANKENPHP_SHA256 next to it is updated by hand)",
+            "customType": "regex",
+            "managerFilePatterns": ["/^\\.github/workflows/[^/]+\\.ya?ml$/"],
+            "matchStrings": [
+                "FRANKENPHP_VERSION: (?<currentValue>\\d+\\.\\d+\\.\\d+)"
+            ],
+            "datasourceTemplate": "github-releases",
+            "depNameTemplate": "php/frankenphp",
+            "extractVersionTemplate": "^v(?<version>.+)$"
         }
     ],
     "packageRules": [
@@ -124,6 +135,14 @@
             "description": "Base images of the Dockerfile (FrankenPHP, Node, Composer)",
             "matchManagers": ["dockerfile"],
             "groupName": "docker base images"
+        },
+        {
+            "description": "FrankenPHP: the Docker image (Dockerfile) and the CI binary (ci.yml) move together, one PR",
+            "matchPackageNames": ["dunglas/frankenphp", "php/frankenphp"],
+            "groupName": "frankenphp",
+            "prBodyNotes": [
+                "Update FRANKENPHP_SHA256 in .github/workflows/ci.yml with the digest of the frankenphp-linux-x86_64-gnu asset (gh api repos/php/frankenphp/releases/tags/v<version> --jq '.assets[] | .name + \" \" + .digest'), otherwise the tests job fails on purpose. Optionally verify the provenance: gh attestation verify <file> --repo php/frankenphp. The static binary embeds the latest PHP (8.6 today) while the Docker tag stays on its PHP minor (8.5): see README, section CI."
+            ]
         },
         {
             "description": "Services of the local stack and the CI (Postgres, Mailpit, SeaweedFS). Majors stay separate.",
