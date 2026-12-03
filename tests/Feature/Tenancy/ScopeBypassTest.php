@@ -27,19 +27,9 @@ beforeEach(function (): void {
     [$this->noteA, $this->noteB] = $this->ab->seed(fn (string $label) => Note::create(['body' => $label]));
 });
 
-/**
- * @param  class-string<Throwable>  $exception
- */
-function expectBlocked(TenantAB $ab, Closure $attack, string $exception): void
-{
-    $ab->attackFromA($attack);
-
-    expect($ab->thrown)->toBeInstanceOf($exception, 'the attack was not refused: '.($ab->thrown === null ? 'no exception' : $ab->thrown::class.': '.$ab->thrown->getMessage()));
-}
-
 describe('removing the scope', function (): void {
     it('refuses withoutGlobalScope (singular) and withoutGlobalScopes', function (Closure $attack): void {
-        expectBlocked($this->ab, $attack, UnscopedWeddingQuery::class);
+        $this->ab->assertBlocked($attack, UnscopedWeddingQuery::class);
     })->with([
         'singular, by class' => fn () => Note::query()->withoutGlobalScope(WeddingScope::class)->get(),
         'singular, by instance' => fn () => Note::query()->withoutGlobalScope(new WeddingScope)->get(),
@@ -57,7 +47,7 @@ describe('removing the scope', function (): void {
     });
 
     it('refuses to read through a query that never had the scope', function (Closure $attack): void {
-        expectBlocked($this->ab, $attack, UnscopedWeddingQuery::class);
+        $this->ab->assertBlocked($attack, UnscopedWeddingQuery::class);
     })->with([
         'newModelQuery' => fn () => (new Note)->newModelQuery()->get(),
         'newModelQuery, find' => fn (TenantAB $ab) => (new Note)->newModelQuery()->find($ab->victims()[0]->getKey()),
@@ -88,7 +78,7 @@ describe('removing the scope', function (): void {
 
 describe('writing without the model events', function (): void {
     it('refuses saveQuietly and createQuietly into another wedding', function (Closure $attack): void {
-        expectBlocked($this->ab, $attack, WeddingContextMismatch::class);
+        $this->ab->assertBlocked($attack, WeddingContextMismatch::class);
     })->with([
         'insert with wedding_id of B' => function (TenantAB $ab): void {
             $note = new Note(['body' => 'x']);
@@ -125,7 +115,7 @@ describe('writing without the model events', function (): void {
 
 describe('bulk writes', function (): void {
     it('refuses insert, insertOrIgnore, insertGetId and upsert into another wedding', function (Closure $attack): void {
-        expectBlocked($this->ab, $attack, WeddingContextMismatch::class);
+        $this->ab->assertBlocked($attack, WeddingContextMismatch::class);
     })->with([
         'insert' => fn (TenantAB $ab) => Note::query()->insert(['id' => (string) Str::uuid7(), 'wedding_id' => $ab->b->id, 'body' => 'x']),
         'insert, several rows' => fn (TenantAB $ab) => Note::query()->insert([
@@ -142,7 +132,7 @@ describe('bulk writes', function (): void {
     ]);
 
     it('refuses an upsert that could move or overwrite a row of another wedding', function (Closure $attack): void {
-        expectBlocked($this->ab, $attack, UnscopedWeddingQuery::class);
+        $this->ab->assertBlocked($attack, UnscopedWeddingQuery::class);
     })->with([
         'the original replay: id of B, wedding_id of A, updating wedding_id' => fn (TenantAB $ab) => Note::query()->upsert(
             ['id' => $ab->victims()[0]->getKey(), 'wedding_id' => $ab->a->id, 'body' => 'pwned'],
@@ -187,7 +177,7 @@ describe('bulk writes', function (): void {
     });
 
     it('refuses a mass update that touches wedding_id', function (Closure $attack): void {
-        expectBlocked($this->ab, $attack, UnscopedWeddingQuery::class);
+        $this->ab->assertBlocked($attack, UnscopedWeddingQuery::class);
     })->with([
         'update' => fn (TenantAB $ab) => Note::query()->update(['wedding_id' => $ab->b->id]),
         'update, qualified column' => fn (TenantAB $ab) => Note::query()->update(['tenancy_test_notes.wedding_id' => $ab->b->id]),
@@ -213,7 +203,7 @@ describe('bulk writes', function (): void {
 
 describe('models loaded without the scope', function (): void {
     it('cannot be updated or deleted from another wedding', function (Closure $attack): void {
-        expectBlocked($this->ab, $attack, WeddingContextMismatch::class);
+        $this->ab->assertBlocked($attack, WeddingContextMismatch::class);
     })->with([
         'save' => function (TenantAB $ab): void {
             $victim = $ab->victims()[0];
@@ -232,7 +222,7 @@ describe('models loaded without the scope', function (): void {
     ]);
 
     it('cannot be soft deleted, restored or force deleted from another wedding', function (Closure $attack): void {
-        expectBlocked($this->ab, $attack, WeddingContextMismatch::class);
+        $this->ab->assertBlocked($attack, WeddingContextMismatch::class);
     })->with([
         'soft delete' => fn (TenantAB $ab) => (new SoftNote)->newFromBuilder($ab->victims()[0]->getAttributes())->delete(),
         'force delete' => fn (TenantAB $ab) => (new SoftNote)->newFromBuilder($ab->victims()[0]->getAttributes())->forceDelete(),
@@ -306,7 +296,7 @@ describe('joins', function (): void {
     });
 
     it('refuses a join on another scoped table', function (Closure $attack): void {
-        expectBlocked($this->ab, $attack, UnscopedWeddingQuery::class);
+        $this->ab->assertBlocked($attack, UnscopedWeddingQuery::class);
     })->with([
         'join' => fn () => Note::query()->join('tenancy_test_tags', 'tenancy_test_tags.note_id', '=', 'tenancy_test_notes.id')->get(),
         'leftJoin' => fn () => Note::query()->leftJoin('tenancy_test_tags', 'tenancy_test_tags.note_id', '=', 'tenancy_test_notes.id')->get(),

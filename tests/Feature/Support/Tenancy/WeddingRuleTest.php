@@ -37,14 +37,14 @@ it('checks another column with exists', function (): void {
     $this->ab->actAsA();
 
     expect(passes(['b' => 'same A'], ['b' => [WeddingRule::exists(Note::class, 'body')]]))->toBeTrue()
-        ->and(passes(['b' => 'same B'], ['b' => [WeddingRule::exists(Note::class, 'body')]]))->toBeFalse();
+        ->and(passes(['b' => $this->noteB->body], ['b' => [WeddingRule::exists(Note::class, 'body')]]))->toBeFalse();
 });
 
 it('looks for duplicates in the current wedding only', function (): void {
     $this->ab->actAsA();
 
-    // « same B » existe dans B, pas dans A : libre. « same A » existe dans A : pris.
-    expect(passes(['body' => 'same B'], ['body' => [WeddingRule::unique(Note::class, 'body')]]))->toBeTrue()
+    // le corps de la ligne de B existe dans B, pas dans A : libre. « same A » existe dans A : pris.
+    expect(passes(['body' => $this->noteB->body], ['body' => [WeddingRule::unique(Note::class, 'body')]]))->toBeTrue()
         ->and(passes(['body' => 'same A'], ['body' => [WeddingRule::unique(Note::class, 'body')]]))->toBeFalse();
 });
 
