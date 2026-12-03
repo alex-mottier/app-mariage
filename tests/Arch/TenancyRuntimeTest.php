@@ -99,13 +99,17 @@ it('makes every queued class of a domain a wedding job, and allows no queued lis
  * débit de connexion (clés par utilisateur et par IP, pas par mariage). Tout le reste de `app/` (domaines, traits et
  * classes de `Support` qu'un domaine emploierait) passe par `WeddingCache` / `WeddingFiles`.
  */
-const DIRECT_ACCESS_ALLOWLIST = ['app/Support/Tenancy/', 'app/Providers/FortifyServiceProvider.php'];
+const DIRECT_ACCESS_ALLOWLIST = [
+    'app/Support/Tenancy/WeddingCache.php',
+    'app/Support/Tenancy/WeddingFiles.php',
+    'app/Providers/FortifyServiceProvider.php',
+];
 
 it('has no direct cache, storage or rate limiter access in app/, outside the explicit allowlist', function (): void {
     $violations = [];
 
     foreach (RuntimeRules::files(RUNTIME_ROOT, 'app') as $path) {
-        if (array_filter(DIRECT_ACCESS_ALLOWLIST, fn (string $allowed): bool => str_starts_with($path, $allowed)) !== []) {
+        if (in_array($path, DIRECT_ACCESS_ALLOWLIST, true)) {
             continue;
         }
 
@@ -186,6 +190,12 @@ describe('the cache and storage rule', function (): void {
         'container id, resolve()' => '$c = resolve("filesystem");',
         'container id, make()' => '$c = $this->container->make("redis");',
         'container id, files' => '$c = app("files");',
+        'container get()' => '$c = app()->get("cache");',
+        'container facade get()' => '$c = App::get("cache");',
+        'container offset, getInstance' => '$c = Container::getInstance()["cache"];',
+        'container offset, app property' => '$c = $this->app["cache"];',
+        'container offsetGet' => '$c = $this->app->offsetGet("filesystem");',
+        'container offset, redis' => '$c = $app[\'redis.connection\'];',
         'rate limiter facade' => 'RateLimiter::hit("k");',
         'rate limiter, fully qualified' => '\Illuminate\Support\Facades\RateLimiter::attempt("k", 5, fn () => 1);',
     ]);
@@ -202,6 +212,8 @@ describe('the cache and storage rule', function (): void {
         'a string' => '$s = "Cache::get";',
         'a class constant named Cache' => '$x = Foo::CACHE;',
         'a plain string' => '$s = app("cached-view"); $t = "files-list";',
+        'an array literal' => '$a = ["files", "cache"]; $b = [\'redis\'];',
+        'an unrelated get' => '$x = $collection->get("name"); $y = $row["files_count"];',
     ]);
 });
 
@@ -220,6 +232,22 @@ describe('the domain calls rule', function (): void {
         'dispatch of a closure' => 'dispatch(function () { return 1; });',
         'dispatch of an arrow function' => 'dispatch(fn () => 1);',
         'dispatch of a static closure' => 'dispatch(static fn () => 1);',
+        'SplFileObject' => '$f = new SplFileObject("/tmp/x", "w");',
+        'SplFileObject, qualified' => '$f = new \SplFileObject("/tmp/x");',
+        'require' => 'require base_path("x.php");',
+        'include_once' => 'include_once "/etc/x.php";',
+        'class_alias' => 'class_alias("Illuminate\\Support\\Facades\\Cache", "Store");',
+        'custom facade' => 'final class CacheFacade extends \Illuminate\Support\Facades\Facade { protected static function getFacadeAccessor(): string { return "cache"; } }',
+        'facade accessor alone' => 'function getFacadeAccessor() { return "filesystem"; }',
+        'container class' => 'use Illuminate\Container\Container;',
+        'container contract' => 'use Illuminate\Contracts\Container\Container;',
+        'application contract' => 'use Illuminate\Contracts\Foundation\Application;',
+        'App facade' => 'use Illuminate\Support\Facades\App;',
+        'App facade, root alias' => 'App::make("cache");',
+        'Container::getInstance' => 'Container::getInstance();',
+        'upload store' => '$path = $request->file("photo")->store("photos");',
+        'upload storeAs' => '$request->photo->storeAs("p", "a.jpg");',
+        'upload storePublicly' => '$f?->storePublicly("p");',
     ]);
 
     it('allows what is not a raw file or a closure', function (string $code) use ($violations): void {
@@ -229,6 +257,8 @@ describe('the domain calls rule', function (): void {
         'a method named copy' => '$this->copy(); $x->unlink();',
         'a declared function' => 'function file() {}',
         'defer' => 'defer(fn () => 1);',
+        'a store function of our own' => 'store($x); $this->stores(); Foo::store($y);',
+        'a class named Application' => 'use App\Domains\Guests\Public\Application;',
     ]);
 });
 

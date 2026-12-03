@@ -22,7 +22,9 @@ use RecursiveIteratorIterator;
  *   Pourquoi les helpers : `cache()` écrit une clé libre dans l'espace commun à tous les mariages ; `storage_path()`
  *   donne un dossier local partagé par tous les mariages, hors du S3 privé (S14).
  * - `domainCalls()` : dans un domaine, ni chemins ni fonctions de fichiers natives (`public_path()`, `file_put_contents()`,
- *   `fopen()`…), ni `dispatch(Closure)`.
+ *   `fopen()`…), ni `SplFileObject`, `require`/`include`, `class_alias()`, ni conteneur (`Container`, `Application`, façade
+ *   `App`, `Facade`/`getFacadeAccessor`), ni `dispatch(Closure)`, ni `->store()`/`->storeAs()`/`->storePublicly()` d'un
+ *   fichier téléversé (S14 : un upload passe par `WeddingFiles`).
  * - `mutableState()` : pas d'état qui survit à une requête sous Octane (worker). Interdits : propriété `static`
  *   (typée ou non ; les types DNF sont vus par la réflexion du test), variable `static` dans une fonction, et
  *   `global` et `$GLOBALS`. Les constantes de classe et les méthodes `static` restent permises.
@@ -115,15 +117,31 @@ final class RuntimeRules
                 } elseif (in_array($short, self::FORBIDDEN_FUNCTIONS, true) && ($tokens[$i + 1] ?? null)?->text === '(' && self::isCall($tokens, $i)) {
                     $found[] = "{$path}:{$token->line} calls {$text}() ; go through WeddingCache / WeddingFiles";
                 }
-            } elseif ($token->is(T_CONSTANT_ENCAPSED_STRING)
-                && preg_match(self::CONTAINER_ID, trim($token->text, '\'"')) === 1
-                && ($tokens[$i - 1] ?? null)?->text === '('
-                && in_array(strtolower(ltrim(($tokens[$i - 2] ?? null)?->text ?? '', '\\')), ['app', 'resolve', 'make', 'makewith', 'bound'], true)) {
+            } elseif ($token->is(T_CONSTANT_ENCAPSED_STRING) && preg_match(self::CONTAINER_ID, trim($token->text, '\'"')) === 1 && self::isContainerAccess($tokens, $i)) {
                 $found[] = "{$path}:{$token->line} resolves the container service {$token->text} ; go through WeddingCache / WeddingFiles";
             }
         }
 
         return $found;
+    }
+
+    /**
+     * Vrai si la chaîne à `$i` est lue dans le conteneur : argument de `app()`, `resolve()`, `make()`, `makeWith()`,
+     * `bound()`, `get()`, `has()` ou `offsetGet()`, ou indice `[...]` (`$this->app['cache']`, `Container::getInstance()['cache']`).
+     * Un tableau littéral (`['files', 'x']`) n'est pas un accès.
+     *
+     * @param  list<PhpToken>  $tokens
+     */
+    private static function isContainerAccess(array $tokens, int $i): bool
+    {
+        $before = $tokens[$i - 1] ?? null;
+        $owner = $tokens[$i - 2] ?? null;
+
+        if ($before?->text === '(') {
+            return in_array(strtolower(ltrim($owner?->text ?? '', '\\')), ['app', 'resolve', 'make', 'makewith', 'bound', 'get', 'has', 'offsetget'], true);
+        }
+
+        return $before?->text === '[' && ($owner?->is([T_VARIABLE, T_STRING]) || in_array($owner?->text, [')', ']'], true));
     }
 
     /**
@@ -139,6 +157,28 @@ final class RuntimeRules
         $found = [];
 
         foreach ($tokens as $i => $token) {
+            if ($token->is([T_REQUIRE, T_REQUIRE_ONCE, T_INCLUDE, T_INCLUDE_ONCE])) {
+                $found[] = "{$path}:{$token->line} uses {$token->text} ; a domain loads no file by hand";
+
+                continue;
+            }
+
+            if ($token->is([T_STRING, T_NAME_QUALIFIED, T_NAME_FULLY_QUALIFIED])) {
+                $lower = strtolower(ltrim($token->text, '\\'));
+                $short = strtolower(self::lastSegment($token->text));
+                $next = $tokens[$i + 1] ?? null;
+
+                if (self::startsWithForbiddenContainerNamespace($lower) || in_array($short, ['splfileobject', 'spltempfileobject', 'getfacadeaccessor'], true)) {
+                    $found[] = "{$path}:{$token->line} uses {$token->text} ; a domain reaches no container, facade accessor or raw file object";
+                } elseif ($next?->text === '::' && in_array($short, ['app', 'container'], true)) {
+                    $found[] = "{$path}:{$token->line} calls {$token->text}:: ; a domain does not read the container";
+                } elseif ($short === 'class_alias' && $next?->text === '(') {
+                    $found[] = "{$path}:{$token->line} calls class_alias() ; it would rename a forbidden class";
+                } elseif (in_array($short, ['store', 'storeas', 'storepublicly', 'storepubliclyas'], true) && $next?->text === '(' && ($tokens[$i - 1] ?? null)?->is([T_OBJECT_OPERATOR, T_NULLSAFE_OBJECT_OPERATOR])) {
+                    $found[] = "{$path}:{$token->line} calls ->{$token->text}() ; an upload goes through WeddingFiles (S14)";
+                }
+            }
+
             if (! $token->is([T_STRING, T_NAME_FULLY_QUALIFIED]) || ($tokens[$i + 1] ?? null)?->text !== '(' || ! self::isCall($tokens, $i)) {
                 continue;
             }
@@ -211,6 +251,18 @@ final class RuntimeRules
         $position = strrpos($name, '\\');
 
         return $position === false ? $name : substr($name, $position + 1);
+    }
+
+    /** Le conteneur, l'application et les façades maison : par eux, une chaîne `cache` donne le cache. */
+    private static function startsWithForbiddenContainerNamespace(string $lowerName): bool
+    {
+        foreach (['illuminate\\container\\', 'illuminate\\contracts\\container\\', 'illuminate\\contracts\\foundation\\application', 'illuminate\\foundation\\application', 'illuminate\\support\\facades\\app', 'illuminate\\support\\facades\\facade'] as $namespace) {
+            if (str_ends_with($namespace, '\\') ? str_starts_with($lowerName, $namespace) : $lowerName === $namespace) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private static function startsWithForbiddenNamespace(string $lowerName): bool
