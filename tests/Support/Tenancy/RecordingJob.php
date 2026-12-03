@@ -9,6 +9,7 @@ use App\Support\Tenancy\WeddingContext;
 use App\Support\Tenancy\WeddingJob;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
+use ReflectionProperty;
 use RuntimeException;
 
 /**
@@ -54,7 +55,13 @@ final class RecordingJob implements ShouldQueue, WeddingJob
     /** Pour fabriquer un job « sans wedding_id » (ancien payload, expédition hors contexte). */
     public function withoutWedding(): self
     {
-        $this->weddingId = null;
+        return $this->withWeddingId(null);
+    }
+
+    /** Réécrit le `wedding_id` du payload (la propriété est privée : seul un payload altéré le change). */
+    public function withWeddingId(?string $weddingId): self
+    {
+        (new ReflectionProperty($this, 'weddingId'))->setValue($this, $weddingId);
 
         return $this;
     }

@@ -7,6 +7,8 @@ use App\Support\Tenancy\JobWithoutWedding;
 use App\Support\Tenancy\MissingWeddingContext;
 use App\Support\Tenancy\RestoreWeddingContext;
 use App\Support\Tenancy\WeddingContext;
+use Tests\Support\Tenancy\Note;
+use Tests\Support\Tenancy\NoteJob;
 use Tests\Support\Tenancy\RecordingJob;
 
 /*
@@ -100,4 +102,57 @@ it('restores the context of the caller, as the sync queue needs', function (): v
 
 it('makes every wedding job run through the middleware', function (): void {
     expect(jobFor($this->a)->middleware())->toEqual([new RestoreWeddingContext]);
+});
+
+describe('models carried by a job', function (): void {
+    beforeEach(function (): void {
+        $this->noteA = $this->context->run($this->a, fn () => Note::create(['body' => 'secret A']));
+        $this->noteB = $this->context->run($this->b, fn () => Note::create(['body' => 'secret B']));
+    });
+
+    it('runs a job whose models belong to its wedding', function (): void {
+        $job = $this->context->run($this->a, fn () => new NoteJob($this->noteA))->throughPayload();
+
+        expect($this->middleware->handle($job, fn () => $job->handle()))->toBe('secret A');
+    });
+
+    it('fails, without reading or deleting, a job redirected to another wedding that carries a note of A (probe A1)', function (): void {
+        // Le payload est altéré : le `wedding_id` vise B, la note est celle de A.
+        $job = $this->context->run($this->a, fn () => new NoteJob($this->noteA))->withWeddingId($this->b->id)->throughPayload();
+        $ran = false;
+
+        expect(fn () => $this->middleware->handle($job, function () use ($job, &$ran): void {
+            $ran = true;
+            $job->handle();
+        }))->toThrow(JobWithoutWedding::class, 'not the wedding of the job')
+            ->and($ran)->toBeFalse()
+            ->and($this->context->has())->toBeFalse()
+            ->and($this->context->run($this->a, fn () => Note::query()->count()))->toBe(1);
+    });
+
+    it('also checks models held in arrays and collections', function (): void {
+        $job = $this->context->run($this->a, fn () => new NoteJob($this->noteA));
+        $job->others = [$this->noteB];
+
+        expect(fn () => $this->middleware->handle($job->throughPayload(), fn () => 'ran'))->toThrow(JobWithoutWedding::class);
+    });
+
+    it('cannot have its wedding rewritten from the outside', function (): void {
+        $job = jobFor($this->a);
+
+        expect(fn () => $job->weddingId = $this->b->id)->toThrow(Error::class)
+            ->and($job->weddingId())->toBe($this->a->id);
+    });
+});
+
+it('fails a job whose wedding_id is not a UUID, without hitting the database', function (): void {
+    expect(fn () => $this->middleware->handle(jobFor($this->a)->withWeddingId('not-a-uuid'), fn () => 'ran'))
+        ->toThrow(JobWithoutWedding::class, 'not a UUID');
+});
+
+it('runs failed() handlers in the wedding of the job', function (): void {
+    $job = jobFor($this->a);
+    $seen = (fn () => $this->inWeddingContext(fn () => app(WeddingContext::class)->wedding()->slug))->call($job);
+
+    expect($seen)->toBe('alpha')->and($this->context->has())->toBeFalse();
 });
