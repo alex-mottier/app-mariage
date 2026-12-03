@@ -16,8 +16,12 @@ use Tests\Support\RuntimeRules;
 
 const RUNTIME_ROOT = __DIR__.'/../..';
 
-/** Dossiers où l'état doit mourir avec la requête : les domaines et le contexte de mariage. */
-const STATELESS_DIRECTORIES = ['app/Domains', 'app/Support/Tenancy'];
+/**
+ * Dossiers où l'état doit mourir avec la requête. Tout `app/` : le worker Octane sert toutes les requêtes avec les
+ * mêmes classes, et `app/` n'a aujourd'hui aucune propriété `static`. Les domaines et `Support/Tenancy` sont le
+ * minimum exigé par la tâche 15 ; une exception justifiée s'ajoutera ici, en liste blanche explicite.
+ */
+const STATELESS_DIRECTORIES = ['app'];
 
 /**
  * Classes (ou traits, énumérations) déclarées sous un dossier de `app/`, d'après la convention PSR-4 `App\`.
@@ -86,7 +90,7 @@ it('has no direct cache, storage or file access in the domains', function (): vo
     expect($violations)->toBe([]);
 });
 
-it('keeps no state that outlives a request in the domains and in the wedding context', function (): void {
+it('keeps no state that outlives a request in app/', function (): void {
     $violations = [];
 
     foreach (STATELESS_DIRECTORIES as $directory) {
@@ -98,7 +102,7 @@ it('keeps no state that outlives a request in the domains and in the wedding con
     expect($violations)->toBe([]);
 });
 
-it('declares no static property on any class of the domains and of the wedding context, whatever its type', function (): void {
+it('declares no static property on any class of app/, whatever its type', function (): void {
     $statics = [];
 
     foreach (STATELESS_DIRECTORIES as $directory) {
