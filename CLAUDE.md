@@ -39,13 +39,13 @@ Environnement Docker (même image que la prod, tâche 4) : `make up` (démarre t
 
 ## Frontières de domaines
 
-Monolithe modulaire (ADR 002) : `app/Domains/<Domaine>/{Public,Internal}` + noyau `Core` (Weddings, People, Events). Domaines : Access, Guests/Rsvp, Site, Planning, Search, Export, Compliance.
+Monolithe modulaire (ADR 002) : `app/Domains/<Domaine>/{Public,Internal}` + noyau `Core` (Weddings, People, Events). Domaines : Access, Guests (Rsvp en fait partie), Site, Planning, Search, Export, Compliance.
 
-- Un domaine n'importe que le `Public` (Actions, Queries, Events, DTO) d'un autre domaine, ou `Core`. Jamais son `Internal` (modèles, Policies). Imposé par `tests/Arch/DomainBoundariesTest.php`, générique (lit `app/Domains`, aucune liste à mettre à jour) : il vaut aussi pour le code hors domaines (contrôleurs, jobs) et interdit à `Core` de dépendre d'un domaine. Un domaine = un dossier créé avec son premier code, carte dans `app/Domains/README.md`.
-- Exemple minimal : `app/Domains/Compliance/` (règles de rétention de `config/compliance.php`, sans table).
+- Un domaine n'importe que le `Public` (Actions, Queries, Events, DTO) d'un autre domaine, ou `Core`. Jamais son `Internal` (modèles, Policies). Imposé par `tests/Arch/DomainBoundariesTest.php`, générique (boucle sur `app/Domains`, aucune liste à mettre à jour) : Pest Arch pour les classes (`app/`, `database/`), lecture du texte pour les chaînes de classe, `routes/` et `config/`. Il vaut aussi pour le code hors domaines (contrôleurs, jobs) et interdit à `Core` de dépendre d'un domaine. Un domaine = un dossier créé avec son premier code, carte dans `app/Domains/README.md`.
+- Exemple minimal : `app/Domains/Compliance/` (durées de conservation de `config/compliance.php`, sans table).
     - **Action** `Public/Actions/ComputePurgeDate` : classe `final readonly` invocable, une intention, entrées typées, injectée par le conteneur ; appelable depuis un contrôleur, un job ou une API.
     - **Query** `Public/Queries/ListRetentionRules` : même forme, lit sans modifier, renvoie un DTO laravel-data (`Public/Data/RetentionRuleData`) et jamais un modèle.
-    - `Internal/RetentionCatalog` (lecture de la config) n'est pas utilisable hors de `Compliance`. Pas d'état statique ; dépendances par le constructeur. Tests : `tests/Unit/Domains/Compliance/`.
+    - `Internal/RetentionCatalog` (lecture de la config) n'est pas utilisable hors de `Compliance`. Pas d'état statique ; dépendances par le constructeur. Tests : `tests/Feature/Domains/Compliance/`.
     - Appel depuis l'extérieur : `app(ComputePurgeDate::class)('allergies', $weddingDate)`.
 - `Http/` : contrôleurs minces, FormRequests, DTO laravel-data vers props Inertia. La logique métier vit dans des **Actions** (réutilisables par une future API mobile).
 - Support transverses : `Support/Tenancy`, `Support/Blocks`, `Support/Crypto`.

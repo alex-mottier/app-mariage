@@ -13,7 +13,12 @@ Un domaine n'a de dossier que lorsqu'il reçoit son premier code (pas de dossier
 | `Planning`   | tâches, budget, prestataires                                                | à venir                   |
 | `Search`     | recherche et ⌘K                                                             | à venir                   |
 | `Export`     | exports et PDF des QR                                                       | à venir                   |
-| `Compliance` | rétention, purges, journal d'audit                                          | présent (exemple minimal) |
+| `Compliance` | durées de conservation et purges                                            | présent (exemple minimal) |
 
 - `Public` : Actions, Queries, Events, DTO (`Data`) : seule surface utilisable par un autre domaine, un contrôleur, un job ou une commande.
 - `Internal` : modèles, Policies, détails : jamais référencés hors du domaine.
+
+Choix assumés :
+
+- `Core` est ouvert : tout domaine peut utiliser tout `Core` (`Internal` compris), le test ne le restreint pas. En contrepartie `Core` ne dépend d'aucun domaine. À revoir si `Core` grossit.
+- Les durées de `Compliance` reprennent `securite.md` (à valider) ; la tâche 46 branchera les purges.
