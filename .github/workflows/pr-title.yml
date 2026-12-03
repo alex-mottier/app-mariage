@@ -1,0 +1,48 @@
+name: PR title
+
+# Le nom du job (`pr-title`) est un check requis par les rulesets `develop` et `main` : ne pas le renommer à la légère.
+# Les messages de squash (vers `develop`) et de merge (vers `main`) sont le titre de la PR seul, corps vide :
+# le titre est donc la seule chose lue par release-please pour le changelog et la version.
+# Workflow séparé de ci.yml : il doit se relancer quand le titre est modifié (`edited`), pas la CI complète.
+on:
+  pull_request:
+    types: [opened, edited, synchronize, reopened]
+    branches:
+      - develop
+      - main
+
+# Aucun droit : le job ne lit que le titre fourni par l'événement, sans checkout ni appel d'API.
+permissions: {}
+
+concurrency:
+  group: pr-title-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  pr-title:
+    name: pr-title
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    steps:
+      - name: Conventional Commits title
+        env:
+          # Donnée non fiable (saisie libre) : passée par l'environnement, jamais interpolée dans le script.
+          PR_TITLE: ${{ github.event.pull_request.title }}
+        run: |
+          set -euo pipefail
+          # La description ne contient ni @ (sauf « @scope/paquet », noms npm), ni [ ] < > & ni accent grave : le titre finit dans le
+          # CHANGELOG et les notes de la Release (liens, images, HTML, mentions). Les notes neutralisent aussi les @ (release.yml).
+          scoped='@[a-z0-9._-]+/'
+          pattern="^(feat|fix|docs|test|ci|style|chore|refactor|perf|build|revert)(\([a-z0-9._/-]+\))?!?: ([^][:space:]@<>&\`[]|${scoped})([^]@<>&\`[]|${scoped})*\$"
+          # Titre par défaut du bouton « Revert » de GitHub : Revert "feat: add x"
+          revert_pattern="^Revert \"([^]@<>&\`[]|${scoped})+\"\$"
+          if [ "${#PR_TITLE}" -le 100 ] && { [[ "$PR_TITLE" =~ $pattern ]] || [[ "$PR_TITLE" =~ $revert_pattern ]]; }; then
+            echo OK
+            exit 0
+          fi
+          {
+            echo "::error title=PR title::The title must follow Conventional Commits: type(scope)?: description, max 100 characters, no @ (except @scope/package), [ ] < > & or backtick in the description (or GitHub's Revert \"...\" title)."
+            echo "Allowed types: feat, fix, docs, test, ci, style, chore, refactor, perf, build, revert."
+            echo "Example: feat: add guest import (task 14)"
+          } >&2
+          exit 1
