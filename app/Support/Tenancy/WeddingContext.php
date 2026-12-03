@@ -70,4 +70,25 @@ final class WeddingContext
             $this->wedding = $previous;
         }
     }
+
+    /**
+     * Prépare du travail qui s'exécutera **après la réponse** (`defer()`, `app()->terminating()`,
+     * `dispatch()->afterResponse()`). À ce moment, les middlewares de route ont déjà vidé le contexte : sans cette
+     * capture, le travail échoue avec `MissingWeddingContext` (fail-closed, jamais de perte silencieuse).
+     *
+     * Le mariage est capturé **maintenant** (sans contexte, l'appel échoue ici, pas plus tard) ; la closure rendue
+     * l'applique avec `run()` sur le contexte de l'application courante au moment de l'exécution, puis rétablit
+     * l'état précédent. Pour un travail long ou à réessayer : un job (`WeddingJob`), pas ceci.
+     *
+     * @template T
+     *
+     * @param  Closure(mixed...): T  $callback
+     * @return Closure(mixed...): T
+     */
+    public function carry(Closure $callback): Closure
+    {
+        $wedding = $this->wedding();
+
+        return static fn (mixed ...$arguments): mixed => app(self::class)->run($wedding, fn (): mixed => $callback(...$arguments));
+    }
 }

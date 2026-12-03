@@ -19,6 +19,18 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Wedding Files Disk
+    |--------------------------------------------------------------------------
+    |
+    | Disque des fichiers des mariages, atteint uniquement par App\Support\Tenancy\WeddingFiles
+    | (chemins `weddings/{id}/…`). Privé : S3 (SeaweedFS en local, ADR 006), jamais le disque `public`.
+    |
+    */
+
+    'wedding_disk' => env('WEDDING_FILES_DISK', 's3'),
+
+    /*
+    |--------------------------------------------------------------------------
     | Filesystem Disks
     |--------------------------------------------------------------------------
     |

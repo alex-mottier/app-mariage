@@ -20,7 +20,7 @@ use Symfony\Component\HttpFoundation\Response;
  * Mode worker (Octane) : l'application de base est créée une fois, puis clonée en « bac à sable » à chaque requête.
  * Une closure qui capture l'application de base (`$this->app` dans un provider) lit alors un contexte que la requête
  * n'a jamais posé : les routes `/w/{wedding}` répondaient 500 en production alors que les tests classiques passaient.
- * `FakeWorker` rejoue ce cycle dans le processus de test. Le test de bout en bout sur le vrai serveur : tâche 15.
+ * `FakeWorker` rejoue ce cycle dans le processus de test. Le même cycle sur le vrai serveur FrankenPHP : OctaneWorkerTest.
  *
  * L'application du worker partage la connexion SQLite en mémoire du test (même PDO) pour voir ses données.
  */
