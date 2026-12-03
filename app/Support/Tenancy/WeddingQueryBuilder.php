@@ -5,21 +5,30 @@ declare(strict_types=1);
 namespace App\Support\Tenancy;
 
 use Closure;
-use Illuminate\Database\Connection;
+use Illuminate\Database\Eloquent\Builder as EloquentBuilder;
+use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Database\Query\Builder;
+use Illuminate\Database\Query\Expression;
+use Illuminate\Database\Query\JoinClause;
 use Illuminate\Support\Collection;
 
 /**
  * Requête de base (SQL) des modèles `BelongsToWedding` : dernier rempart de l'isolation (S5), sous le builder Eloquent.
+ * Ces gardes ne s'appliquent qu'aux tables de mariage (`WeddingTables`) : une table pivot ordinaire passe sans contrôle.
  *
  * - **Lecture** : elle ne s'exécute que si le scope du mariage a été appliqué (`markScoped()`, posé par
  *   `WeddingBuilder::applyScopes()`). `getQuery()->get()`, `newModelQuery()->get()` ou un scope retiré lèvent
- *   `UnscopedWeddingQuery` : le builder qu'on obtient par ces chemins n'a jamais reçu le `WHERE wedding_id`.
+ *   `UnscopedWeddingQuery`. `from()` ne change pas de table.
+ * - **Sous-requête** (`whereExists`, `whereIn`, `selectSub`, `addSelect`, `union`, `where(col, op, closure)`…) : sur une
+ *   table de mariage, seule la requête d'un builder Eloquent scopé est acceptée ; une closure ou une requête construite à
+ *   la main, qui ne reçoivent jamais le scope, sont refusées. Patron : `whereIn('id', Autre::query()->select('id'))`,
+ *   `whereHas()`, `withCount()`.
  * - **Écriture** : `wedding_id` est celui du contexte (ajouté s'il manque, refusé s'il diffère) ; jamais modifié par
  *   `update`/`increment` ; `upsert` exige `wedding_id` dans sa clé de conflit (sinon l'id d'une ligne d'un autre mariage
  *   l'écraserait) et ne l'écrase pas ; `insertUsing`, `updateFrom` et `truncate` sont refusés.
- * - **Jointure** : sur une table qui porte `wedding_id` (ou `weddings`), elle doit être liée au mariage par un `on()` sur
- *   `wedding_id` ; une sous-requête ou une expression est refusée (on ne peut pas la vérifier).
+ * - **Jointure** sur une table de mariage : exactement `on <jointe>.wedding_id = <base>.wedding_id` (ou `weddings.id =
+ *   <base>.wedding_id`), opérateur `=`, aucune condition `or`. Les relations `hasMany`/`belongsTo`/`belongsToMany` (pivot
+ *   de mariage) la posent ; `hasManyThrough` n'est pas pris en charge.
  */
 class WeddingQueryBuilder extends Builder
 {
@@ -29,6 +38,35 @@ class WeddingQueryBuilder extends Builder
     public function markScoped(): void
     {
         $this->weddingScoped = true;
+    }
+
+    public function isWeddingScoped(): bool
+    {
+        return $this->weddingScoped;
+    }
+
+    /**
+     * Une requête sur la même table (avec un alias éventuel) reste permise : `setModel()` pose la table, et la requête
+     * d'existence d'une relation sur elle-même la renomme. Tout autre changement (`from('autre')`, `fromSub`) est refusé.
+     */
+    public function from($table, $as = null)
+    {
+        /** @var mixed $table */
+        /** @var mixed $as */
+        if (! is_string($table) || ($as !== null && ! is_string($as))) {
+            throw UnscopedWeddingQuery::forFrom('only a table name is accepted, never a sub-query or an expression');
+        }
+
+        if (is_string($this->from) && self::tableOf($this->from) !== self::tableOf($table)) {
+            throw UnscopedWeddingQuery::forFrom("[{$this->from}] cannot become [{$table}]");
+        }
+
+        return parent::from($table, $as);
+    }
+
+    public function fromRaw($expression, $bindings = [])
+    {
+        throw UnscopedWeddingQuery::forFrom('raw SQL cannot replace the table');
     }
 
     /**
@@ -106,7 +144,9 @@ class WeddingQueryBuilder extends Builder
      */
     public function insertUsing(array $columns, $query)
     {
-        throw UnscopedWeddingQuery::forWrite('insertUsing', 'the copied rows cannot be bound to the wedding');
+        $this->refuseOnWeddingTable('insertUsing', 'the copied rows cannot be bound to the wedding');
+
+        return parent::insertUsing($columns, $query);
     }
 
     /**
@@ -114,7 +154,9 @@ class WeddingQueryBuilder extends Builder
      */
     public function insertOrIgnoreUsing(array $columns, $query)
     {
-        throw UnscopedWeddingQuery::forWrite('insertOrIgnoreUsing', 'the copied rows cannot be bound to the wedding');
+        $this->refuseOnWeddingTable('insertOrIgnoreUsing', 'the copied rows cannot be bound to the wedding');
+
+        return parent::insertOrIgnoreUsing($columns, $query);
     }
 
     /**
@@ -133,7 +175,9 @@ class WeddingQueryBuilder extends Builder
      */
     public function updateFrom(array $values)
     {
-        throw UnscopedWeddingQuery::forWrite('updateFrom', 'it updates from another table');
+        $this->refuseOnWeddingTable('updateFrom', 'it updates from another table');
+
+        return parent::updateFrom($values);
     }
 
     /**
@@ -145,14 +189,14 @@ class WeddingQueryBuilder extends Builder
     {
         $this->assertScoped('upsert');
 
-        $conflict = (array) $uniqueBy;
+        if ($this->guarded()) {
+            if (! in_array('wedding_id', (array) $uniqueBy, true)) {
+                throw UnscopedWeddingQuery::forWrite('upsert', 'the conflict key must include wedding_id, or the id of a row of another wedding would overwrite it');
+            }
 
-        if (! in_array('wedding_id', $conflict, true)) {
-            throw UnscopedWeddingQuery::forWrite('upsert', 'the conflict key must include wedding_id, or the id of a row of another wedding would overwrite it');
-        }
-
-        if ($update !== null) {
-            $this->assertWeddingIdUntouched('upsert', array_map(static fn (mixed $key): mixed => is_int($key) ? $update[$key] : $key, array_keys($update)));
+            if ($update !== null) {
+                $this->assertWeddingIdUntouched('upsert', array_map(static fn (mixed $key): mixed => is_int($key) ? $update[$key] : $key, array_keys($update)));
+            }
         }
 
         return parent::upsert($this->withWedding($values, 'upsert'), $uniqueBy, $update);
@@ -167,27 +211,95 @@ class WeddingQueryBuilder extends Builder
 
     public function truncate()
     {
-        throw UnscopedWeddingQuery::forWrite('truncate', 'it would empty the table of every wedding');
+        $this->refuseOnWeddingTable('truncate', 'it would empty the table of every wedding');
+
+        parent::truncate();
     }
 
+    /**
+     * @param  string  $table
+     */
     public function join($table, $first, $operator = null, $second = null, $type = 'inner', $where = false)
     {
-        $this->assertJoinBound($table, $first, $second);
+        parent::join($table, $first, $operator, $second, $type, $where);
 
-        return parent::join($table, $first, $operator, $second, $type, $where);
+        $this->assertLastJoinBound();
+
+        return $this;
     }
 
     public function crossJoin($table, $first = null, $operator = null, $second = null)
     {
-        $this->assertJoinBound($table, $first, $second);
+        parent::crossJoin($table, $first, $operator, $second);
 
-        return parent::crossJoin($table, $first, $operator, $second);
+        $this->assertLastJoinBound();
+
+        return $this;
+    }
+
+    /**
+     * @param  mixed  $query
+     * @return array<int, mixed>
+     */
+    protected function parseSub($query)
+    {
+        $this->assertSubQuery($query);
+
+        return parent::parseSub($query);
+    }
+
+    public function addWhereExistsQuery(Builder $query, $boolean = 'and', $not = false)
+    {
+        $this->assertSubQuery($query);
+
+        return parent::addWhereExistsQuery($query, $boolean, $not);
+    }
+
+    protected function whereSub($column, $operator, $callback, $boolean)
+    {
+        parent::whereSub($column, $operator, $callback, $boolean);
+
+        $last = end($this->wheres);
+        $this->assertSubQuery($last['query'] ?? null);
+
+        return $this;
+    }
+
+    public function union($query, $all = false)
+    {
+        parent::union($query, $all);
+
+        $unions = $this->unions ?? [];
+        $last = end($unions);
+        $this->assertSubQuery($last['query'] ?? null);
+
+        return $this;
+    }
+
+    /**
+     * Les tables d'une requête qui ne sont pas des tables de mariage n'ont rien à protéger.
+     */
+    private function guarded(): bool
+    {
+        return ! is_string($this->from) || app(WeddingTables::class)->isWeddingTable($this->connection, self::tableOf($this->from));
+    }
+
+    private function isWeddingTable(string $table): bool
+    {
+        return app(WeddingTables::class)->isWeddingTable($this->connection, self::tableOf($table));
     }
 
     private function assertScoped(string $operation): void
     {
-        if (! $this->weddingScoped) {
+        if (! $this->weddingScoped && $this->guarded()) {
             throw UnscopedWeddingQuery::notScoped($operation, is_string($this->from) ? $this->from : 'a sub-query');
+        }
+    }
+
+    private function refuseOnWeddingTable(string $operation, string $reason): void
+    {
+        if ($this->guarded()) {
+            throw UnscopedWeddingQuery::forWrite($operation, $reason);
         }
     }
 
@@ -196,8 +308,12 @@ class WeddingQueryBuilder extends Builder
      */
     private function assertWeddingIdUntouched(string $operation, array $columns): void
     {
+        if (! $this->guarded()) {
+            return;
+        }
+
         foreach ($columns as $column) {
-            if (is_string($column) && (str_contains($column, 'wedding_id') && preg_match('/(^|\.)wedding_id(\z|->)/', $column) === 1)) {
+            if (is_string($column) && preg_match('/(^|\.)wedding_id(\z|->)/', $column) === 1) {
                 throw UnscopedWeddingQuery::forWrite($operation, 'wedding_id never changes after creation');
             }
         }
@@ -211,7 +327,7 @@ class WeddingQueryBuilder extends Builder
      */
     private function withWedding(array $values, string $operation): array
     {
-        if ($values === []) {
+        if ($values === [] || ! $this->guarded()) {
             return $values;
         }
 
@@ -233,50 +349,112 @@ class WeddingQueryBuilder extends Builder
     }
 
     /**
-     * @param  mixed  $table  nom (avec alias éventuel), expression ou sous-requête
+     * Une sous-requête qui lit une table de mariage doit venir d'un builder Eloquent scopé. Une closure (`forSubQuery()`)
+     * ou une requête construite à la main n'a jamais reçu le scope : elle lirait tous les mariages (valeur renvoyée par
+     * `addSelect`, lignes d'un `union`, oracle de `whereExists`).
      */
-    private function assertJoinBound(mixed $table, mixed $first, mixed $second): void
+    private function assertSubQuery(mixed $query): void
     {
-        $name = is_string($table) ? trim(preg_split('/\s+as\s+|\s+/i', trim($table))[0] ?? '', '`"[]') : null;
+        if ($query instanceof Relation) {
+            $query = $query->getQuery();
+        }
 
-        if ($name !== null && ! $this->isWeddingTable($name)) {
+        if ($query instanceof EloquentBuilder) {
+            $model = $query->getModel();
+
+            if ($this->isWeddingTable($model->getTable()) && ! in_array(BelongsToWedding::class, class_uses_recursive($model), true)) {
+                throw UnscopedWeddingQuery::forSubQuery($model->getTable());
+            }
+
+            $query = $query->toBase();
+        }
+
+        if (! $query instanceof Builder) {
+            throw UnscopedWeddingQuery::forSubQuery('raw SQL');
+        }
+
+        $tables = [$query->from];
+
+        foreach ($query->joins ?? [] as $join) {
+            $tables[] = $join->table;
+        }
+
+        foreach ($tables as $table) {
+            if (! is_string($table)) {
+                throw UnscopedWeddingQuery::forSubQuery('an expression');
+            }
+
+            if ($this->isWeddingTable($table) && ! ($query instanceof self && $query->weddingScoped)) {
+                throw UnscopedWeddingQuery::forSubQuery(self::tableOf($table));
+            }
+        }
+    }
+
+    private function assertLastJoinBound(): void
+    {
+        $joins = $this->joins ?? [];
+        $join = end($joins);
+
+        if (! $join instanceof JoinClause) {
             return;
         }
 
-        if ($name !== null && ($this->mentionsWeddingId($first) || $this->mentionsWeddingId($second) || $this->closureBindsWedding($first))) {
+        $table = $join->table;
+
+        if (! is_string($table) || ! is_string($this->from)) {
+            throw UnscopedWeddingQuery::forJoin(is_string($table) ? $table : 'a sub-query', is_string($this->from) ? $this->from : 'a sub-query');
+        }
+
+        if (! $this->isWeddingTable($table)) {
             return;
         }
 
-        throw UnscopedWeddingQuery::forJoin($name ?? 'a sub-query');
-    }
-
-    private function isWeddingTable(string $table): bool
-    {
-        return $table === 'weddings'
-            || ($this->connection instanceof Connection ? $this->connection->getSchemaBuilder()->hasColumn($table, 'wedding_id') : true);
-    }
-
-    private function mentionsWeddingId(mixed $column): bool
-    {
-        return is_string($column) && preg_match('/(^|\.)wedding_id\z/', $column) === 1;
-    }
-
-    /** Jointure à closure : on l'exécute sur un `JoinClause` vierge et on cherche un `on()` sur `wedding_id`. */
-    private function closureBindsWedding(mixed $first): bool
-    {
-        if (! $first instanceof Closure) {
-            return false;
-        }
-
-        $join = $this->newJoinClause($this, 'inner', 'probe');
-        $first($join);
+        $joined = self::identOf($table);
+        $base = self::identOf($this->from);
+        $joinedColumn = self::tableOf($table) === 'weddings' ? 'id' : 'wedding_id';
+        $bound = false;
 
         foreach ($join->wheres as $where) {
-            if (($where['type'] ?? null) === 'Column' && ($this->mentionsWeddingId($where['first'] ?? null) || $this->mentionsWeddingId($where['second'] ?? null))) {
-                return true;
+            $type = $where['type'] ?? null;
+
+            if (($where['boolean'] ?? 'and') !== 'and' || ! in_array($type, ['Column', 'Basic'], true) || ($where['first'] ?? $where['column'] ?? null) instanceof Expression) {
+                throw UnscopedWeddingQuery::forJoin($joined, $base);
+            }
+
+            if ($type === 'Column' && ($where['operator'] ?? null) === '=' && self::sameColumns([$where['first'] ?? null, $where['second'] ?? null], ["{$joined}.{$joinedColumn}", "{$base}.wedding_id"])) {
+                $bound = true;
             }
         }
 
-        return false;
+        if (! $bound) {
+            throw UnscopedWeddingQuery::forJoin($joined, $base);
+        }
+    }
+
+    /**
+     * @param  array<int, mixed>  $actual
+     * @param  array<int, string>  $expected
+     */
+    private static function sameColumns(array $actual, array $expected): bool
+    {
+        $normalize = static fn (mixed $c): string => is_string($c) ? strtolower(str_replace(['`', '"', '[', ']'], '', $c)) : '';
+        $a = array_map($normalize, $actual);
+        $e = array_map($normalize, $expected);
+
+        return ($a[0] === $e[0] && $a[1] === $e[1]) || ($a[0] === $e[1] && $a[1] === $e[0]);
+    }
+
+    /** « notes as n » -> « notes ». */
+    private static function tableOf(string $table): string
+    {
+        return trim(preg_split('/\s+as\s+|\s+/i', trim($table))[0] ?? '', '`"[]');
+    }
+
+    /** « notes as n » -> « n » (l'alias, sinon la table). */
+    private static function identOf(string $table): string
+    {
+        $parts = preg_split('/\s+as\s+|\s+/i', trim($table)) ?: [];
+
+        return trim($parts[1] ?? $parts[0] ?? '', '`"[]');
     }
 }

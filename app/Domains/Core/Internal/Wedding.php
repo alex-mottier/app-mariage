@@ -8,12 +8,14 @@ use App\Domains\Core\Public\Exceptions\InvalidWeddingSlug;
 use App\Domains\Core\Public\Exceptions\WeddingSlugImmutable;
 use App\Support\Hosts\Slug;
 use App\Support\Tenancy\WeddingContext;
+use App\Support\Tenancy\WeddingRootQueryBuilder;
 use Database\Factories\WeddingFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\UseFactory;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Support\Carbon;
 
 /**
@@ -57,6 +59,17 @@ class Wedding extends Model
                 throw InvalidWeddingSlug::for($wedding->slug);
             }
         });
+    }
+
+    /**
+     * Requête de base qui refuse de lister les mariages (S5, A1) : une lecture ou une écriture en masse doit désigner un
+     * mariage (`slug` ou `id`), voir `WeddingRootQueryBuilder`.
+     */
+    protected function newBaseQueryBuilder(): QueryBuilder
+    {
+        $connection = $this->getConnection();
+
+        return new WeddingRootQueryBuilder($connection, $connection->getQueryGrammar(), $connection->getPostProcessor());
     }
 
     /**

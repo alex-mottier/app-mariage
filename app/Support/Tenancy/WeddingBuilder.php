@@ -60,8 +60,19 @@ class WeddingBuilder extends Builder
         return parent::withoutGlobalScopesExcept([...$scopes, WeddingScope::class]);
     }
 
+    /** Vrai une fois les conditions de l'appelant mises entre parenthèses (le scope s'ajoute ensuite par `and`). */
+    private bool $callerWheresGrouped = false;
+
     public function applyScopes()
     {
+        if (! $this->callerWheresGrouped && isset($this->scopes[WeddingScope::class]) && $this->query->wheres !== []) {
+            $grouped = clone $this;
+            $grouped->groupCallerWheres();
+            $grouped->callerWheresGrouped = true;
+
+            return $grouped->applyScopes();
+        }
+
         $builder = parent::applyScopes();
 
         if (isset($builder->scopes[WeddingScope::class]) && $builder->query instanceof WeddingQueryBuilder) {
@@ -69,6 +80,22 @@ class WeddingBuilder extends Builder
         }
 
         return $builder;
+    }
+
+    /**
+     * Toutes les conditions de l'appelant, quelles qu'elles soient (`whereRaw('1=1 or 1=1')`, `Expression`, `orWhere`),
+     * deviennent un seul groupe `( … )` : le scope `AND wedding_id = ?` ne peut pas être absorbé par un `or`.
+     */
+    private function groupCallerWheres(): void
+    {
+        $query = $this->query;
+        $group = $query->forNestedWhere();
+        $group->wheres = $query->wheres;
+        $group->setBindings($query->getRawBindings()['where'], 'where');
+
+        $query->wheres = [];
+        $query->setBindings([], 'where');
+        $query->addNestedWhereQuery($group);
     }
 
     /**

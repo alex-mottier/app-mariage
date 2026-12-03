@@ -7,6 +7,7 @@ namespace App\Providers;
 use App\Domains\Core\Internal\Wedding;
 use App\Models\User;
 use App\Support\Tenancy\WeddingContext;
+use App\Support\Tenancy\WeddingTables;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
@@ -27,6 +28,9 @@ class AppServiceProvider extends ServiceProvider
 
         // Mariage courant : `scoped`, donc recréé par Octane à chaque requête et à chaque job (S6). Jamais `singleton`.
         $this->app->scoped(WeddingContext::class);
+
+        // Quelles tables portent `wedding_id` : ne dépend que du schéma, donc du processus et non de la requête.
+        $this->app->singleton(WeddingTables::class);
     }
 
     /**

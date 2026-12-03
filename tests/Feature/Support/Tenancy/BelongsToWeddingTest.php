@@ -26,7 +26,7 @@ it('throws on any query without a wedding context', function (string $operation)
         'find' => fn () => Note::find('00000000-0000-7000-8000-000000000000'),
         'first' => fn () => Note::query()->where('body', 'A')->first(),
         'exists' => fn () => Note::query()->exists(),
-        'relation' => fn () => Wedding::query()->firstOrFail()->hasMany(Note::class)->get(),
+        'relation' => fn () => Wedding::query()->where('slug', 'alpha')->firstOrFail()->hasMany(Note::class)->get(),
     };
 
     expect($run)->toThrow(MissingWeddingContext::class);
@@ -95,5 +95,7 @@ it('exposes the owning wedding', function (): void {
 });
 
 it('does not scope the wedding model itself', function (): void {
-    expect(Wedding::query()->count())->toBe(2);
+    $this->context->set($this->a);
+
+    expect(Wedding::query()->where('slug', 'bravo')->exists())->toBeTrue();
 });

@@ -20,7 +20,7 @@ final class UnscopedWeddingQuery extends LogicException
 
     public static function notScoped(string $operation, string $table): self
     {
-        return new self("Refusing to run [{$operation}] on [{$table}]: the query never received the wedding scope (getQuery(), newModelQuery() or a removed scope).");
+        return new self("Refusing to run [{$operation}] on [{$table}]: this query never received the wedding scope. Start from Model::query() (or a relation) instead of getQuery(), newModelQuery() or a query built by hand.");
     }
 
     public static function forWrite(string $operation, string $reason): self
@@ -28,8 +28,23 @@ final class UnscopedWeddingQuery extends LogicException
         return new self("Refusing [{$operation}] on a wedding table: {$reason}.");
     }
 
-    public static function forJoin(string $table): self
+    public static function forJoin(string $joined, string $base): self
     {
-        return new self("Refusing to join [{$table}] on a wedding table: it is not provably bound to the wedding (add an on() on wedding_id, or use a relation or whereHas()).");
+        return new self("Refusing to join [{$joined}] on [{$base}]: a wedding table is joined only by exactly `on {$joined}.wedding_id = {$base}.wedding_id` (operator =, two different tables, no orOn). Relations do it for you (hasMany, belongsTo, belongsToMany through a wedding pivot); hasManyThrough is not supported: chain two relations or use whereHas().");
+    }
+
+    public static function forSubQuery(string $table): self
+    {
+        return new self("Refusing a sub-query on [{$table}] that is not a scoped Eloquent builder: use Model::query() (or a relation) as the sub-query, never a closure or a query built by hand.");
+    }
+
+    public static function forFrom(string $reason): self
+    {
+        return new self("Refusing to change the table of a wedding query: {$reason}.");
+    }
+
+    public static function forWeddingListing(string $operation): self
+    {
+        return new self("Refusing [{$operation}] on weddings: a query on Wedding must designate one wedding (where slug = … or id = …, no or). The list of weddings is not available to the application.");
     }
 }

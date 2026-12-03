@@ -21,7 +21,7 @@ it('creates a wedding with a UUIDv7 id and a valid slug', function (): void {
 
 it('refuses every reserved name, the same list as the guest route', function (string $reserved): void {
     expect(fn () => Wedding::factory()->create(['slug' => $reserved]))->toThrow(InvalidWeddingSlug::class);
-    expect(Wedding::query()->count())->toBe(0);
+    expect(DB::table('weddings')->count())->toBe(0);
 })->with(Slug::RESERVED);
 
 it('refuses xn-- slugs and other shapes the guest route does not serve', function (string $slug): void {
