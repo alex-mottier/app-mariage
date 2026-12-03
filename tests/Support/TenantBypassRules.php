@@ -35,7 +35,10 @@ use RecursiveIteratorIterator;
  * - `dynamic` : un appel de méthode dynamique (`$o->$m()`, `$o->{'x'}()`) ou une chaîne égale à l'un des noms
  *   `scope`/`quiet`/`bulk` distinctifs (`call_user_func([$q, 'withoutGlobalScopes'])`) : il cacherait un des appels ci-dessus ;
  * - `wedding-query` : toute requête directe sur `Wedding` (`Wedding::query()`, `where`, `find*`, `create`, `on`…,
- *   `new Wedding`), sauf `Wedding::class` et `Wedding::factory()` ;
+ *   `new Wedding`), sauf `Wedding::class` et `Wedding::factory()`, et tout `->query()` appelé sur une instance ;
+ *   à l'exécution, `WeddingRootQueryBuilder` refuse de toute façon de lister les mariages ;
+ * - `subquery` : `from`, `fromSub`, `fromRaw`, `selectSub`, `union(All)`, `where(Not)Exists` : une sous-requête ou un changement de
+ *   table n'est pas borné au mariage (à l'exécution, `WeddingQueryBuilder` n'accepte que le builder Eloquent scopé) ;
  * - `route-bind` : `Route::bind`, `Route::model`, `$router->bind()`, `$router->model()`, les classes `Router` et
  *   `Registrar`, `app('router')` : un `Route::bind` maison rendrait un `Wedding` sans passer par le contexte ;
  * - `validation` : les chaînes `exists:` et `unique:`, `Rule::exists`, `Rule::unique`, `new Exists`, `new Unique` :
@@ -88,7 +91,12 @@ final class TenantBypassRules
         'crossjoin', 'crossjoinsub', 'joinlateral', 'leftjoinlateral',
     ];
 
-    private const array RAW_CALLS = ['raw', 'statement', 'unprepared', 'affectingstatement', 'selectone', 'getpdo', 'getreadpdo', 'getconnection'];
+    private const array RAW_CALLS = ['raw', 'statement', 'unprepared', 'affectingstatement', 'selectone', 'getpdo', 'getreadpdo', 'getconnection', 'resolveconnection', 'getconnectionresolver'];
+
+    /** Sous-requêtes et changements de table : `from` (y compris `Mailable::from`, à inscrire en liste blanche), `fromSub`, `fromRaw`, `selectSub`, `union`, `*Exists`. */
+    private const array SUBQUERY_CALLS = [
+        'from', 'fromsub', 'fromraw', 'selectsub', 'union', 'unionall', 'whereexists', 'orwhereexists', 'wherenotexists', 'orwherenotexists', 'joinlateral', 'leftjoinlateral',
+    ];
 
     private const array QUEUE_CALLS = ['afterresponse', 'dispatchafterresponse', 'chain', 'withchain'];
 
@@ -236,6 +244,12 @@ final class TenantBypassRules
 
         $candidates = self::resolve($token->text, $context);
 
+        // Un nom de classe interdit, quelle que soit sa forme (nom complet, alias, `::class`, `new`, type).
+        if (self::matches($candidates, [...self::DB_CLASSES, ...self::EXPRESSION_CLASSES, ...self::ROUTE_CLASSES]) && ! self::matches($candidates, ['illuminate\\support\\facades\\db'])) {
+            $rule = self::matches($candidates, self::EXPRESSION_CLASSES) ? 'raw' : (self::matches($candidates, self::ROUTE_CLASSES) ? 'route-bind' : 'db');
+            $add($rule, $token->line, "uses {$token->text}: raw SQL or a connection is not bound to the wedding");
+        }
+
         if ($after?->is(T_DOUBLE_COLON)) {
             $member = strtolower($tokens[$i + 2]->text ?? '');
             $isCall = ($tokens[$i + 3] ?? null)?->text === '(';
@@ -284,12 +298,16 @@ final class TenantBypassRules
         $line = $token->line;
         $display = $token->text;
 
-        if (in_array($name, self::SCOPE_CALLS, true)) {
+        if ($name === 'query' && ($tokens[$i - 1] ?? null)?->is([T_OBJECT_OPERATOR, T_NULLSAFE_OBJECT_OPERATOR])) {
+            $add('wedding-query', $line, 'calls ->query() on an instance: it starts a query from a model object (a Wedding would list every wedding): use Model::query()');
+        } elseif (in_array($name, self::SCOPE_CALLS, true)) {
             $add('scope', $line, "calls {$display}(): it removes or skips the wedding scope");
         } elseif (in_array($name, self::QUIET_CALLS, true)) {
             $add('quiet', $line, "calls {$display}(): it silences the model events that check the wedding");
         } elseif (in_array($name, self::BULK_CALLS, true)) {
             $add('bulk', $line, "calls {$display}(): a bulk write accepts any wedding_id");
+        } elseif (in_array($name, self::SUBQUERY_CALLS, true)) {
+            $add('subquery', $line, "calls {$display}(): a sub-query or a changed table is not bound to the wedding (use whereHas(), withCount(), or whereIn('id', Model::query()->select('id')))");
         } elseif (in_array($name, self::JOIN_CALLS, true)) {
             $add('join', $line, "calls {$display}(): a join reaches rows of other weddings (Collection::join: use implode())");
         } elseif (in_array($name, self::RAW_CALLS, true) || preg_match('/^(or)?(where|select|having|groupby|orderby|orderbydesc|from)raw$/', $name) === 1) {
@@ -333,8 +351,19 @@ final class TenantBypassRules
                 $add('dynamic', $token->line, "the string {$token->text} names a forbidden method: it hides a dynamic call");
             }
 
-            if ($lower === 'db' && $before?->text === '(' && in_array(strtolower($owner?->text ?? ''), ['app', 'resolve', 'make'], true)) {
+            $after = $tokens[$i + 1] ?? null;
+            $normalized = str_replace('\\\\', '\\', $lower);
+
+            if (preg_match('/\A(db)(\.[a-z.]+)?\z/', $lower) === 1 && (($before?->text === '(' && in_array(strtolower($owner?->text ?? ''), ['app', 'resolve', 'make', 'makewith', 'get', 'has', 'bound'], true)) || $before?->text === '[' && $after?->text === ']')) {
                 $add('db', $token->line, "resolves the container service {$token->text}: a connection runs SQL outside the wedding scope");
+            }
+
+            if (str_ends_with($normalized, 'facades\\db') || ($lower === 'db' && $before?->text === '[' && $after?->text === ',')) {
+                $add('db', $token->line, "names the DB facade as a string ({$token->text}): it would call SQL outside the wedding scope");
+            }
+
+            if (in_array($lower, ['exists', 'unique'], true) && $before?->text === '[' && $after?->text === ',') {
+                $add('validation', $token->line, "array rule [{$token->text}, …] reads every wedding: use WeddingRule::{$lower}()");
             }
 
             if ($lower === 'router' && ($before?->text === '(' || $before?->text === '[')) {
@@ -343,14 +372,15 @@ final class TenantBypassRules
         }
     }
 
-    /** Noms assez distinctifs pour que la chaîne seule soit suspecte (pas `insert`, `join`, `raw`, `truncate`…). */
     /**
+     * Noms assez distinctifs pour que la chaîne seule soit suspecte (pas `insert`, `join`, `raw`, `truncate`…).
+     *
      * @return list<string>
      */
     private static function distinctiveNames(): array
     {
         return array_values(array_diff(
-            [...self::SCOPE_CALLS, ...self::QUIET_CALLS, 'upsert', 'insertorignore', 'updateorinsert'],
+            [...self::SCOPE_CALLS, ...self::QUIET_CALLS, 'upsert', 'insertorignore', 'updateorinsert', 'fromsub', 'fromraw', 'selectsub'],
             ['newquery', 'hydrate', 'tobase'],
         ));
     }

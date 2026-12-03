@@ -2,9 +2,12 @@
 
 declare(strict_types=1);
 
+use App\Support\Tenancy\WeddingBelongsToMany;
 use App\Support\Tenancy\WeddingBuilder;
 use App\Support\Tenancy\WeddingQueryBuilder;
+use App\Support\Tenancy\WeddingRootQueryBuilder;
 use App\Support\Tenancy\WeddingScope;
+use App\Support\Tenancy\WeddingTables;
 use Tests\Support\TenantBypassRules;
 
 /*
@@ -45,14 +48,29 @@ const BYPASS_ALLOWLIST = [
         'scope' => 'newModelQuery() et forTrustedRowAccess() pour les écritures par clé primaire et la restauration',
         'raw' => 'getConnection() pour construire la requête de base du modèle',
     ],
-    'app/Support/Tenancy/WeddingBuilder.php' => ['scope' => 'surcharge withoutGlobalScope(s) pour les refuser, et marque la requête'],
+    'app/Support/Tenancy/WeddingBuilder.php' => ['scope' => 'surcharge withoutGlobalScope(s) pour les refuser, marque la requête, regroupe les conditions de l\'appelant'],
     'app/Support/Tenancy/WeddingQueryBuilder.php' => [
         'bulk' => 'surcharge insert/upsert pour les borner au mariage',
         'join' => 'surcharge join/crossJoin pour les borner au mariage',
-        'db' => 'importe Connection pour lire le schéma (colonne wedding_id)',
+        'subquery' => 'surcharge from/union pour refuser un changement de table et une sous-requête non scopée',
+        'scope' => 'toBase() d\'un builder Eloquent donné en sous-requête, pour vérifier qu\'il est scopé',
+        'raw' => 'refuse fromRaw ; getConnection pour lire le schéma',
         'wedding_id' => 'borne les écritures et les jointures sur la colonne',
         'dynamic' => 'nomme ses opérations dans ses messages d\'erreur',
     ],
+    'app/Support/Tenancy/WeddingRootQueryBuilder.php' => ['raw' => 'refuse de lister les mariages ; surcharge les lectures de la requête de base de Wedding'],
+    'app/Support/Tenancy/WeddingTables.php' => [
+        'db' => 'importe Connection pour lire le schéma une fois par table',
+        'wedding_id' => 'cherche la colonne',
+    ],
+    'app/Support/Tenancy/WeddingBelongsToMany.php' => [
+        'join' => 'pose la jointure du pivot, avec son on sur wedding_id',
+        'scope' => 'marque la requête du pivot de mariage, bornée au mariage ; newModelQuery() pour sa requête de base',
+        'subquery' => 'from(pivot) : la requête du pivot est une requête de base de mariage sur la table du pivot',
+        'raw' => 'getConnection pour savoir si le pivot est une table de mariage',
+        'wedding_id' => 'colonne du pivot de mariage',
+    ],
+    'app/Domains/Core/Internal/Wedding.php' => ['raw' => 'newBaseQueryBuilder() : la requête de base de Wedding refuse de lister les mariages'],
     'app/Support/Tenancy/WeddingRule.php' => [
         'validation' => 'c\'est le helper : il construit Rule::exists/unique borné au mariage',
         'wedding_id' => 'borne la règle sur la colonne',
@@ -127,8 +145,12 @@ foreach ([
 }
 
 arch('the wedding scope and the wedding builders are only used by the tenancy support')
-    ->expect([WeddingScope::class, WeddingBuilder::class, WeddingQueryBuilder::class])
-    ->toOnlyBeUsedIn('App\Support\Tenancy');
+    ->expect([WeddingScope::class, WeddingBuilder::class, WeddingQueryBuilder::class, WeddingBelongsToMany::class, WeddingTables::class])
+    ->toOnlyBeUsedIn(['App\Support\Tenancy', 'App\Providers']);
+
+arch('the root query builder of Wedding is only used by Wedding')
+    ->expect(WeddingRootQueryBuilder::class)
+    ->toOnlyBeUsedIn(['App\Domains\Core\Internal\Wedding', 'App\Support\Tenancy']);
 
 /*
  * Auto-tests : chaque règle rejette toutes ses écritures (alias, variantes) et accepte ce qui n'en est pas (faux positifs).
@@ -162,6 +184,15 @@ describe('the db rule', function (): void {
         'Connection import' => 'use Illuminate\Database\Connection;',
         'ConnectionInterface import' => 'use Illuminate\Database\ConnectionInterface;',
         'ConnectionResolverInterface import' => 'use Illuminate\Database\ConnectionResolverInterface;',
+        'fully qualified ConnectionInterface' => '$c = \Illuminate\Database\ConnectionInterface::class;',
+        'fully qualified DatabaseManager, new' => '$m = new \Illuminate\Database\DatabaseManager($a, $f);',
+        'container id, db.connection' => '$c = app("db.connection");',
+        'container id, db.schema' => '$c = resolve("db.schema");',
+        'container offset' => '$c = $this->app["db"];',
+        'facade name as a string' => '$f = "Illuminate\\Support\\Facades\\DB"; $f::table("notes");',
+        'facade name, single backslashes' => "\$f = 'Illuminate\\Support\\Facades\\DB';",
+        'callable array' => 'call_user_func(["DB", "table"], "notes");',
+        'callable array, single quotes' => "call_user_func(['DB', 'select'], 'x');",
         'container id' => '$d = app("db");',
         'container id, resolve()' => '$d = resolve(\'db\');',
         'container id, make()' => '$d = $this->container->make("db");',
@@ -277,6 +308,37 @@ describe('the bulk rule', function (): void {
     ]);
 });
 
+describe('the subquery rule', function (): void {
+    it('rejects a sub-query or a changed table', function (string $code): void {
+        expect(bypassRules($code))->toContain('subquery');
+    })->with([
+        'from' => '$q->from("notes");',
+        'from with an alias' => 'Note::query()->from("tags as notes");',
+        'fromSub' => '$q->fromSub($s, "t");',
+        'fromRaw' => '$q->fromRaw("notes");',
+        'selectSub' => '$q->selectSub(fn ($q) => $q->from("x"), "x");',
+        'union' => '$q->union(fn ($q) => $q->from("notes"));',
+        'unionAll' => '$q->unionAll($other);',
+        'whereExists' => '$q->whereExists(fn ($q) => 1);',
+        'orWhereExists' => '$q->orWhereExists(fn ($q) => 1);',
+        'whereNotExists' => '$q->whereNotExists(fn ($q) => 1);',
+        'static' => 'Note::fromSub($s, "t");',
+        'nullsafe' => '$q?->from("x");',
+    ]);
+
+    it('allows relation sub-queries', function (string $code): void {
+        expect(bypassRules($code))->not->toContain('subquery');
+    })->with([
+        'whereHas' => 'Note::query()->whereHas("tags", fn ($q) => $q->where("name", "x"))->withCount("tags")->get();',
+        'whereIn of an Eloquent builder' => 'Note::query()->whereIn("id", Tag::query()->select("note_id"))->get();',
+        'a property named from' => '$x = $mail->from; $y = $range::FROM;',
+        'a function declared' => 'function from() {} function union() {}',
+        'a plain function' => 'union($a, $b);',
+        'a comment' => '// $q->from("notes")',
+        'a string' => '$s = "whereExists";',
+    ]);
+});
+
 describe('the join rule', function (): void {
     it('rejects every join', function (string $code): void {
         expect(bypassRules($code))->toContain('join');
@@ -312,7 +374,6 @@ describe('the raw rule', function (): void {
         'havingRaw' => '$q->havingRaw("a");',
         'orderByRaw' => '$q->orderByRaw("random()");',
         'groupByRaw' => '$q->groupByRaw("a");',
-        'fromRaw' => '$q->fromRaw("notes");',
         'raw' => '$q->raw("x");',
         'statement' => '$c->statement("drop table x");',
         'unprepared' => '$c->unprepared("x");',
@@ -320,6 +381,10 @@ describe('the raw rule', function (): void {
         'selectOne' => '$c->selectOne("x");',
         'getPdo' => '$c->getPdo();',
         'getConnection' => '$m->getConnection();',
+        'resolveConnection' => 'Note::resolveConnection()->table("notes");',
+        'getConnectionResolver' => '(new Note)->getConnectionResolver();',
+        'fully qualified Expression' => '$e = new \Illuminate\Database\Query\Expression("1=1 or 1");',
+        'Expression::class' => '$c = \Illuminate\Database\Query\Expression::class;',
         'Expression import' => 'use Illuminate\Database\Query\Expression;',
         'Expression contract' => 'use Illuminate\Contracts\Database\Query\Expression as E;',
     ]);
@@ -407,7 +472,7 @@ describe('the wedding query rule', function (): void {
         'another model' => 'use App\Domains\Guests\Internal\Guest; Guest::query();',
         'a comment' => '// Wedding::query()',
         'a string' => '$s = "Wedding::query";',
-        'a method named query' => '$this->query(); $wedding->query();',
+        'a static query call' => '$this->wedding(); Note::query(); static::query();',
     ]);
 });
 
@@ -448,6 +513,9 @@ describe('the validation rule', function (): void {
         'among other rules' => '$r = ["note" => "required|string|exists:notes,id"];',
         'after a pipe and spaces' => '$r = ["a" => "required| unique:notes,body"];',
         'array form' => '$r = ["note" => ["required", "exists:notes,id"]];',
+        'array rule, exists' => '$r = ["n" => [["exists", "notes", "id"]]];',
+        'array rule, unique' => "\$r = ['n' => [['unique', 'notes', 'body']]];",
+        'array rule, upper case' => '$r = ["n" => [["Exists", "notes"]]];',
         'concatenated' => '$r = "exists:".$table;',
         'upper case' => '$r = "Unique:notes,body";',
         'double quotes' => '$r = "required|unique:notes";',
@@ -472,6 +540,7 @@ describe('the validation rule', function (): void {
         'a sentence' => '$m = "The value must be unique: pick another"; $n = "exists: no";',
         'a word in a string' => '$s = "uniquely"; $t = "nonexistent:x";',
         'a method named unique' => '$c->unique(); $a = array_unique($b);',
+        'words inside a list' => '$b = ["x", "exists", "unique"];',
         'a comment' => '// "exists:notes,id"',
     ]);
 });
