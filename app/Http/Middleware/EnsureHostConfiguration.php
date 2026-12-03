@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Middleware;
 
-use App\Support\Hosts\HostsConfigValidator;
+use App\Support\Hosts\HostsConfiguration;
 use Closure;
 use Illuminate\Http\Request;
 use RuntimeException;
@@ -15,28 +15,19 @@ use Symfony\Component\HttpFoundation\Response;
  * explicite dans les journaux) tant que les hôtes sont absents, dupliqués, ou que le domaine invités n'est pas
  * distinct de celui du back-office. Y compris `/up` : le healthcheck du déploiement échoue visiblement.
  *
- * Choix : à la requête et non au démarrage. Un échec au démarrage casserait `artisan` (`package:discover` pendant
- * le build de l'image, migrations, `optimize`) et le build en CI, qui n'ont aucun hôte à servir.
+ * Choix : à la requête et non au démarrage de l'application. Un échec au démarrage casserait `artisan`
+ * (`package:discover` pendant le build de l'image, migrations, `optimize`) et la CI, qui n'ont aucun hôte à servir.
+ * Les processus sans HTTP (worker, scheduler) sont couverts par `php artisan hosts:check`, lancée par l'entrypoint.
  */
 class EnsureHostConfiguration
 {
     public function handle(Request $request, Closure $next): Response
     {
-        if (! app()->environment(['local', 'testing'])) {
-            $admin = config('hosts.admin');
-            $guestDomain = config('hosts.guest_domain');
-            $problems = HostsConfigValidator::problems(
-                [
-                    'app' => config()->string('hosts.app', ''),
-                    'admin' => is_string($admin) ? $admin : null,
-                    'guest_domain' => is_string($guestDomain) ? $guestDomain : null,
-                    'app_explicit' => config()->boolean('hosts.app_explicit', false),
-                ],
-                config()->string('app.url'),
-            );
+        if (! app()->environment(HostsConfiguration::EXEMPT_ENVIRONMENTS)) {
+            $problems = HostsConfiguration::problems();
 
             if ($problems !== []) {
-                throw new RuntimeException('Configuration des hôtes invalide (ADR 003) : '.implode(' ; ', $problems).'.');
+                throw new RuntimeException(HostsConfiguration::message($problems));
             }
         }
 

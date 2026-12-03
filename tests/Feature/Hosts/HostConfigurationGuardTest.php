@@ -2,7 +2,9 @@
 
 declare(strict_types=1);
 
+use App\Support\Hosts\HostsConfiguration;
 use App\Support\Hosts\HostsConfigValidator;
+use Illuminate\Support\Facades\Process;
 
 /*
  * Garde de configuration des hôtes (ADR 003, A2) : hors local et testing, chaque requête échoue clairement si les
@@ -98,4 +100,64 @@ describe('middleware', function (): void {
 
         $this->get('https://app.mariage.example/up')->assertOk();
     });
+});
+
+describe('hosts:check command', function (): void {
+    beforeEach(function (): void {
+        config([
+            'hosts.app' => 'app.mariage.example',
+            'hosts.app_explicit' => true,
+            'hosts.admin' => 'admin.mariage.example',
+            'hosts.guest_domain' => 'invites.example',
+            'app.url' => 'https://app.mariage.example',
+        ]);
+    });
+
+    it('succeeds on a valid configuration', function (): void {
+        $this->artisan('hosts:check')->expectsOutputToContain('valid')->assertExitCode(0);
+    });
+
+    it('fails with a non-zero exit code and the same message as the HTTP guard', function (array $config, string $expected): void {
+        config($config);
+
+        $this->artisan('hosts:check')->expectsOutputToContain($expected)->assertExitCode(1);
+    })->with([
+        'GUEST_DOMAIN empty' => [['hosts.guest_domain' => null], 'GUEST_DOMAIN est vide'],
+        'ADMIN_HOST empty' => [['hosts.admin' => null], 'ADMIN_HOST est vide'],
+        'guest under the back-office domain' => [['hosts.guest_domain' => 'invites.mariage.example'], 'même domaine enregistrable'],
+        'APP_URL mismatch' => [['app.url' => 'https://autre.example'], "diffère d'APP_HOST"],
+        'APP_URL in http' => [['app.url' => 'http://app.mariage.example'], 'https'],
+    ]);
+
+    it('applies whatever the environment, since it is an explicit command', function (): void {
+        $this->app['env'] = 'local';
+        config(['hosts.admin' => null]);
+
+        $this->artisan('hosts:check')->assertExitCode(1);
+    });
+
+    it('shares its logic with the HTTP guard: same problems, same message', function (): void {
+        config(['hosts.admin' => null]);
+        $this->app['env'] = 'production';
+
+        $message = HostsConfiguration::message(HostsConfiguration::problems());
+
+        $this->withoutExceptionHandling();
+        $this->expectExceptionMessage($message);
+
+        $this->get('https://app.mariage.example/up');
+    });
+});
+
+it('lowercases hosts from the environment', function (): void {
+    $result = Process::path(base_path())
+        ->env(['APP_HOST' => 'App.Mariage.CH', 'ADMIN_HOST' => 'Admin.Mariage.CH.', 'GUEST_DOMAIN' => 'Invites-Mariage.CH'])
+        ->run([PHP_BINARY, 'artisan', 'tinker', '--execute', 'echo json_encode(config("hosts"));'])
+        ->throw();
+
+    $hosts = json_decode(trim($result->output()), true, flags: JSON_THROW_ON_ERROR);
+
+    expect($hosts['app'])->toBe('app.mariage.ch')
+        ->and($hosts['admin'])->toBe('admin.mariage.ch')
+        ->and($hosts['guest_domain'])->toBe('invites-mariage.ch');
 });
