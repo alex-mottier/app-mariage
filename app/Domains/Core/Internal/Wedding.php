@@ -12,6 +12,7 @@ use App\Support\Tenancy\WeddingRootQueryBuilder;
 use Database\Factories\WeddingFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\UseFactory;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -27,10 +28,11 @@ use Illuminate\Support\Carbon;
  * création : des QR imprimés pointent vers `<slug>.<domaine invités>`, et un slug libéré pourrait être repris par un
  * autre mariage.
  *
- * Limite : seuls `create`/`save`/`update` d'une instance déclenchent ces gardes. Les mises à jour de masse
- * (`Wedding::query()->update()`), `insert`/`upsert` et `saveQuietly()` les contournent ; en base, la contrainte
- * CHECK `weddings_slug_shape` (PostgreSQL) garde au moins la forme. Toute requête directe sur `Wedding` est interdite
- * hors liste blanche (tests/Arch/TenantBypassTest.php, règle `wedding-query`).
+ * La requête de base (`WeddingRootQueryBuilder`) est une liste d'autorisations : lecture d'un mariage désigné par slug ou id,
+ * écriture d'une instance par le modèle ; `Wedding::query()->update()`, `insert`, `upsert`, `from('autre')`, une
+ * sous-requête dans `select` sont refusés à l'exécution. `saveQuietly()` contourne encore les gardes du modèle ; en base,
+ * la contrainte CHECK `weddings_slug_shape` (PostgreSQL) garde au moins la forme. Toute requête directe sur `Wedding`
+ * est interdite hors liste blanche (tests/Arch/TenantBypassTest.php, règle `wedding-query`).
  *
  * @property string $id UUIDv7
  * @property string $slug
@@ -70,6 +72,42 @@ class Wedding extends Model
         $connection = $this->getConnection();
 
         return new WeddingRootQueryBuilder($connection, $connection->getQueryGrammar(), $connection->getPostProcessor());
+    }
+
+    /**
+     * L'écriture d'une instance (créer, modifier, supprimer sa propre ligne) est la seule écriture que la requête de base
+     * de `Wedding` accepte : les événements du modèle (slug valide et immuable) s'appliquent alors.
+     *
+     * @param  Builder<static>  $query
+     */
+    protected function performInsert($query)
+    {
+        $this->allowInstanceWrite($query);
+
+        return parent::performInsert($query);
+    }
+
+    /**
+     * @param  Builder<static>  $query
+     * @return Builder<static>
+     */
+    protected function setKeysForSaveQuery($query)
+    {
+        $this->allowInstanceWrite($query);
+
+        return parent::setKeysForSaveQuery($query);
+    }
+
+    /**
+     * @param  Builder<static>  $query
+     */
+    private function allowInstanceWrite($query): void
+    {
+        $base = $query->getQuery();
+
+        if ($base instanceof WeddingRootQueryBuilder) {
+            $base->allowInstanceWrite();
+        }
     }
 
     /**

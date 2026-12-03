@@ -4,22 +4,54 @@ declare(strict_types=1);
 
 namespace App\Support\Tenancy;
 
-use Closure;
 use Illuminate\Database\Query\Builder;
-use Illuminate\Database\Query\Expression;
+use Illuminate\Support\Collection;
 
 /**
- * Requête de base de `Wedding`, la racine non scopée (S5, relecture sécurité tâche 16 : A1). `Wedding` n'a pas de scope : un
- * `$wedding->query()`, `->where()` ou `Wedding::all()` listerait tous les mariages. Ici, une lecture, une modification ou
- * une suppression en masse ne s'exécute que si la requête désigne **un seul mariage** : une condition `=` sur `slug` ou
- * `id`, et aucune condition `or` (ni jointure ni union). Les écritures d'une instance (clé primaire) et `insert` passent.
+ * Requête de base de `Wedding`, la racine non scopée (S5, relectures sécurité tâche 16 : A1, A6). `Wedding` n'a pas de
+ * scope : sans garde, `$wedding->query()`, `->where()` ou `Wedding::all()` listeraient tous les mariages.
  *
- * Ce que `Wedding` rend à un appelant, c'est donc au plus un mariage connu de lui ; la liste des mariages n'existe
- * que pour la console de la plateforme (S11), qui y passera par une porte auditée, pas par ce builder.
+ * **Liste d'autorisations** (tout le reste lève `UnscopedWeddingQuery`) :
+ *
+ * - **lecture** (`get`, `first`, `find`, `exists`, `count`, `cursor`) d'**un** mariage : une condition `=` sur `slug` ou
+ *   `id`, complétée au plus par des conditions simples (`=`, null) liées par `and` ; colonnes et tris sont de simples
+ *   noms de colonnes ; ni jointure, ni union, ni groupement, ni SQL brut, ni sous-requête ;
+ * - **écriture** (`insert`, `update`, `delete`) : uniquement celle d'**une instance**, déclenchée par le modèle
+ *   (`Wedding::performInsert()`, `setKeysForSaveQuery()`), jamais en masse : les événements du modèle (slug immuable et
+ *   valide) s'appliquent alors ;
+ * - la table ne change pas : `from('autre')`, `fromSub`, `fromRaw` sont refusés ;
+ * - refusés sans condition : `upsert`, `insertOrIgnore*`, `insertUsing`, `insertOrIgnoreUsing`, `updateFrom`,
+ *   `updateOrInsert`, `truncate`.
+ *
+ * La liste des mariages n'existe que pour la console de la plateforme (S11), qui y passera par une porte auditée.
  */
 final class WeddingRootQueryBuilder extends Builder
 {
     private const array PIN_COLUMNS = ['slug', 'id', 'weddings.slug', 'weddings.id'];
+
+    private const string COLUMN = '/\A(weddings\.)?([a-z_]+|\*)\z/';
+
+    private bool $instanceWrite = false;
+
+    /** Posé par `Wedding` quand le modèle écrit sa propre ligne (usage unique). */
+    public function allowInstanceWrite(): void
+    {
+        $this->instanceWrite = true;
+    }
+
+    public function from($table, $as = null)
+    {
+        if ($table !== 'weddings' || $as !== null) {
+            throw UnscopedWeddingQuery::forFrom('the weddings table cannot be replaced');
+        }
+
+        return parent::from($table, $as);
+    }
+
+    public function fromRaw($expression, $bindings = [])
+    {
+        throw UnscopedWeddingQuery::forFrom('raw SQL cannot replace the table');
+    }
 
     /**
      * @return array<int, mixed>
@@ -48,22 +80,100 @@ final class WeddingRootQueryBuilder extends Builder
     /**
      * @param  array<array-key, mixed>  $values
      */
+    public function insert(array $values)
+    {
+        $this->consumeInstanceWrite('insert');
+
+        return parent::insert($values);
+    }
+
+    /**
+     * @param  array<array-key, mixed>  $values
+     */
+    public function insertGetId(array $values, $sequence = null)
+    {
+        $this->consumeInstanceWrite('insertGetId');
+
+        return parent::insertGetId($values, $sequence);
+    }
+
+    /**
+     * @param  array<array-key, mixed>  $values
+     */
     public function update(array $values)
     {
-        $this->assertOneWedding('update');
+        $this->consumeInstanceWrite('update');
 
         return parent::update($values);
     }
 
     public function delete($id = null)
     {
-        if ($id === null) {
-            $this->assertOneWedding('delete');
-        } else {
-            $this->where('weddings.id', '=', $id);
-        }
+        $this->consumeInstanceWrite('delete');
 
         return parent::delete($id);
+    }
+
+    /**
+     * @param  array<array-key, mixed>  $values
+     * @param  non-empty-array<int, non-empty-string>|non-empty-string  $uniqueBy
+     * @param  array<array-key, string>|null  $update
+     */
+    public function upsert(array $values, array|string $uniqueBy, ?array $update = null)
+    {
+        throw UnscopedWeddingQuery::forWeddingListing('upsert');
+    }
+
+    /**
+     * @param  array<array-key, mixed>  $values
+     */
+    public function insertOrIgnore(array $values)
+    {
+        throw UnscopedWeddingQuery::forWeddingListing('insertOrIgnore');
+    }
+
+    /**
+     * @param  array<array-key, mixed>  $values
+     * @param  non-empty-array<non-empty-string>  $returning
+     * @param  non-empty-array<non-empty-string>|non-empty-string|null  $uniqueBy
+     * @return Collection<array-key, mixed>
+     */
+    public function insertOrIgnoreReturning(array $values, array $returning = ['*'], array|string|null $uniqueBy = null)
+    {
+        throw UnscopedWeddingQuery::forWeddingListing('insertOrIgnoreReturning');
+    }
+
+    /**
+     * @param  array<array-key, string>  $columns
+     */
+    public function insertUsing(array $columns, $query)
+    {
+        throw UnscopedWeddingQuery::forWeddingListing('insertUsing');
+    }
+
+    /**
+     * @param  array<array-key, string>  $columns
+     */
+    public function insertOrIgnoreUsing(array $columns, $query)
+    {
+        throw UnscopedWeddingQuery::forWeddingListing('insertOrIgnoreUsing');
+    }
+
+    /**
+     * @param  array<array-key, mixed>  $values
+     */
+    public function updateFrom(array $values)
+    {
+        throw UnscopedWeddingQuery::forWeddingListing('updateFrom');
+    }
+
+    /**
+     * @param  array<array-key, mixed>  $attributes
+     * @param  array<array-key, mixed>|callable  $values
+     */
+    public function updateOrInsert(array $attributes, array|callable $values = [])
+    {
+        throw UnscopedWeddingQuery::forWeddingListing('updateOrInsert');
     }
 
     public function truncate()
@@ -71,9 +181,32 @@ final class WeddingRootQueryBuilder extends Builder
         throw UnscopedWeddingQuery::forWeddingListing('truncate');
     }
 
+    private function consumeInstanceWrite(string $operation): void
+    {
+        if (! $this->instanceWrite) {
+            throw UnscopedWeddingQuery::forWeddingListing($operation);
+        }
+
+        $this->instanceWrite = false;
+    }
+
     private function assertOneWedding(string $operation): void
     {
-        if ($this->unions !== null && $this->unions !== [] || $this->joins !== null && $this->joins !== [] || ! self::pinsOneWedding($this->wheres)) {
+        $columns = array_merge($this->columns ?? [], $this->aggregate['columns'] ?? []);
+
+        foreach ($columns as $column) {
+            if (! is_string($column) || preg_match(self::COLUMN, $column) !== 1) {
+                throw UnscopedWeddingQuery::forWeddingListing($operation);
+            }
+        }
+
+        foreach ($this->orders ?? [] as $order) {
+            if (! is_string($order['column'] ?? null) || preg_match(self::COLUMN, $order['column']) !== 1) {
+                throw UnscopedWeddingQuery::forWeddingListing($operation);
+            }
+        }
+
+        if (($this->unions ?? []) !== [] || ($this->joins ?? []) !== [] || ($this->groups ?? []) !== [] || ($this->havings ?? []) !== [] || ! self::pinsOneWedding($this->wheres)) {
             throw UnscopedWeddingQuery::forWeddingListing($operation);
         }
     }
@@ -91,6 +224,7 @@ final class WeddingRootQueryBuilder extends Builder
             }
 
             $type = $where['type'] ?? null;
+            $column = $where['column'] ?? null;
 
             if ($type === 'Nested') {
                 $nested = $where['query'] ?? null;
@@ -99,21 +233,26 @@ final class WeddingRootQueryBuilder extends Builder
                     return false;
                 }
 
-                $inner = $nested->wheres;
+                // Un groupe désigne un mariage seulement s'il est en `and` partout et simple partout.
+                $pinned = self::pinsOneWedding($nested->wheres) || $pinned;
 
-                // Un groupe `and` qui désigne un mariage compte ; un groupe avec un `or` ne compte pas.
-                foreach ($inner as $innerWhere) {
-                    if (($innerWhere['boolean'] ?? 'and') !== 'and') {
-                        return false;
-                    }
+                continue;
+            }
+
+            if (! in_array($type, ['Basic', 'Null', 'NotNull'], true) || ! is_string($column) || preg_match(self::COLUMN, $column) !== 1) {
+                return false;
+            }
+
+            if ($type === 'Basic') {
+                $value = $where['value'] ?? null;
+
+                if (! is_scalar($value) && $value !== null) {
+                    return false;
                 }
 
-                $pinned = self::pinsOneWedding($inner) || $pinned;
-            } elseif ($type === 'Basic' && ($where['operator'] ?? null) === '=' && in_array($where['column'] ?? null, self::PIN_COLUMNS, true) && is_string($where['value'] ?? null)) {
-                $pinned = true;
-            } elseif (! in_array($type, ['Basic', 'Null', 'NotNull'], true) || ($where['column'] ?? null) instanceof Expression || ($where['value'] ?? null) instanceof Closure) {
-                // Seules des conditions simples complètent la désignation : ni raw, ni sous-requête, ni liste de valeurs.
-                return false;
+                if (($where['operator'] ?? null) === '=' && in_array($column, self::PIN_COLUMNS, true) && is_string($value)) {
+                    $pinned = true;
+                }
             }
         }
 

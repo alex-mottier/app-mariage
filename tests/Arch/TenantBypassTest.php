@@ -58,7 +58,11 @@ const BYPASS_ALLOWLIST = [
         'wedding_id' => 'borne les écritures et les jointures sur la colonne',
         'dynamic' => 'nomme ses opérations dans ses messages d\'erreur',
     ],
-    'app/Support/Tenancy/WeddingRootQueryBuilder.php' => ['raw' => 'refuse de lister les mariages ; surcharge les lectures de la requête de base de Wedding'],
+    'app/Support/Tenancy/WeddingRootQueryBuilder.php' => [
+        'subquery' => 'liste d\'autorisations de la requête de base de Wedding : refuse from/fromRaw',
+        'bulk' => 'surcharge les écritures de Wedding pour ne laisser passer que celle d\'une instance',
+        'dynamic' => 'nomme les opérations refusées dans ses messages d\'erreur',
+    ],
     'app/Support/Tenancy/WeddingTables.php' => [
         'db' => 'importe Connection pour lire le schéma une fois par table',
         'wedding_id' => 'cherche la colonne',
@@ -70,7 +74,10 @@ const BYPASS_ALLOWLIST = [
         'raw' => 'getConnection pour savoir si le pivot est une table de mariage',
         'wedding_id' => 'colonne du pivot de mariage',
     ],
-    'app/Domains/Core/Internal/Wedding.php' => ['raw' => 'newBaseQueryBuilder() : la requête de base de Wedding refuse de lister les mariages'],
+    'app/Domains/Core/Internal/Wedding.php' => [
+        'raw' => 'newBaseQueryBuilder() : la requête de base de Wedding refuse de lister les mariages',
+        'scope' => 'getQuery() : pose l\'autorisation d\'écrire une instance sur la requête de base de Wedding',
+    ],
     'app/Support/Tenancy/WeddingRule.php' => [
         'validation' => 'c\'est le helper : il construit Rule::exists/unique borné au mariage',
         'wedding_id' => 'borne la règle sur la colonne',
