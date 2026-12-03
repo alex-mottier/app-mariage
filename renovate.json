@@ -5,6 +5,7 @@
         "helpers:pinGitHubActionDigestsToSemver"
     ],
     "timezone": "Europe/Zurich",
+    "baseBranches": ["develop"],
     "schedule": ["before 7am on monday"],
     "rangeStrategy": "pin",
     "pinDigests": true,
@@ -95,6 +96,24 @@
             "description": "GitHub Actions",
             "matchManagers": ["github-actions"],
             "groupName": "github actions"
+        },
+        {
+            "description": "The two actions that hold the release GitHub App key: never mixed with the other actions, reviewed on their own (security review of task 6b)",
+            "matchManagers": ["github-actions"],
+            "matchPackageNames": [
+                "actions/create-github-app-token",
+                "googleapis/release-please-action"
+            ],
+            "groupName": "release actions",
+            "prBodyNotes": [
+                "Security-sensitive: these actions run in jobs that hold the release GitHub App key. Read the upstream diff before merging."
+            ]
+        },
+        {
+            "description": "Production dependencies: fix(deps) so that an update shows up in the changelog and bumps the patch version. Everything else stays chore(deps).",
+            "matchManagers": ["composer", "npm"],
+            "matchDepTypes": ["dependencies", "require"],
+            "semanticCommitType": "fix"
         },
         {
             "description": "Base images of the Dockerfile (FrankenPHP, Node, Composer)",
