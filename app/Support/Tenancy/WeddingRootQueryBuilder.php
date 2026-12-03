@@ -36,10 +36,11 @@ final class WeddingRootQueryBuilder extends Builder
     private const string COLUMN = '/\A(weddings\.)?([a-z_]+|\*)\z/';
 
     /**
-     * @param  Closure(): bool  $instanceIsWriting  vrai seulement pendant que le modèle `Wedding` qui a créé cette requête
-     *                                              écrit sa propre ligne (`Wedding::performInsert`, `performUpdate`,
-     *                                              `performDeleteOnModel`). Donné au constructeur : aucune méthode
-     *                                              (donc rien qu'un transfert d'appel puisse joindre) ne l'accorde.
+     * @param  Closure(Builder): bool  $instanceIsWriting  vrai seulement pour **cette** requête, quand le modèle `Wedding` qui l'a
+     *                                                     créée l'a reçue pour écrire sa propre ligne (`performInsert`,
+     *                                                     `setKeysForSaveQuery`) ; une autre requête, même pendant
+     *                                                     l'écriture (événement `creating`, `updating`), est refusée. Donné au constructeur : aucune méthode
+     *                                                     (donc rien qu'un transfert d'appel puisse joindre) ne l'accorde.
      */
     public function __construct(ConnectionInterface $connection, Grammar $grammar, Processor $processor, private readonly Closure $instanceIsWriting)
     {
@@ -49,7 +50,7 @@ final class WeddingRootQueryBuilder extends Builder
     /** Les groupes et sous-requêtes ne portent jamais l'autorisation d'écrire. */
     public function newQuery()
     {
-        return new self($this->connection, $this->grammar, $this->processor, static fn (): bool => false);
+        return new self($this->connection, $this->grammar, $this->processor, static fn (Builder $query): bool => false);
     }
 
     public function from($table, $as = null)
@@ -196,7 +197,7 @@ final class WeddingRootQueryBuilder extends Builder
 
     private function consumeInstanceWrite(string $operation): void
     {
-        if (! ($this->instanceIsWriting)()) {
+        if (! ($this->instanceIsWriting)($this)) {
             throw UnscopedWeddingQuery::forWeddingListing($operation);
         }
     }

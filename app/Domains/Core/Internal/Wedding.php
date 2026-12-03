@@ -65,19 +65,23 @@ class Wedding extends Model
         });
     }
 
-    /** Vrai seulement pendant l'écriture de cette instance par le modèle (voir `WeddingRootQueryBuilder`). */
-    private bool $writing = false;
+    /**
+     * La requête de base **précise** que le modèle a reçue pour écrire sa propre ligne (`performInsert()`,
+     * `setKeysForSaveQuery()`), jamais une autre : une requête construite pendant un événement (`creating`, `updating`,
+     * `deleting`), même sur cette instance, n'est pas celle-là et reste refusée. Vide hors d'une écriture.
+     */
+    private ?QueryBuilder $authorizedQuery = null;
 
     /**
      * Requête de base qui refuse de lister les mariages (S5, A1, A6) : voir `WeddingRootQueryBuilder`. Elle écrit
-     * seulement pendant que **ce modèle** écrit sa propre ligne : l'autorisation n'est pas une méthode du builder (qu'un
-     * transfert d'appel atteindrait) mais cet état privé, lu par la requête que ce modèle a créée.
+     * seulement si c'est **la requête autorisée par ce modèle** : l'autorisation n'est pas une méthode du builder (qu'un
+     * transfert d'appel atteindrait) mais cet état privé, comparé par identité d'objet.
      */
     protected function newBaseQueryBuilder(): QueryBuilder
     {
         $connection = $this->getConnection();
 
-        return new WeddingRootQueryBuilder($connection, $connection->getQueryGrammar(), $connection->getPostProcessor(), fn (): bool => $this->writing);
+        return new WeddingRootQueryBuilder($connection, $connection->getQueryGrammar(), $connection->getPostProcessor(), fn (QueryBuilder $query): bool => $query === $this->authorizedQuery);
     }
 
     /**
@@ -85,6 +89,8 @@ class Wedding extends Model
      */
     protected function performInsert($query)
     {
+        $this->authorizedQuery = $query->getQuery();
+
         return $this->writing(fn (): bool => parent::performInsert($query));
     }
 
@@ -106,6 +112,8 @@ class Wedding extends Model
     /**
      * Une instance ne s'écrit que si c'est **le mariage du contexte** : une instance forgée avec l'id d'un autre mariage
      * (`setRawAttributes`, `exists = true`) est refusée, et sans contexte la lecture de l'id lève `MissingWeddingContext`.
+     * Appelée juste avant l'`update`/`delete` (donc après les événements `updating`/`deleting`) : c'est la requête reçue
+     * ici qui est autorisée à écrire.
      */
     protected function setKeysForSaveQuery($query)
     {
@@ -117,6 +125,7 @@ class Wedding extends Model
         }
 
         $query->where($this->getKeyName(), '=', $actual);
+        $this->authorizedQuery = $query->getQuery();
 
         return $query;
     }
@@ -129,12 +138,10 @@ class Wedding extends Model
      */
     private function writing(Closure $write): mixed
     {
-        $this->writing = true;
-
         try {
             return $write();
         } finally {
-            $this->writing = false;
+            $this->authorizedQuery = null;
         }
     }
 

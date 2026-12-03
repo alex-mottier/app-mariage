@@ -98,3 +98,31 @@ it('refuses to update or delete a Wedding without a context', function (): void 
         ->and(fn () => $this->ab->a->delete())->toThrow(Exception::class)
         ->and(WeddingRows::slugs())->toBe(['alpha', 'bravo']);
 });
+
+it('refuses a mass write from a model event of the instance being written (B7)', function (string $event, Closure $trigger): void {
+    $listener = fn (Wedding $wedding) => $wedding->newQueryWithoutRelationships()->update(['updated_at' => '2031-01-01 00:00:00']);
+    Wedding::{$event}($listener);
+
+    try {
+        $this->ab->assertBlocked(fn () => $trigger()($this->ab->a), UnscopedWeddingQuery::class);
+    } finally {
+        Wedding::getEventDispatcher()->forget("eloquent.{$event}: ".Wedding::class);
+    }
+
+    expect(DB::table('weddings')->where('updated_at', 'like', '2031%')->count())->toBe(0)
+        ->and(WeddingRows::slugs())->toBe(['alpha', 'bravo']);
+})->with([
+    'updating' => ['updating', fn () => fn (Wedding $a) => $a->forceFill(['updated_at' => now()->addDay()])->save()],
+    'creating' => ['creating', fn () => fn () => Wedding::create(['slug' => 'delta'])],
+    'saving' => ['saving', fn () => fn (Wedding $a) => $a->forceFill(['updated_at' => now()->addDay()])->save()],
+    'deleting' => ['deleting', fn () => fn (Wedding $a) => $a->delete()],
+]);
+
+it('does not expose the scope markers to call forwarding (m12)', function (Closure $attack): void {
+    $this->ab->assertBlocked($attack(), BadMethodCallException::class);
+})->with([
+    'builder, markScoped' => fn () => fn () => Note::query()->markScoped(),
+    'builder, forTrustedRowAccess' => fn () => fn () => Note::query()->forTrustedRowAccess(),
+    'relation, markScoped' => fn () => fn () => test()->noteA->wedding()->markScoped(),
+    'relation, forTrustedRowAccess' => fn () => fn () => test()->noteA->wedding()->forTrustedRowAccess(),
+]);

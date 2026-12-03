@@ -69,10 +69,7 @@ const BYPASS_ALLOWLIST = [
         'db' => 'importe Connection pour lire le schéma une fois par table',
         'wedding_id' => 'cherche la colonne',
     ],
-    'app/Support/Tenancy/WeddingPivotQueryBuilder.php' => [
-        'db' => 'ConnectionInterface : le constructeur de la requête du pivot de mariage, dont la borne est donnée à la construction',
-        'scope' => 'marque sa propre requête comme bornée, dans son constructeur',
-    ],
+    'app/Support/Tenancy/WeddingPivotQueryBuilder.php' => ['db' => 'ConnectionInterface : le constructeur de la requête du pivot de mariage, dont la borne est donnée à la construction'],
     'app/Support/Tenancy/WeddingBelongsToMany.php' => [
         'join' => 'pose la jointure du pivot, avec son on sur wedding_id',
         'db' => 'Connection : construit la requête du pivot de mariage (WeddingPivotQueryBuilder) avec la connexion du modèle',
@@ -82,6 +79,7 @@ const BYPASS_ALLOWLIST = [
         'wedding_id' => 'colonne du pivot de mariage',
     ],
     'app/Domains/Core/Internal/Wedding.php' => [
+        'scope' => 'getQuery() : identifie la requête précise que le modèle a reçue pour écrire sa propre ligne (B7)',
         'raw' => 'newBaseQueryBuilder() : la requête de base de Wedding refuse de lister les mariages',
     ],
     'app/Support/Tenancy/WeddingRule.php' => [
