@@ -35,7 +35,7 @@ php artisan boost:update && pnpm check:fix   # régénère guidelines/skills Lar
 
 Laravel Boost (dev) : serveur MCP `php artisan boost:mcp` (config locale `.mcp.json`, sans secret), skills dans `.claude/skills/`. `.mcp.json`, `.claude/` et `boost.json` sont ignorés par git : après un clone, relancer `php artisan boost:install --guidelines --skills --mcp` et ne garder que Claude Code. La section `<laravel-boost-guidelines>` en fin de ce fichier est générée : ne pas l'éditer à la main ; en cas de conflit, les règles du projet ci-dessus priment.
 CI (tâche 6) : `.github/workflows/ci.yml` (jobs `lint`, `types`, `tests`, `bundle-budget`, `audit`, `gitleaks`, `image`, `trivy`) ; `pnpm budget:check` après `pnpm build` ; `S3_REQUIRED=true` fait échouer le test S3 au lieu de le sauter (détail : README « CI »).
-Environnement Docker (même image que la prod, tâche 4) : `make up` (démarre tout, migrations incluses) / `make down` / `make test` (ci:check en conteneur, SQLite) / `make test-pg` (Pest sur Postgres 19, base `app_mariage_test`) / `make seed` (données fictives) / `make job-test` / `make help`. URL : `https://app.mariage.localhost:8443`, `https://admin.mariage.localhost:8443`, `https://<slug>.invites.localhost:8443` ; hôtes et ports viennent de `.env.docker` (copié de `.env.docker.example`). Détail : README.
+Environnement Docker (même image que la prod, tâche 4) : `make up` (démarre tout, migrations incluses) / `make down` / `make test` (ci:check en conteneur, SQLite) / `make test-pg` (Pest sur Postgres 19, base `app_mariage_test`) / `make seed` (données fictives) / `make job-test` / `make check-cookies` (isolation des cookies entre hôtes, curl, lecture seule) / `make help`. URL : `https://app.mariage.localhost:8443`, `https://admin.mariage.localhost:8443`, `https://<slug>.invites.localhost:8443` ; hôtes et ports viennent de `.env.docker` (copié de `.env.docker.example`). Détail : README.
 
 ## Frontières de domaines
 
@@ -44,6 +44,10 @@ Monolithe modulaire (ADR 002) : `app/Domains/<Domaine>/{Public,Internal}` + noya
 - Un domaine n'importe que le `Public` (Actions, Queries, Events) d'un autre domaine, ou `Core`. Jamais son `Internal` (modèles, Policies). Un test d'archi l'imposera (tâche 13).
 - `Http/` : contrôleurs minces, FormRequests, DTO laravel-data vers props Inertia. La logique métier vit dans des **Actions** (réutilisables par une future API mobile).
 - Support transverses : `Support/Tenancy`, `Support/Blocks`, `Support/Crypto`.
+
+## Hôtes et routes (ADR 003)
+
+Trois groupes de routes, un par hôte, chargés dans `bootstrap/app.php` : `routes/web.php` (back-office, `hosts.app`), `routes/admin.php` (`hosts.admin`), `routes/guest.php` (`{slug}.<hosts.guest_domain>`). Hôtes lus dans `config/hosts.php` (env `APP_HOST`, `ADMIN_HOST`, `GUEST_DOMAIN`), jamais en dur. Une route d'un groupe n'existe pas sur les autres hôtes (404) ; les routes Fortify et Passkeys sont confinées au back-office. Cookie de session fixé dans `config/session.php` (`__Host-`, sans `Domain`), non configurable. Dans les tests, utiliser `route()` ou une URL absolue sur l'hôte voulu, jamais un chemin nu.
 
 ## Règles d'isolation multi-mariages (S5, S6, S7)
 
@@ -59,7 +63,7 @@ Monolithe modulaire (ADR 002) : `app/Domains/<Domaine>/{Public,Internal}` + noya
 
 - **S1 robots d'aperçu** : un GET ne consomme jamais un lien à usage unique (POST seulement) ; balises OG génériques ; marquer les aperçus au journal.
 - **S2 jeton dans les journaux/Referer** : `/i/{token}` répond 303 vers une URL propre ; masquer `/i/*` (proxy, Laravel, suivi d'erreurs) ; `Referrer-Policy: no-referrer` ; limite de débit.
-- **S3 session invité** : `session()->regenerate()` à l'échange ; révocation revérifiée à chaque requête ; cookies `__Host-`, `Secure`, `HttpOnly`, `SameSite=Lax`, `SESSION_DOMAIN` vide ; le foyer appartient au mariage du sous-domaine.
+- **S3 session invité** : `session()->regenerate()` à l'échange ; révocation revérifiée à chaque requête ; cookies `__Host-`, `Secure`, `HttpOnly`, `SameSite=Lax`, domaine de session toujours vide (`config/session.php`, non configurable) ; le foyer appartient au mariage du sous-domaine.
 - **S4 XSS éditeur** : jamais `dangerouslySetInnerHTML` ; texte riche assaini côté serveur ; URL `https:`/`mailto:` seulement ; CSP stricte ; domaine invité distinct du back-office.
 - **S5 contournement du scope** : voir isolation ci-dessus ; tests d'archi.
 - **S6 état résiduel worker** : contexte réinitialisé par requête et par job (un job sans `wedding_id` échoue).
