@@ -33,7 +33,7 @@ use Throwable;
  */
 final class RestoreWeddingContext
 {
-    private const int MAX_DEPTH = 4;
+    private const int MAX_DEPTH = 8;
 
     public function handle(object $job, Closure $next): mixed
     {
@@ -79,12 +79,24 @@ final class RestoreWeddingContext
     }
 
     /**
+     * Parcourt ce que le job porte : propriétés (privées des classes parentes comprises), tableaux, collections, objets
+     * imbriqués, et relations chargées de chaque modèle. Au-delà de `MAX_DEPTH`, un tableau ou un objet restant fait
+     * **échouer** le job : on ne laisse jamais passer ce qu'on n'a pas pu vérifier.
+     *
      * @param  array<int, true>  $seen  identifiants des objets déjà parcourus (références circulaires)
      */
     private function assertModelsBelongTo(object $job, string $weddingId, mixed $value, int $depth = 0, array &$seen = []): void
     {
-        if ($depth > self::MAX_DEPTH) {
+        if (is_array($value) ? $value === [] : ! is_object($value)) {
             return;
+        }
+
+        if (is_object($value) && (isset($seen[spl_object_id($value)]) || $this->isOpaque($value))) {
+            return;
+        }
+
+        if ($depth > self::MAX_DEPTH) {
+            $this->failForever($job, JobWithoutWedding::tooDeep($job));
         }
 
         if (is_array($value)) {
@@ -95,28 +107,32 @@ final class RestoreWeddingContext
             return;
         }
 
-        if (! is_object($value) || isset($seen[spl_object_id($value)])) {
-            return;
-        }
-
         $seen[spl_object_id($value)] = true;
 
         if ($value instanceof Model) {
             $this->assertModelBelongsTo($job, $weddingId, $value);
 
+            foreach ($value->getRelations() as $relation) {
+                $this->assertModelsBelongTo($job, $weddingId, $relation, $depth + 1, $seen);
+            }
+
             return;
         }
 
-        // Un objet ne se parcourt que s'il peut porter des modèles : jamais le conteneur, la file ni un client.
-        if ($value instanceof Closure || $value instanceof Container || $value instanceof Job) {
-            return;
-        }
-
-        foreach ((new ReflectionObject($value))->getProperties() as $property) {
-            if ($property->isInitialized($value)) {
-                $this->assertModelsBelongTo($job, $weddingId, $property->getValue($value), $depth + 1, $seen);
+        for ($class = new ReflectionObject($value); $class !== false; $class = $class->getParentClass()) {
+            foreach ($class->getProperties() as $property) {
+                // Chaque classe de la chaîne ne lit que ce qu'elle déclare : les propriétés privées d'un parent y sont.
+                if ($property->getDeclaringClass()->getName() === $class->getName() && $property->isInitialized($value)) {
+                    $this->assertModelsBelongTo($job, $weddingId, $property->getValue($value), $depth + 1, $seen);
+                }
             }
         }
+    }
+
+    /** Ce qu'on ne parcourt jamais : le conteneur, la tâche de file, une closure. */
+    private function isOpaque(object $value): bool
+    {
+        return $value instanceof Closure || $value instanceof Container || $value instanceof Job;
     }
 
     private function assertModelBelongsTo(object $job, string $weddingId, Model $model): void

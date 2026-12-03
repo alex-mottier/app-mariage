@@ -23,6 +23,11 @@ final class JobWithoutWedding extends LogicException
         return new self(sprintf('Job %s carries a wedding_id that is not a UUID: refusing to run it.', $job::class));
     }
 
+    public static function tooDeep(object $job): self
+    {
+        return new self(sprintf('Job %s carries data nested too deeply to check that it belongs to the job wedding: refusing to run it.', $job::class));
+    }
+
     public static function unknown(object $job, string $weddingId): self
     {
         return new self(sprintf('Job %s targets wedding %s, which does not exist: refusing to run it.', $job::class, $weddingId));

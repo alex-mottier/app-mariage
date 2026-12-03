@@ -7,6 +7,7 @@ use App\Support\Tenancy\JobWithoutWedding;
 use App\Support\Tenancy\MissingWeddingContext;
 use App\Support\Tenancy\RestoreWeddingContext;
 use App\Support\Tenancy\WeddingContext;
+use Tests\Support\Tenancy\InheritedNoteJob;
 use Tests\Support\Tenancy\Note;
 use Tests\Support\Tenancy\NoteJob;
 use Tests\Support\Tenancy\RecordingJob;
@@ -135,6 +136,52 @@ describe('models carried by a job', function (): void {
         $job->others = [$this->noteB];
 
         expect(fn () => $this->middleware->handle($job->throughPayload(), fn () => 'ran'))->toThrow(JobWithoutWedding::class);
+    });
+
+    it('fails, instead of stopping silently, on a model nested deeper than the walk goes (probe A1-bis 1)', function (): void {
+        $deep = $this->noteB;
+
+        foreach (range(1, 12) as $ignored) {
+            $deep = [$deep];
+        }
+
+        $job = $this->context->run($this->a, fn () => new NoteJob($this->noteA));
+        $job->others = $deep;
+
+        expect(fn () => $this->middleware->handle($job, fn () => 'ran'))->toThrow(JobWithoutWedding::class, 'too deeply');
+    });
+
+    it('fails on a model of another wedding held by a chain of objects', function (): void {
+        $holder = (object) ['inner' => (object) ['inner' => (object) ['inner' => (object) ['inner' => (object) ['inner' => (object) ['notes' => collect([$this->noteB])]]]]]];
+        $job = $this->context->run($this->a, fn () => new NoteJob($this->noteA));
+        $job->others = [$holder];
+
+        expect(fn () => $this->middleware->handle($job, fn () => 'ran'))->toThrow(JobWithoutWedding::class);
+    });
+
+    it('checks the private properties of parent classes (probe A1-bis 2)', function (): void {
+        $own = $this->context->run($this->a, fn () => new InheritedNoteJob($this->noteA));
+        $foreign = $this->context->run($this->a, fn () => new InheritedNoteJob($this->noteB));
+
+        expect($this->middleware->handle($own, fn () => $own->readHidden()))->toBe('secret A')
+            ->and(fn () => $this->middleware->handle($foreign, fn () => $foreign->readHidden()))->toThrow(JobWithoutWedding::class);
+    });
+
+    it('checks the loaded relations of a model, also inside an array or a collection (probe A1-bis 3)', function (): void {
+        $this->noteA->setRelation('linked', $this->noteB);
+        $job = $this->context->run($this->a, fn () => new NoteJob($this->noteA));
+
+        expect(fn () => $this->middleware->handle($job, fn () => 'ran'))->toThrow(JobWithoutWedding::class);
+
+        $other = $this->context->run($this->a, fn () => new NoteJob($this->context->run($this->a, fn () => Note::create(['body' => 'plain']))));
+        $other->others = [$this->noteA];
+
+        expect(fn () => $this->middleware->handle($other, fn () => 'ran'))->toThrow(JobWithoutWedding::class);
+
+        $viaCollection = $this->context->run($this->a, fn () => new NoteJob($this->noteA->setRelation('linked', $this->noteA)));
+        $viaCollection->others = [collect([$this->noteA->setRelation('linked', collect([$this->noteB]))])->all()];
+
+        expect(fn () => $this->middleware->handle($viaCollection, fn () => 'ran'))->toThrow(JobWithoutWedding::class);
     });
 
     it('cannot have its wedding rewritten from the outside', function (): void {
