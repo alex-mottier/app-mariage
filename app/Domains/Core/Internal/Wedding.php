@@ -27,7 +27,8 @@ use Illuminate\Support\Carbon;
  *
  * Limite : seuls `create`/`save`/`update` d'une instance déclenchent ces gardes. Les mises à jour de masse
  * (`Wedding::query()->update()`), `insert`/`upsert` et `saveQuietly()` les contournent ; en base, la contrainte
- * CHECK `weddings_slug_shape` (PostgreSQL) garde au moins la forme. Leur interdiction : tâche 16.
+ * CHECK `weddings_slug_shape` (PostgreSQL) garde au moins la forme. Toute requête directe sur `Wedding` est interdite
+ * hors liste blanche (tests/Arch/TenantBypassTest.php, règle `wedding-query`).
  *
  * @property string $id UUIDv7
  * @property string $slug
