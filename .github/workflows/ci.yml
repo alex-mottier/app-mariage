@@ -71,6 +71,11 @@ jobs:
       AWS_ENDPOINT: http://127.0.0.1:8333
       AWS_BUCKET: app-mariage-local
       AWS_USE_PATH_STYLE_ENDPOINT: 'true'
+      # Binaire FrankenPHP des tests sur le vrai worker (tests/Feature/Tenancy/OctaneWorkerTest.php) : version et
+      # SHA-256 épinglés, comme gitleaks et Trivy. Même version que l'image du Dockerfile (ARG FRANKENPHP_IMAGE) :
+      # les changer ensemble. SHA-256 de l'asset frankenphp-linux-x86_64-gnu (gh api repos/php/frankenphp/releases/tags/v<version> --jq '.assets[] | .name + " " + .digest').
+      FRANKENPHP_VERSION: 1.14.0
+      FRANKENPHP_SHA256: 9154bbb7ee3e861e46cd43e46040808bd7102dc2f9d20acb1c0ab3397671592a
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -90,12 +95,23 @@ jobs:
           docker compose --env-file .env.docker up -d --wait --wait-timeout 120 postgres s3
           docker compose --env-file .env.docker ps
 
-      - name: Pest (PostgreSQL 19, S3 required)
+      - name: Install FrankenPHP (pinned binary, SHA-256 checked)
+        run: |
+          curl -fsSL -o frankenphp "https://github.com/php/frankenphp/releases/download/v${FRANKENPHP_VERSION}/frankenphp-linux-x86_64-gnu"
+          echo "${FRANKENPHP_SHA256}  frankenphp" | sha256sum --check --strict
+          mkdir -p "${RUNNER_TEMP}/frankenphp"
+          install -m 0755 frankenphp "${RUNNER_TEMP}/frankenphp/frankenphp"
+          echo "${RUNNER_TEMP}/frankenphp" >> "$GITHUB_PATH"
+          rm frankenphp
+
+      - name: Pest (PostgreSQL 19, S3 and real Octane worker required)
         env:
           AWS_BUCKET: app-mariage-local-test
           # Le test S3 échoue au lieu de sauter, versioning compris (ADR 006).
           S3_REQUIRED: 'true'
           S3_REQUIRE_VERSIONING: 'true'
+          # Les tests sur le vrai worker (Octane + FrankenPHP) échouent au lieu de sauter si le binaire manque.
+          FRANKENPHP_REQUIRED: 'true'
         run: php artisan test --compact
 
       - name: Service logs on failure
