@@ -83,24 +83,24 @@ function onWorker(string $host, string $path): ResponseInterface
 }
 
 /** @return array<string, mixed> */
-function json(ResponseInterface $response): array
+function workerJson(ResponseInterface $response): array
 {
     return json_decode((string) $response->getBody(), true, flags: JSON_THROW_ON_ERROR);
 }
 
-function guestHost(string $slug): string
+function octaneGuestHost(string $slug): string
 {
     return $slug.'.'.config('hosts.guest_domain');
 }
 
 it('serves two guest sites one after the other on the same worker without sharing anything', function (): void {
-    $first = onWorker(guestHost('demo'), '/_test/which');
-    $second = onWorker(guestHost('autre'), '/_test/which');
-    $third = onWorker(guestHost('demo'), '/_test/which');
+    $first = onWorker(octaneGuestHost('demo'), '/_test/which');
+    $second = onWorker(octaneGuestHost('autre'), '/_test/which');
+    $third = onWorker(octaneGuestHost('demo'), '/_test/which');
 
     expect([$first->getStatusCode(), $second->getStatusCode(), $third->getStatusCode()])->toBe([200, 200, 200]);
 
-    [$a, $b, $c] = [json($first), json($second), json($third)];
+    [$a, $b, $c] = [workerJson($first), workerJson($second), workerJson($third)];
 
     // Même worker : même pid, numéros de série qui se suivent (le compteur vit dans le processus).
     expect($b['pid'])->toBe($a['pid'])->and($c['pid'])->toBe($a['pid'])
@@ -113,8 +113,8 @@ it('serves two guest sites one after the other on the same worker without sharin
 });
 
 it('leaves no wedding context behind for a request that sets none', function (): void {
-    onWorker(guestHost('autre'), '/_test/which');
-    $after = json(onWorker(config('hosts.app'), '/_test/state'));
+    onWorker(octaneGuestHost('autre'), '/_test/which');
+    $after = workerJson(onWorker(config('hosts.app'), '/_test/state'));
 
     expect($after['has_context'])->toBeFalse()
         ->and($after['context'])->toBeNull()
@@ -122,10 +122,10 @@ it('leaves no wedding context behind for a request that sets none', function ():
 });
 
 it('answers 404 for an unknown guest site, then serves the next one normally', function (): void {
-    $before = json(onWorker(guestHost('demo'), '/_test/which'));
-    $unknown = onWorker(guestHost('inconnu'), '/_test/which');
-    $after = json(onWorker(guestHost('autre'), '/_test/which'));
-    $state = json(onWorker(config('hosts.app'), '/_test/state'));
+    $before = workerJson(onWorker(octaneGuestHost('demo'), '/_test/which'));
+    $unknown = onWorker(octaneGuestHost('inconnu'), '/_test/which');
+    $after = workerJson(onWorker(octaneGuestHost('autre'), '/_test/which'));
+    $state = workerJson(onWorker(config('hosts.app'), '/_test/state'));
 
     expect($unknown->getStatusCode())->toBe(404)
         ->and($after['pid'])->toBe($before['pid'])
@@ -134,15 +134,15 @@ it('answers 404 for an unknown guest site, then serves the next one normally', f
 });
 
 it('serves the real guest home of each wedding from the same worker', function (): void {
-    expect((string) onWorker(guestHost('demo'), '/')->getBody())->toBe('guest:demo')
-        ->and((string) onWorker(guestHost('autre'), '/')->getBody())->toBe('guest:autre')
-        ->and((string) onWorker(guestHost('demo'), '/')->getBody())->toBe('guest:demo');
+    expect((string) onWorker(octaneGuestHost('demo'), '/')->getBody())->toBe('guest:demo')
+        ->and((string) onWorker(octaneGuestHost('autre'), '/')->getBody())->toBe('guest:autre')
+        ->and((string) onWorker(octaneGuestHost('demo'), '/')->getBody())->toBe('guest:demo');
 });
 
 describe('back-office /w/{wedding}', function (): void {
     it('lets an authorized user in, with the wedding bound and in the context', function (): void {
         $response = onWorker(config('hosts.app'), '/w/demo/_test/which');
-        $body = json($response);
+        $body = workerJson($response);
 
         expect($response->getStatusCode())->toBe(200)
             ->and([$body['bound'], $body['context'], $body['notes']])->toBe(['demo', 'demo', ['demo-1', 'demo-2']]);
@@ -158,10 +158,10 @@ describe('back-office /w/{wedding}', function (): void {
     });
 
     it('does not let a refusal, or a success, leak into the next request', function (): void {
-        $ok = json(onWorker(config('hosts.app'), '/w/demo/_test/which'));
+        $ok = workerJson(onWorker(config('hosts.app'), '/w/demo/_test/which'));
         onWorker(config('hosts.app'), '/w/autre/_test/which');
-        $state = json(onWorker(config('hosts.app'), '/_test/state'));
-        $again = json(onWorker(config('hosts.app'), '/w/demo/_test/which'));
+        $state = workerJson(onWorker(config('hosts.app'), '/_test/state'));
+        $again = workerJson(onWorker(config('hosts.app'), '/w/demo/_test/which'));
 
         expect($state['has_context'])->toBeFalse()
             ->and($state['serial'])->toBe($ok['serial'] + 1)
@@ -200,7 +200,7 @@ describe('back-office /w/{wedding}', function (): void {
             // Vraiment envoyée par morceaux : le premier arrive bien avant la fin.
             ->and($firstChunkAt)->toBeLessThan($total - 0.15);
 
-        $state = json(onWorker(config('hosts.app'), '/_test/state'));
+        $state = workerJson(onWorker(config('hosts.app'), '/_test/state'));
         expect($state['has_context'])->toBeFalse();
     });
 });
