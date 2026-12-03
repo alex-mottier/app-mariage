@@ -23,6 +23,9 @@ use Illuminate\Support\Facades\Storage;
  */
 final class WeddingFiles
 {
+    /** Durée de vie maximale d'une URL signée, en secondes (S16 : 24 à 48 h pour les exports). */
+    public const int MAX_URL_LIFETIME = 172_800;
+
     private ?Filesystem $disk = null;
 
     /** Chemin complet sur le disque : `weddings/{id}/{relatif}`. */
@@ -63,13 +66,26 @@ final class WeddingFiles
     }
 
     /**
-     * URL signée d'un fichier privé, à durée courte (S16 : 24 à 48 h au plus pour les exports).
+     * URL signée d'un fichier privé, à durée courte : 48 h au plus (S16). Seule option permise :
+     * `ResponseContentDisposition` en `attachment` (téléchargement) ; un `ResponseContentType: text/html` servirait du
+     * HTML depuis l'origine du stockage.
      *
      * @param  array<string, mixed>  $options
      */
     public function temporaryUrl(string $relative, DateTimeInterface $expiration, array $options = []): string
     {
         $path = $this->path($relative);
+        $lifetime = $expiration->getTimestamp() - time();
+
+        if ($lifetime < 1 || $lifetime > self::MAX_URL_LIFETIME) {
+            throw InvalidTemporaryUrl::lifetime($lifetime);
+        }
+
+        foreach ($options as $name => $value) {
+            if ($name !== 'ResponseContentDisposition' || ! is_string($value) || ! str_starts_with(strtolower($value), 'attachment')) {
+                throw InvalidTemporaryUrl::option((string) $name);
+            }
+        }
 
         return $this->disk()->temporaryUrl($path, $expiration, $options);
     }
@@ -78,8 +94,24 @@ final class WeddingFiles
     {
         if ($this->disk === null) {
             $name = config()->string('filesystems.wedding_disk');
+            $config = config("filesystems.disks.{$name}");
 
-            $this->disk = Storage::build([...config()->array("filesystems.disks.{$name}"), 'throw' => true]);
+            if (! is_array($config) || ($config['driver'] ?? null) !== 's3') {
+                throw InvalidWeddingDisk::notPrivateS3($name, 'its driver is not s3');
+            }
+
+            if (($config['visibility'] ?? 'private') !== 'private' || str_contains(strtolower(json_encode($config['options'] ?? []) ?: ''), 'public')) {
+                throw InvalidWeddingDisk::notPrivateS3($name, 'it is configured with a public visibility');
+            }
+
+            // Un test qui écrit par ce helper ne doit jamais atteindre le bucket de développement.
+            $bucket = is_string($config['bucket'] ?? null) ? $config['bucket'] : '';
+
+            if (app()->environment('testing') && ! str_ends_with($bucket, '-test')) {
+                throw InvalidWeddingDisk::notTestBucket($bucket);
+            }
+
+            $this->disk = Storage::build([...$config, 'throw' => true]);
         }
 
         return $this->disk;

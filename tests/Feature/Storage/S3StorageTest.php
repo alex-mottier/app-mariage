@@ -8,46 +8,23 @@ use Illuminate\Contracts\Filesystem\Filesystem;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use Tests\Support\S3TestDisk;
 
 /*
  * Contrat du disque `s3` (ADR 006) : Flysystem + AWS SDK contre le vrai stockage S3 de la pile
  * (SeaweedFS en local), puis un jour contre un bucket Infomaniak jetable.
  *
- * Ces tests sont sautés si le stockage n'est pas configuré ou pas joignable (Herd, poste sans la pile Docker),
- * SAUF si S3_REQUIRED=true (posé par la CI GitHub et par make test) : un S3 absent est alors un échec, jamais un saut.
- * Garde-fou : s'il est joignable mais que AWS_BUCKET ne finit pas par `-test`, ils ÉCHOUENT sans rien écrire
- * (jamais de test dans le bucket de développement ; `make test` impose `<bucket>-test`).
+ * Garde-fous (tests/Support/S3TestDisk.php, partagés avec les tests de WeddingFiles) : sautés si le stockage n'est pas
+ * configuré ou pas joignable (Herd, poste sans la pile Docker), SAUF si S3_REQUIRED=true (CI, make test) ; ÉCHEC sans
+ * rien écrire si AWS_BUCKET ne finit pas par `-test` (jamais de test dans le bucket de développement).
  * Ils écrivent sous un préfixe unique `contract-tests/<uuid>/` et nettoient après eux ;
  * le test de versioning utilise un bucket temporaire à part.
  * S3_REQUIRE_VERSIONING=true : un versioning impossible est un échec et non un saut (posé par make test).
  */
 
 beforeEach(function (): void {
-    $config = config('filesystems.disks.s3');
-    $s3Required = filter_var(env('S3_REQUIRED', false), FILTER_VALIDATE_BOOLEAN);
-    $unavailable = fn (string $reason) => $s3Required
-        ? $this->fail("{$reason} (S3_REQUIRED=true: the S3 contract tests must run, not be skipped).")
-        : $this->markTestSkipped($reason);
-
-    foreach (['key', 'secret', 'bucket', 'endpoint'] as $required) {
-        if (blank($config[$required] ?? null)) {
-            $unavailable("S3 storage not configured (missing disk option [{$required}])");
-        }
-    }
-
-    $endpoint = parse_url((string) $config['endpoint']);
-    $port = $endpoint['port'] ?? (($endpoint['scheme'] ?? 'http') === 'https' ? 443 : 80);
-    $socket = @fsockopen((string) ($endpoint['host'] ?? ''), (int) $port, $errorCode, $errorMessage, 1.0);
-
-    if ($socket === false) {
-        $unavailable("S3 storage unreachable at {$config['endpoint']} ({$errorMessage})");
-    }
-
-    fclose($socket);
-
-    if (! str_ends_with((string) $config['bucket'], '-test')) {
-        $this->fail("Refusing to run S3 contract tests against bucket [{$config['bucket']}]: its name must end with '-test' (use make test).");
-    }
+    // Garde-fous communs à tous les tests qui écrivent sur le S3 local : tests/Support/S3TestDisk.php.
+    $config = S3TestDisk::config();
 
     $this->prefix = 'contract-tests/'.Str::uuid()->toString();
     $this->disk = Storage::build([...$config, 'throw' => true]);
