@@ -30,6 +30,8 @@ jobs:
         with:
           persist-credentials: false
       - uses: ./.github/actions/setup
+      - name: Exact versions only (S18)
+        run: pnpm versions:check
       - name: Pint
         run: composer lint:check
       - name: Vite+ (oxlint and oxfmt)
@@ -162,6 +164,9 @@ jobs:
           persist-credentials: false
       - name: Setup Buildx
         uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+        with:
+          # Image BuildKit épinglée par digest (mise à jour à la main avec setup-buildx : Renovate ne la voit pas).
+          driver-opts: image=moby/buildkit:v0.35.1@sha256:baf6138eb8c37644800c7c913fba051e840ebb9ba13eaf92d92ef9a1712d0b4c
       - name: Build the production image (target prod)
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
@@ -187,6 +192,9 @@ jobs:
           persist-credentials: false
       - name: Setup Buildx
         uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+        with:
+          # Image BuildKit épinglée par digest (mise à jour à la main avec setup-buildx : Renovate ne la voit pas).
+          driver-opts: image=moby/buildkit:v0.35.1@sha256:baf6138eb8c37644800c7c913fba051e840ebb9ba13eaf92d92ef9a1712d0b4c
       - name: Build the production image (from the cache of the image job)
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
@@ -205,5 +213,6 @@ jobs:
           rm trivy.tar.gz
       - name: Scan the image (CRITICAL and HIGH with an available fix fail the job)
         run: |
-          trivy image --no-progress --scanners vuln,secret --severity CRITICAL,HIGH \
+          trivy image --no-progress --disable-telemetry --skip-version-check \
+            --scanners vuln,secret --severity CRITICAL,HIGH \
             --ignore-unfixed --ignorefile .trivyignore --exit-code 1 app-mariage:ci
