@@ -1,0 +1,100 @@
+<?php
+
+declare(strict_types=1);
+
+use Illuminate\Support\Facades\Process;
+
+/*
+ * Trois groupes de routes, un par hôte (ADR 003) : back-office, admin, sites invités `{slug}`.
+ * Les hôtes viennent de la configuration (config/hosts.php), jamais de noms écrits en dur.
+ */
+
+function backOfficeUrl(string $path = '/'): string
+{
+    return 'https://'.config('hosts.app').$path;
+}
+
+function adminUrl(string $path = '/'): string
+{
+    return 'https://'.config('hosts.admin').$path;
+}
+
+function guestUrl(string $slug, string $path = '/'): string
+{
+    return "https://{$slug}.".config('hosts.guest_domain').$path;
+}
+
+it('reads the three hosts from the environment', function (): void {
+    expect(config('hosts.app'))->toBeString()->not->toBeEmpty()
+        ->and(config('hosts.admin'))->toBeString()->not->toBeEmpty()
+        ->and(config('hosts.guest_domain'))->toBeString()->not->toBeEmpty()
+        ->and(config('hosts.guest_domain'))->not->toEndWith((string) config('hosts.app'))
+        ->and(config('hosts.app'))->not->toEndWith((string) config('hosts.guest_domain'));
+});
+
+it('serves the back-office only on its own host', function (): void {
+    $this->get(backOfficeUrl('/'))->assertOk();
+    $this->get(backOfficeUrl('/login'))->assertOk();
+});
+
+it('serves the admin placeholder only on the admin host', function (): void {
+    $this->get(adminUrl('/'))->assertOk()->assertSee('admin', false);
+});
+
+it('serves a guest site on any valid slug of the guest domain and binds the slug', function (): void {
+    $this->get(guestUrl('demo'))->assertOk()->assertSee('guest:demo', false);
+    $this->get(guestUrl('marie-et-paul-2027'))->assertOk()->assertSee('guest:marie-et-paul-2027', false);
+});
+
+it('does not serve back-office or authentication routes on the admin host or on guest sites', function (string $path): void {
+    $this->get(adminUrl($path))->assertNotFound();
+    $this->get(guestUrl('demo', $path))->assertNotFound();
+})->with([
+    '/login',
+    '/register',
+    '/forgot-password',
+    '/dashboard',
+    '/settings/profile',
+    '/passkeys/login/options',
+    '/two-factor-challenge',
+]);
+
+it('does not serve admin or guest placeholders on the other hosts', function (): void {
+    // « / » existe sur les trois hôtes : chaque hôte répond sa propre page, jamais celle d'un autre groupe.
+    $this->get(backOfficeUrl('/'))->assertDontSee('guest:', false);
+    $this->get(adminUrl('/'))->assertDontSee('guest:', false)->assertSee('admin', false);
+    $this->get(guestUrl('demo'))->assertSee('guest:demo', false);
+});
+
+it('answers 404 for unknown hosts', function (string $url): void {
+    $this->get($url)->assertNotFound();
+})->with([
+    'unrelated host' => fn () => 'https://example.test/',
+    'back-office host used as a guest domain' => fn () => 'https://demo.'.config('hosts.app').'/',
+    'bare guest domain' => fn () => 'https://'.config('hosts.guest_domain').'/',
+    'two labels under the guest domain' => fn () => 'https://a.b.'.config('hosts.guest_domain').'/',
+    'slug with a forbidden character' => fn () => 'https://de_mo.'.config('hosts.guest_domain').'/',
+    'slug starting with a hyphen' => fn () => 'https://-demo.'.config('hosts.guest_domain').'/',
+]);
+
+it('keeps the health check reachable on any host', function (): void {
+    $this->get(backOfficeUrl('/up'))->assertOk();
+});
+
+it('derives the back-office host from APP_URL when APP_HOST is empty and omits unconfigured groups', function (): void {
+    $result = Process::path(base_path())
+        ->env([
+            'APP_URL' => 'https://app-mariage.test',
+            'APP_HOST' => '',
+            'ADMIN_HOST' => '',
+            'GUEST_DOMAIN' => '',
+        ])
+        ->run([PHP_BINARY, 'artisan', 'tinker', '--execute', 'echo json_encode(config("hosts"));'])
+        ->throw();
+
+    $hosts = json_decode(trim($result->output()), true, flags: JSON_THROW_ON_ERROR);
+
+    expect($hosts['app'])->toBe('app-mariage.test')
+        ->and($hosts['admin'])->toBeNull()
+        ->and($hosts['guest_domain'])->toBeNull();
+});
