@@ -9,7 +9,8 @@ SaaS multi-mariages : site invité personnalisé, invitations par QR, RSVP par �
 - Ne démarrer une tâche que si ses entrées sont `validé`. Les critères d'acceptation de la tâche définissent « fini ». Lire `_etat.md` en premier, le mettre à jour en fin de session, puis s'arrêter pour la review.
 - Code, identifiants et commits en anglais (`chore: …`, `feat: …`) ; textes d'interface en français (i18n, aucune chaîne en dur dans les composants). Documentation en français.
 - Ne jamais créer de compte ou de ressource payante, ni déployer, sans accord explicite d'Alex.
-- **Titre de PR en Conventional Commits** (`feat: …`, `fix: …`, `chore: …`, `docs: …`, `test: …`, `ci: …`, `style: …`), en anglais, 100 caractères max, vérifié par `pr-title` (et `main-source` pour les PR vers `main`). Les messages de squash et de merge sont le titre seul (corps vide) : il alimente le CHANGELOG (release-please). Flux complet, release, hotfix et procédure de l'App : README « Branches et releases ».
+- **Titre de PR en Conventional Commits** (`feat: …`, `fix: …`, `chore: …`, `docs: …`, `test: …`, `ci: …`, `style: …`), en anglais, 100 caractères max, vérifié par `pr-title` (et `main-source` pour les PR vers `main`). Les messages de squash et de merge sont le titre seul (corps vide) : il alimente le CHANGELOG (release-please). Pas de `@` (sauf `@scope/paquet`), `[ ] < >` ni accent grave dans la description. Flux complet, release, hotfix et procédure de l'App : README « Branches et releases ».
+- **Tout changement sous `.github/` (workflows, rulesets, actions) est relu par Alex avant merge** : un workflow avec `environment: release` peut lire la clé de l'App.
 
 ## Stack
 
