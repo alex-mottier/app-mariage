@@ -5,7 +5,9 @@
         "helpers:pinGitHubActionDigestsToSemver"
     ],
     "timezone": "Europe/Zurich",
-    "baseBranches": ["develop"],
+    "baseBranchPatterns": [
+        "develop"
+    ],
     "schedule": ["before 7am on monday"],
     "rangeStrategy": "pin",
     "pinDigests": true,
