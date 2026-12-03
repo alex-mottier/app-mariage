@@ -1,0 +1,103 @@
+<?php
+
+declare(strict_types=1);
+
+use App\Domains\Core\Internal\Wedding;
+use App\Support\Tenancy\JobWithoutWedding;
+use App\Support\Tenancy\MissingWeddingContext;
+use App\Support\Tenancy\RestoreWeddingContext;
+use App\Support\Tenancy\WeddingContext;
+use Tests\Support\Tenancy\RecordingJob;
+
+/*
+ * Middleware de job (S6) : `RestoreWeddingContext` pose le mariage du job, puis rétablit l'état d'avant, y compris
+ * si le job échoue ; un job sans `wedding_id` (ou d'un mariage supprimé) échoue. Le même scénario sur un vrai
+ * `queue:work` (file `database`) : WeddingJobQueueWorkerTest.
+ */
+
+beforeEach(function (): void {
+    $this->a = Wedding::factory()->create(['slug' => 'alpha']);
+    $this->b = Wedding::factory()->create(['slug' => 'bravo']);
+    $this->context = app(WeddingContext::class);
+    $this->middleware = new RestoreWeddingContext;
+    $this->output = tempnam(sys_get_temp_dir(), 'wedding-job-');
+});
+
+afterEach(function (): void {
+    @unlink($this->output);
+});
+
+/** Un job de `$wedding`, créé là où le contexte existe, comme à l'expédition. */
+function jobFor(Wedding $wedding, string $label = 'job', bool $fails = false): RecordingJob
+{
+    return app(WeddingContext::class)->run($wedding, fn (): RecordingJob => new RecordingJob($label, '/dev/null', $fails));
+}
+
+it('captures the current wedding when the job is created, and refuses to be created without one', function (): void {
+    expect(jobFor($this->a)->weddingId())->toBe($this->a->id)
+        ->and(fn () => new RecordingJob('x', '/dev/null'))->toThrow(MissingWeddingContext::class);
+});
+
+it('sets the wedding of the job while it runs, then clears it', function (): void {
+    $seen = $this->middleware->handle(jobFor($this->a), fn () => $this->context->wedding()->slug);
+
+    expect($seen)->toBe('alpha')
+        ->and($this->context->has())->toBeFalse();
+});
+
+it('clears the context when the job fails', function (): void {
+    $run = fn () => $this->middleware->handle(jobFor($this->a), function (): never {
+        expect($this->context->id())->toBe($this->a->id);
+
+        throw new RuntimeException('boom');
+    });
+
+    expect($run)->toThrow(RuntimeException::class, 'boom')
+        ->and($this->context->has())->toBeFalse();
+});
+
+it('does not let a job inherit the context of the previous job on the same worker', function (): void {
+    $this->middleware->handle(jobFor($this->a), fn () => null);
+
+    // Le job suivant, d'un autre mariage : il voit le sien, jamais celui d'avant.
+    $seen = $this->middleware->handle(jobFor($this->b), fn () => $this->context->wedding()->slug);
+
+    expect($seen)->toBe('bravo');
+
+    // Un job suivant sans mariage échoue au lieu de réutiliser « bravo ».
+    expect(fn () => $this->middleware->handle(jobFor($this->b)->withoutWedding(), fn () => 'ran'))
+        ->toThrow(JobWithoutWedding::class);
+});
+
+it('fails a job without a wedding_id, and never runs it', function (): void {
+    $ran = false;
+
+    expect(fn () => $this->middleware->handle(jobFor($this->a)->withoutWedding(), function () use (&$ran): void {
+        $ran = true;
+    }))->toThrow(JobWithoutWedding::class)
+        ->and($ran)->toBeFalse()
+        ->and($this->context->has())->toBeFalse();
+});
+
+it('fails a job whose wedding no longer exists', function (): void {
+    $job = jobFor($this->a);
+    $this->a->delete();
+
+    expect(fn () => $this->middleware->handle($job, fn () => 'ran'))->toThrow(JobWithoutWedding::class);
+});
+
+it('fails a job that is not a wedding job', function (): void {
+    expect(fn () => $this->middleware->handle(new stdClass, fn () => 'ran'))->toThrow(JobWithoutWedding::class);
+});
+
+it('restores the context of the caller, as the sync queue needs', function (): void {
+    $this->context->set($this->b);
+
+    $this->middleware->handle(jobFor($this->a), fn () => expect($this->context->id())->toBe($this->a->id));
+
+    expect($this->context->id())->toBe($this->b->id);
+});
+
+it('makes every wedding job run through the middleware', function (): void {
+    expect(jobFor($this->a)->middleware())->toEqual([new RestoreWeddingContext]);
+});
