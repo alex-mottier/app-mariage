@@ -5,12 +5,15 @@ declare(strict_types=1);
 use App\Http\Middleware\EnsureHostConfiguration;
 use App\Http\Middleware\HandleAppearance;
 use App\Http\Middleware\HandleInertiaRequests;
+use App\Http\Middleware\ResolveBackOfficeWedding;
+use App\Http\Middleware\ResolveGuestWedding;
 use App\Http\Middleware\StartHostBoundSession;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\Middleware\AddLinkHeadersForPreloadedAssets;
 use Illuminate\Http\Request;
+use Illuminate\Routing\Middleware\SubstituteBindings;
 use Illuminate\Session\Middleware\StartSession;
 use Illuminate\Support\Facades\Route;
 
@@ -31,7 +34,8 @@ return Application::configure(basePath: dirname(__DIR__))
             }
 
             if (is_string($guestDomain = config('hosts.guest_domain'))) {
-                Route::middleware('web')
+                // `wedding.guest` : le sous-domaine fixe le mariage courant de toute route invité (S5).
+                Route::middleware(['web', 'wedding.guest'])
                     ->domain('{slug}.'.$guestDomain)
                     ->where(['slug' => config()->string('hosts.slug_pattern')])
                     ->group(base_path('routes/guest.php'));
@@ -44,6 +48,15 @@ return Application::configure(basePath: dirname(__DIR__))
 
         // Session liée à l'hôte, un cookie par groupe d'hôtes (ADR 003).
         $middleware->web(replace: [StartSession::class => StartHostBoundSession::class]);
+
+        // Contexte de mariage (S5) : résolu avant `SubstituteBindings`, car les paramètres de route liés à un modèle
+        // `BelongsToWedding` sont résolus pendant cette étape et exigent un contexte (fail-closed).
+        $middleware->alias([
+            'wedding.context' => ResolveBackOfficeWedding::class,
+            'wedding.guest' => ResolveGuestWedding::class,
+        ]);
+        $middleware->prependToPriorityList(before: SubstituteBindings::class, prepend: ResolveBackOfficeWedding::class);
+        $middleware->prependToPriorityList(before: SubstituteBindings::class, prepend: ResolveGuestWedding::class);
 
         $middleware->encryptCookies(except: ['appearance', 'sidebar_state']);
 

@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Domains\Core\Internal\Wedding;
 use App\Support\Hosts\Slug;
 use Illuminate\Support\Facades\Process;
 use Illuminate\Support\Facades\Route;
@@ -58,7 +59,10 @@ it('serves the admin placeholder only on the admin host', function (): void {
     $this->get(adminUrl('/'))->assertOk()->assertSee('admin', false);
 });
 
-it('serves a guest site on any valid slug of the guest domain and binds the slug', function (): void {
+it('serves a guest site on the slug of an existing wedding and binds the slug', function (): void {
+    Wedding::factory()->create(['slug' => 'demo']);
+    Wedding::factory()->create(['slug' => 'marie-et-paul-2027']);
+
     $this->get(guestUrl('demo'))->assertOk()->assertSee('guest:demo', false);
     $this->get(guestUrl('marie-et-paul-2027'))->assertOk()->assertSee('guest:marie-et-paul-2027', false);
 });
@@ -80,6 +84,8 @@ it('does not serve admin or guest placeholders on the other hosts', function ():
     // « / » existe sur les trois hôtes : chaque hôte répond sa propre page, jamais celle d'un autre groupe.
     $this->get(backOfficeUrl('/'))->assertDontSee('guest:', false);
     $this->get(adminUrl('/'))->assertDontSee('guest:', false)->assertSee('admin', false);
+
+    Wedding::factory()->create(['slug' => 'demo']);
     $this->get(guestUrl('demo'))->assertSee('guest:demo', false);
 });
 
@@ -88,6 +94,8 @@ it('refuses reserved and IDN-looking slugs on the guest domain', function (strin
 })->with(['www', 'app', 'admin', 'api', 'mail', 'staging', 'xn--mller-kva', 'ab--cd']);
 
 it('still accepts ordinary slugs close to the reserved ones', function (string $slug): void {
+    Wedding::factory()->create(['slug' => $slug]);
+
     $this->get(guestUrl($slug))->assertOk();
 })->with(['apple', 'admin-paul', 'my-app', 'a-b', 'paul-et-marie', 'x1']);
 

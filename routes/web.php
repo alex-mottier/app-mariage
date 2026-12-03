@@ -14,6 +14,15 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::inertia('dashboard', 'dashboard')->name('dashboard');
 });
 
+// Back-office d'un mariage : `/w/{wedding}` (slug) fixe le mariage courant, après authentification (S5). Accès refusé
+// par défaut (ability `access-wedding`, tâche 20) ; un slug inconnu ou interdit répond 404. Toute route d'un mariage
+// vit dans ce groupe : un test vérifie que `w/{wedding}` n'existe nulle part ailleurs.
+Route::prefix('w/{wedding}')
+    ->middleware(['auth', 'verified', 'wedding.context'])
+    ->group(function (): void {
+        // Routes des mariages : tâches suivantes.
+    });
+
 // Routes Passkeys du paquet : désactivées globalement (AppServiceProvider), chargées ici sous l'hôte du back-office.
 require base_path('vendor/laravel/passkeys/routes/routes.php');
 
