@@ -9,6 +9,7 @@
         "check": "vp check",
         "check:fix": "vp check --fix",
         "budget:check": "node scripts/check-bundle-budget.mjs",
+        "versions:check": "node scripts/check-exact-versions.mjs",
         "types:check": "pnpm wayfinder:generate && tsc --noEmit",
         "wayfinder:generate": "php artisan wayfinder:generate --with-form"
     },
