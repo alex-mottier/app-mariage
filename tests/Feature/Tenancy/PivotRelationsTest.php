@@ -118,3 +118,61 @@ describe('hasManyThrough between wedding tables', function (): void {
         expect(fn () => $this->noteA->throughTags()->get())->toThrow(UnscopedWeddingQuery::class, 'hasManyThrough is not supported');
     });
 });
+
+describe('the wedding bound of a pivot survives an or from the caller (B4)', function (): void {
+    beforeEach(function (): void {
+        $this->label = Label::create(['name' => 'shared']);
+        $this->ab->inB(function (): void {
+            $this->noteB->tags()->attach($this->tagB->id);
+            $this->noteB->labels()->attach($this->label->id);
+        });
+        $this->ab->inA(fn () => $this->noteA->labels()->attach($this->label->id));
+    });
+
+    it('does not read the pivot of B through orWhere on a global related model', function (): void {
+        $this->ab->attackFromA(function (): array {
+            return $this->noteA->labels()->orWhere('name', 'like', '%')->get()->all();
+        });
+
+        expect($this->ab->returned)->toHaveCount(1);
+    });
+
+    it('does not read the pivot of B through orWherePivot', function (): void {
+        $this->ab->attackFromA(fn (): array => $this->noteA->labels()->orWherePivot('note_id', '!=', $this->noteA->id)->get()->all());
+
+        expect($this->ab->returned)->toHaveCount(1);
+    });
+
+    it('does not read the pivot of B through newPivotQuery()->orWhere()', function (string $relation): void {
+        $this->ab->attackFromA(fn (): array => $this->noteA->{$relation}()->newPivotQuery()->orWhere('note_id', '!=', $this->noteA->id)->get()->all());
+    })->with(['tags', 'labels']);
+
+    it('does not delete the pivot of B through newPivotQuery()->orWhere()->delete()', function (string $relation, string $table): void {
+        $this->ab->attackFromA(fn () => $this->noteA->{$relation}()->newPivotQuery()->orWhere('note_id', '!=', $this->noteA->id)->delete());
+
+        expect(pivotRows($table, $this->ab, 'b'))->toBe(1);
+    })->with([['tags', 'tenancy_test_note_tag'], ['labels', 'tenancy_test_note_label']]);
+
+    it('does not update the pivot of B through newPivotQuery()->orWhere()->update()', function (): void {
+        $this->ab->attackFromA(fn () => $this->noteA->labels()->newPivotQuery()->orWhere('note_id', '!=', $this->noteA->id)->update(['label_id' => 'x']));
+
+        expect(DB::table('tenancy_test_note_label')->where('wedding_id', $this->ab->b->id)->value('label_id'))->toBe($this->label->id);
+    });
+});
+
+describe('whereHas and withCount on a wedding pivot to a global model (m9)', function (): void {
+    it('count only the pivot rows of the wedding in context', function (): void {
+        $label = Label::create(['name' => 'shared']);
+        $this->ab->inA(fn () => $this->noteA->labels()->attach($label->id));
+        $this->ab->inB(fn () => $this->noteB->labels()->attach($label->id));
+
+        $this->ab->actAsA();
+        $notes = Note::query()->withCount('labels')->whereHas('labels', fn ($q) => $q->where('name', 'shared'))->get();
+
+        expect($notes)->toHaveCount(1)->and($notes[0]->labels_count)->toBe(1)->and($notes[0]->id)->toBe($this->noteA->id);
+    });
+
+    it('does not let a hand-made sub-query read the pivot without the bound', function (): void {
+        $this->ab->assertBlocked(fn () => Note::query()->whereIn('id', fn ($q) => $q->select('note_id')->from('tenancy_test_note_label'))->get(), Exception::class);
+    });
+});

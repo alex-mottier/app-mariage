@@ -38,14 +38,15 @@ class WeddingBelongsToMany extends BelongsToMany
         $query->join($this->table, function (JoinClause $join): void {
             $join->on($this->getQualifiedRelatedKeyName(), '=', $this->getQualifiedRelatedPivotKeyName());
 
-            if ($this->pivotIsWeddingTable() && $this->relatedIsWeddingModel()) {
-                $join->on($this->table.'.wedding_id', '=', $this->related->qualifyColumn('wedding_id'));
+            if ($this->pivotIsWeddingTable()) {
+                if ($this->relatedIsWeddingModel()) {
+                    $join->on($this->table.'.wedding_id', '=', $this->related->qualifyColumn('wedding_id'));
+                } else {
+                    // Modèle lié global : la borne est dans le `on` (jamais dans un `where`, qu'un `or` de l'appelant absorberait).
+                    $join->where($this->table.'.wedding_id', '=', app(WeddingContext::class)->id());
+                }
             }
         });
-
-        if ($this->pivotIsWeddingTable() && ! $this->relatedIsWeddingModel()) {
-            $query->where($this->table.'.wedding_id', '=', app(WeddingContext::class)->id());
-        }
 
         return $this;
     }
@@ -56,8 +57,8 @@ class WeddingBelongsToMany extends BelongsToMany
         $statement = $this->parent->newModelQuery()->getQuery()->newQuery()->from($this->table);
 
         if ($this->pivotIsWeddingTable() && $statement instanceof WeddingQueryBuilder) {
-            $statement->where($this->table.'.wedding_id', '=', app(WeddingContext::class)->id());
-            $statement->markScoped();
+            // Borne posée à l'exécution, autour des conditions de l'appelant (`newPivotQuery()->orWhere()` y reste enfermé).
+            $statement->pinToWedding($this->table.'.wedding_id');
         }
 
         return $statement;

@@ -34,10 +34,55 @@ class WeddingQueryBuilder extends Builder
 {
     private bool $weddingScoped = false;
 
+    /** Colonne `wedding_id` imposée à l'exécution autour des conditions de l'appelant (requête du pivot de mariage). */
+    private ?string $pinnedColumn = null;
+
     /** Posé quand le scope du mariage fait partie de la requête (ou que le modèle écrit sa propre ligne). */
     public function markScoped(): void
     {
         $this->weddingScoped = true;
+    }
+
+    /**
+     * Borne la requête au mariage du contexte **à l'exécution** : toutes les conditions de l'appelant (y compris un `or`)
+     * sont mises dans un groupe, puis `and <colonne> = <mariage>`. Les conditions ne sont pas modifiées durablement :
+     * un `orWhere` ajouté après une première exécution reste enfermé à la suivante.
+     */
+    public function pinToWedding(string $column): static
+    {
+        $this->pinnedColumn = $column;
+        $this->weddingScoped = true;
+
+        return $this;
+    }
+
+    private function pinned(Closure $run): mixed
+    {
+        if ($this->pinnedColumn === null) {
+            return $run();
+        }
+
+        $wheres = $this->wheres;
+        $bindings = $this->bindings['where'];
+
+        try {
+            $this->wheres = [];
+            $this->setBindings([], 'where');
+
+            if ($wheres !== []) {
+                $group = $this->forNestedWhere();
+                $group->wheres = $wheres;
+                $group->setBindings($bindings, 'where');
+                $this->addNestedWhereQuery($group);
+            }
+
+            $this->where($this->pinnedColumn, '=', app(WeddingContext::class)->id());
+
+            return $run();
+        } finally {
+            $this->wheres = $wheres;
+            $this->bindings['where'] = $bindings;
+        }
     }
 
     public function isWeddingScoped(): bool
@@ -76,21 +121,22 @@ class WeddingQueryBuilder extends Builder
     {
         $this->assertScoped('select');
 
-        return parent::runSelect();
+        /** @var array<int, mixed> */
+        return $this->pinned(fn (): array => parent::runSelect());
     }
 
     public function exists()
     {
         $this->assertScoped('exists');
 
-        return parent::exists();
+        return (bool) $this->pinned(fn (): bool => parent::exists());
     }
 
     public function cursor()
     {
         $this->assertScoped('cursor');
 
-        return parent::cursor();
+        return $this->pinned(fn () => parent::cursor());
     }
 
     /**
@@ -167,7 +213,7 @@ class WeddingQueryBuilder extends Builder
         $this->assertScoped('update');
         $this->assertWeddingIdUntouched('update', array_keys($values));
 
-        return parent::update($values);
+        return (int) $this->pinned(fn (): int => parent::update($values));
     }
 
     /**
@@ -206,7 +252,7 @@ class WeddingQueryBuilder extends Builder
     {
         $this->assertScoped('delete');
 
-        return parent::delete($id);
+        return (int) $this->pinned(fn (): int => parent::delete($id));
     }
 
     public function truncate()
@@ -373,21 +419,48 @@ class WeddingQueryBuilder extends Builder
             throw UnscopedWeddingQuery::forSubQuery('raw SQL');
         }
 
-        $tables = [$query->from];
+        $scoped = $query instanceof self && $query->weddingScoped;
 
-        foreach ($query->joins ?? [] as $join) {
-            $tables[] = $join->table;
+        if (! is_string($query->from)) {
+            throw UnscopedWeddingQuery::forSubQuery('an expression');
         }
 
-        foreach ($tables as $table) {
-            if (! is_string($table)) {
+        if ($this->isWeddingTable($query->from) && ! $scoped) {
+            throw UnscopedWeddingQuery::forSubQuery(self::tableOf($query->from));
+        }
+
+        foreach ($query->joins ?? [] as $join) {
+            if (! is_string($join->table)) {
                 throw UnscopedWeddingQuery::forSubQuery('an expression');
             }
 
-            if ($this->isWeddingTable($table) && ! ($query instanceof self && $query->weddingScoped)) {
-                throw UnscopedWeddingQuery::forSubQuery(self::tableOf($table));
+            if ($this->isWeddingTable($join->table) && ! $scoped && ! self::joinPinsWedding($join)) {
+                throw UnscopedWeddingQuery::forSubQuery(self::tableOf($join->table));
             }
         }
+    }
+
+    /**
+     * La jointure d'un pivot de mariage vers un modèle global (`WeddingBelongsToMany`) : `and pivot.wedding_id = <mariage du
+     * contexte>` dans le `on`, sans `or`. Un `or` de l'appelant, hors du `on`, ne la contourne pas.
+     */
+    private static function joinPinsWedding(JoinClause $join): bool
+    {
+        $column = self::identOf((string) $join->table).'.wedding_id';
+        $expected = app(WeddingContext::class)->id();
+        $pinned = false;
+
+        foreach ($join->wheres as $where) {
+            if (($where['boolean'] ?? 'and') !== 'and') {
+                return false;
+            }
+
+            if (($where['type'] ?? null) === 'Basic' && ($where['column'] ?? null) === $column && ($where['operator'] ?? null) === '=' && ($where['value'] ?? null) === $expected) {
+                $pinned = true;
+            }
+        }
+
+        return $pinned;
     }
 
     private function assertLastJoinBound(): void
