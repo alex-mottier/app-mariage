@@ -75,7 +75,7 @@ jobs:
         with:
           build: 'true'
 
-      - name: Start PostgreSQL 19 and SeaweedFS (compose.yaml: same images and digests as local)
+      - name: Start PostgreSQL 19 and SeaweedFS (compose.yaml, same images and digests as local)
         run: |
           cp .env.docker.example .env.docker
           # Seuls ces identifiants fictifs de la pile locale sont repris (les autres variables écraseraient phpunit.xml).
