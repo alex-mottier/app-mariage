@@ -10,7 +10,8 @@ use Illuminate\Support\Facades\Log;
 
 /**
  * Job de contrôle de l'environnement : prouve qu'un job passe par le conteneur `worker`.
- * Ne porte aucune donnée métier ni de mariage (le contexte wedding_id arrive avec la tâche 15).
+ * Job de plateforme : il ne porte ni donnée métier ni mariage, donc n'est volontairement pas un `WeddingJob`
+ * (App\Support\Tenancy). Un job qui touche un mariage implémente `WeddingJob`.
  */
 class QueueSmokeTestJob implements ShouldQueue
 {
