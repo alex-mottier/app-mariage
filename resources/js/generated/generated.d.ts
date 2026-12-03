@@ -1,4 +1,18 @@
 declare namespace App {
+namespace Domains {
+namespace Compliance {
+namespace Public {
+namespace Data {
+export type RetentionAnchor = 'wedding_date' | 'created_at' | 'deleted_at';
+export type RetentionRuleData = {
+readonly key: string,
+readonly interval: string,
+readonly anchor: App.Domains.Compliance.Public.Data.RetentionAnchor,
+};
+}
+}
+}
+}
 namespace Http {
 namespace Data {
 export type UserData = {
