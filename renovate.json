@@ -16,10 +16,13 @@
     "prHourlyLimit": 4,
     "dependencyDashboard": true,
     "labels": ["dependencies"],
+    "semanticCommits": "enabled",
+    "semanticCommitType": "chore",
+    "semanticCommitScope": "deps",
     "lockFileMaintenance": {
         "enabled": true,
         "schedule": ["before 7am on the first day of the month"],
-        "commitMessageAction": "chore: maintain lockfiles",
+        "commitMessageAction": "maintain lockfiles",
         "labels": ["dependencies"]
     },
     "vulnerabilityAlerts": {
