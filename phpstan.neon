@@ -9,5 +9,7 @@ parameters:
         - config/
         - database/
         - routes/
+        # Modèles de test des traits (ex. BelongsToWedding) : sans eux PHPStan signale le trait « inutilisé ».
+        - tests/Support/Tenancy/
 
     level: 9
