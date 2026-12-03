@@ -20,7 +20,7 @@ final class WeddingPivotQueryBuilder extends WeddingQueryBuilder
         parent::__construct($connection, $grammar, $processor);
 
         $this->pinnedColumn = $pinnedColumn;
-        $this->markScoped();
+        $this->weddingScoped = true;
     }
 
     /** Les groupes et sous-requêtes qu'une condition ouvre sont de simples requêtes de mariage, non bornées. */

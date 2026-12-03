@@ -211,7 +211,10 @@ trait BelongsToWedding
     private static function trusted(Builder $query): Builder
     {
         if ($query instanceof WeddingBuilder) {
-            $query->forTrustedRowAccess();
+            // Méthode protégée (m12) : appelée par une fermeture liée au builder, comme `WeddingBuilder::markBase()`.
+            (function (): void {
+                $this->forTrustedRowAccess();
+            })->call($query);
         }
 
         return $query;

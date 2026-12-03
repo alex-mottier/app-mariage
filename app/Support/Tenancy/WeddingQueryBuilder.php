@@ -16,7 +16,7 @@ use Illuminate\Support\Collection;
  * Requête de base (SQL) des modèles `BelongsToWedding` : dernier rempart de l'isolation (S5), sous le builder Eloquent.
  * Ces gardes ne s'appliquent qu'aux tables de mariage (`WeddingTables`) : une table pivot ordinaire passe sans contrôle.
  *
- * - **Lecture** : elle ne s'exécute que si le scope du mariage a été appliqué (`markScoped()`, posé par
+ * - **Lecture** : elle ne s'exécute que si le scope du mariage a été appliqué (drapeau posé par
  *   `WeddingBuilder::applyScopes()`). `getQuery()->get()`, `newModelQuery()->get()` ou un scope retiré lèvent
  *   `UnscopedWeddingQuery`. `from()` ne change pas de table.
  * - **Sous-requête** (`whereExists`, `whereIn`, `selectSub`, `addSelect`, `union`, `where(col, op, closure)`…) : sur une
@@ -32,19 +32,14 @@ use Illuminate\Support\Collection;
  */
 class WeddingQueryBuilder extends Builder
 {
-    private bool $weddingScoped = false;
+    /** Protégé : seul `WeddingBuilder` le pose, par une fermeture liée (voir `WeddingBuilder::markBase()`). */
+    protected bool $weddingScoped = false;
 
     /**
      * Colonne `wedding_id` que la requête du pivot de mariage impose **à la compilation** (`WeddingPivotQueryBuilder` seul la
      * pose, par son constructeur ; aucune méthode publique ne la fixe ni ne la change).
      */
     protected ?string $pinnedColumn = null;
-
-    /** Posé quand le scope du mariage fait partie de la requête (ou que le modèle écrit sa propre ligne). */
-    public function markScoped(): void
-    {
-        $this->weddingScoped = true;
-    }
 
     /**
      * La requête **telle qu'elle sera compilée** : toutes les conditions de l'appelant (y compris un `or`) dans un groupe,

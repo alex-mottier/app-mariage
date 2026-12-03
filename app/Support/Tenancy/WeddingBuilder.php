@@ -12,7 +12,7 @@ use Illuminate\Database\Eloquent\Scope;
  *
  * - le scope du mariage ne se retire pas (`withoutGlobalScope`, `withoutGlobalScopes`) : les autres scopes (suppression
  *   douce) restent retirables ;
- * - quand `applyScopes()` a ajouté le scope du mariage, la requête de base est marquée (`WeddingQueryBuilder::markScoped()`)
+ * - quand `applyScopes()` a ajouté le scope du mariage, la requête de base est marquée (drapeau protégé de `WeddingQueryBuilder`)
  *   et peut s'exécuter. Une requête qui n'a jamais reçu le scope (`getQuery()`, `newModelQuery()`, scope retiré) ne
  *   s'exécute pas.
  *
@@ -76,7 +76,7 @@ class WeddingBuilder extends Builder
         $builder = parent::applyScopes();
 
         if (isset($builder->scopes[WeddingScope::class]) && $builder->query instanceof WeddingQueryBuilder) {
-            $builder->query->markScoped();
+            self::markBase($builder->query);
         }
 
         return $builder;
@@ -104,13 +104,26 @@ class WeddingBuilder extends Builder
      *
      * @return $this
      */
-    public function forTrustedRowAccess(): static
+    protected function forTrustedRowAccess(): static
     {
         if ($this->query instanceof WeddingQueryBuilder) {
-            $this->query->markScoped();
+            self::markBase($this->query);
         }
 
         return $this;
+    }
+
+    /**
+     * Marque la requête de base comme portant le scope du mariage. Ni `markScoped()` ni `forTrustedRowAccess()` ne sont
+     * publics : un transfert d'appel (`Relation::__call`, `Builder::__call`) ne les atteint pas. PHP n'a pas de visibilité
+     * « amie » : le drapeau (protégé) est posé par une fermeture liée à la requête, depuis ce seul fichier ; le trait
+     * appelle `forTrustedRowAccess()` de la même façon (`BelongsToWedding::trusted()`).
+     */
+    private static function markBase(WeddingQueryBuilder $query): void
+    {
+        (function (): void {
+            $this->weddingScoped = true;
+        })->call($query);
     }
 
     private function isWeddingScope(mixed $scope): bool
