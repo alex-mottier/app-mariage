@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Support\Hosts\Slug;
 use Illuminate\Support\Facades\Process;
 use Illuminate\Support\Facades\Route;
 
@@ -121,4 +122,43 @@ it('derives the back-office host from APP_URL when APP_HOST is empty and omits u
     expect($hosts['app'])->toBe('app-mariage.test')
         ->and($hosts['admin'])->toBeNull()
         ->and($hosts['guest_domain'])->toBeNull();
+});
+
+it('centralises the slug rules for the route constraint and for wedding creation', function (): void {
+    expect(config('hosts.slug_pattern'))->toBe(Slug::pattern())
+        ->and(config('hosts.reserved_slugs'))->toBe(Slug::RESERVED)
+        ->and(Slug::RESERVED)->toContain('mta-sts', 'autoconfig', 'autodiscover', 'www', 'staging');
+
+    foreach (['www', 'mta-sts', 'autoconfig', 'autodiscover', 'xn--mller-kva', 'ab--cd', '-a', 'a-', 'A', 'a.b', '', str_repeat('a', 64)] as $invalid) {
+        expect(Slug::isValid($invalid))->toBeFalse("slug « {$invalid} »");
+    }
+
+    foreach (['paul-et-marie', 'apple', 'admin-paul', 'x1', 'a', str_repeat('a', 63)] as $valid) {
+        expect(Slug::isValid($valid))->toBeTrue("slug « {$valid} »");
+    }
+
+    foreach (['mta-sts', 'autoconfig', 'autodiscover'] as $reserved) {
+        $this->get(guestUrl($reserved))->assertNotFound();
+    }
+});
+
+it('protects no admin or guest route with the shared web guard (known limit, ADR 003)', function (): void {
+    // LIMITE CONNUE : le garde `web` est commun aux trois hôtes et le cookie « se souvenir de moi » (`remember_web_*`)
+    // n'est lié à aucun hôte : avec « Se souvenir de moi » sur `app.`, ce cookie seul connecterait l'utilisateur sur
+    // `admin.` à la première route `auth`. Inexploitable tant qu'aucune route admin ou invitée n'utilise `auth`.
+    // Ce test impose cet état ; la tâche S11 (garde `admin` dédié, sans « se souvenir de moi », TOTP dans la session
+    // de `admin.`, test de rejeu de `remember_web_*`) et la tâche 31 (jamais le garde `web` sur un site invité)
+    // le remplaceront.
+    $domains = [config('hosts.admin'), '{slug}.'.config('hosts.guest_domain')];
+
+    foreach (Route::getRoutes()->getRoutes() as $route) {
+        if (! in_array($route->getDomain(), $domains, true)) {
+            continue;
+        }
+
+        $guards = collect($route->gatherMiddleware())
+            ->filter(fn ($m) => is_string($m) && (str_starts_with($m, 'auth') || str_contains($m, 'Authenticate')));
+
+        expect($guards->all())->toBe([], 'route '.$route->uri().' sur '.$route->getDomain());
+    }
 });
