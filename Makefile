@@ -8,7 +8,7 @@ COMPOSE := docker compose --env-file .env.docker
 SERVICES := app worker ssr postgres mailpit s3
 
 .DEFAULT_GOAL := help
-.PHONY: check-bucket help env assets up up-prod down reset ps logs shell test test-pg seed migrate deps build reload job-test urls trust untrust
+.PHONY: check-cookies check-bucket help env assets up up-prod down reset ps logs shell test test-pg seed migrate deps build reload job-test urls trust untrust
 
 help: ## Liste les cibles
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  make %-10s %s\n", $$1, $$2}'
@@ -101,6 +101,9 @@ job-test: ## Envoie un job de test et affiche la ligne de log du worker
 			$(COMPOSE) logs worker 2>&1 | grep -F "$$ref" | tail -3; exit 0; fi; \
 		sleep 1; done; \
 	echo "Aucun log du worker pour $$ref" >&2; exit 1
+
+check-cookies: ## Vérifie l'isolation des cookies entre hôtes sur la pile en cours (lecture seule, ADR 003)
+	@scripts/check-cookie-isolation.sh
 
 urls: ## Affiche les URL locales
 	@echo "Back-office  https://$(APP_HOST):$(HTTPS_PORT)"

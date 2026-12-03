@@ -2,21 +2,49 @@
 
 declare(strict_types=1);
 
+use App\Http\Middleware\EnsureHostConfiguration;
 use App\Http\Middleware\HandleAppearance;
 use App\Http\Middleware\HandleInertiaRequests;
+use App\Http\Middleware\StartHostBoundSession;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\Middleware\AddLinkHeadersForPreloadedAssets;
 use Illuminate\Http\Request;
+use Illuminate\Session\Middleware\StartSession;
+use Illuminate\Support\Facades\Route;
 
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
-        web: __DIR__.'/../routes/web.php',
         commands: __DIR__.'/../routes/console.php',
         health: '/up',
+        then: function (): void {
+            // Trois groupes de routes, un par hôte (ADR 003). Un groupe dont l'hôte n'est pas configuré n'existe pas.
+            Route::middleware('web')
+                ->domain(config()->string('hosts.app'))
+                ->group(base_path('routes/web.php'));
+
+            if (is_string($admin = config('hosts.admin'))) {
+                Route::middleware('web')
+                    ->domain($admin)
+                    ->group(base_path('routes/admin.php'));
+            }
+
+            if (is_string($guestDomain = config('hosts.guest_domain'))) {
+                Route::middleware('web')
+                    ->domain('{slug}.'.$guestDomain)
+                    ->where(['slug' => config()->string('hosts.slug_pattern')])
+                    ->group(base_path('routes/guest.php'));
+            }
+        },
     )
     ->withMiddleware(function (Middleware $middleware): void {
+        // Garde de configuration des hôtes : première de la pile, y compris pour /up (ADR 003).
+        $middleware->prepend(EnsureHostConfiguration::class);
+
+        // Session liée à l'hôte, un cookie par groupe d'hôtes (ADR 003).
+        $middleware->web(replace: [StartSession::class => StartHostBoundSession::class]);
+
         $middleware->encryptCookies(except: ['appearance', 'sidebar_state']);
 
         $middleware->web(append: [
