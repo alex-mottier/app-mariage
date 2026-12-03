@@ -1,0 +1,226 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Support\Octane;
+
+use PHPUnit\Framework\Assert;
+use RuntimeException;
+use Symfony\Component\Process\ExecutableFinder;
+use Symfony\Component\Process\Process;
+
+/**
+ * Un vrai serveur `octane:start --server=frankenphp --workers=1` (binaire FrankenPHP, mode worker) lancé par un test,
+ * sur des ports libres de 127.0.0.1, avec sa propre base SQLite fichier et son propre dossier `storage` (variable
+ * `LARAVEL_STORAGE_PATH`) : il ne touche ni à la pile Docker (8443), ni à la base de développement, ni au fichier
+ * d'état d'un Octane déjà lancé sur ce dépôt.
+ *
+ * Le worker est celui d'Octane (`vendor/laravel/octane/bin/frankenphp-worker.php`), recopié à la volée avec un seul
+ * changement : il crée l'application avec `TestApplicationFactory` (routes d'observation, accès accordé à `demo`).
+ * La copie est faite par remplacement de chaîne et échoue si Octane change ce fichier, pour ne pas dériver en silence.
+ *
+ * Binaire : `frankenphp` du PATH ou de la racine du dépôt (comme Octane). Absent : test sauté, sauf si
+ * `FRANKENPHP_REQUIRED=true` (CI : échec). Un seul serveur par processus de test, arrêté en fin de fichier.
+ */
+final class OctaneServer
+{
+    private ?Process $process = null;
+
+    private function __construct(
+        public readonly string $directory,
+        public readonly int $port,
+        private readonly string $binary,
+    ) {}
+
+    /** Chemin du binaire FrankenPHP, ou `null`. */
+    public static function binary(): ?string
+    {
+        return (new ExecutableFinder)->find('frankenphp', null, [base_path()]);
+    }
+
+    /**
+     * Prépare le serveur : dossiers, worker, Caddyfile. Les ports sont choisis ici, la base est à créer par l'appelant
+     * (`databasePath()`) avant `start()`.
+     */
+    public static function prepare(): self
+    {
+        $binary = self::binary();
+        $required = filter_var(env('FRANKENPHP_REQUIRED', false), FILTER_VALIDATE_BOOLEAN);
+
+        if ($binary === null) {
+            $reason = 'FrankenPHP binary not found (PATH or project root): the real-worker tests need it';
+
+            $required ? Assert::fail("{$reason} (FRANKENPHP_REQUIRED=true).") : test()->markTestSkipped($reason);
+        }
+
+        $directory = sys_get_temp_dir().'/octane-test-'.bin2hex(random_bytes(6));
+
+        foreach (['', '/storage/logs', '/storage/framework/cache', '/storage/framework/sessions', '/storage/framework/views', '/xdg'] as $sub) {
+            mkdir($directory.$sub, 0777, true);
+        }
+
+        $server = new self($directory, self::freePort(), (string) $binary);
+        $server->writeWorkerFiles();
+
+        return $server;
+    }
+
+    public function databasePath(): string
+    {
+        return $this->directory.'/database.sqlite';
+    }
+
+    public function start(): void
+    {
+        $adminPort = self::freePort();
+
+        $this->process = new Process([
+            PHP_BINARY, 'artisan', 'octane:start', '--server=frankenphp', '--host=127.0.0.1', "--port={$this->port}",
+            "--admin-port={$adminPort}", '--workers=1', '--max-requests=500',
+            "--caddyfile={$this->directory}/Caddyfile", '--log-level=ERROR',
+        ], base_path(), $this->environment());
+        $this->process->setTimeout(null);
+        $this->process->start();
+
+        $deadline = microtime(true) + 45;
+
+        while (microtime(true) < $deadline) {
+            if (! $this->process->isRunning()) {
+                throw new RuntimeException("octane:start exited early.\n".$this->diagnostics());
+            }
+
+            $socket = @fsockopen('127.0.0.1', $this->port, $errorCode, $errorMessage, 0.2);
+
+            if ($socket !== false) {
+                fclose($socket);
+
+                return;
+            }
+
+            usleep(200_000);
+        }
+
+        throw new RuntimeException("Octane did not listen on port {$this->port} within 45 s.\n".$this->diagnostics());
+    }
+
+    public function stop(): void
+    {
+        if ($this->process?->isRunning()) {
+            // SIGTERM : Octane arrête FrankenPHP puis se termine.
+            $this->process->stop(15, SIGTERM);
+        }
+
+        $this->process = null;
+
+        if (is_dir($this->directory)) {
+            self::removeDirectory($this->directory);
+        }
+    }
+
+    /** Sortie du serveur et dernières lignes du journal Laravel, pour comprendre un échec. */
+    public function diagnostics(): string
+    {
+        $log = @file_get_contents($this->directory.'/storage/logs/laravel.log');
+
+        return 'server output: '.trim(($this->process?->getOutput() ?? '').($this->process?->getErrorOutput() ?? ''))
+            ."\nlaravel.log: ".($log === false ? '(none)' : substr($log, -2000));
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    private function environment(): array
+    {
+        return [
+            'APP_ENV' => 'testing',
+            'APP_DEBUG' => 'false',
+            'APP_HOST' => config()->string('hosts.app'),
+            'ADMIN_HOST' => (string) config('hosts.admin'),
+            'GUEST_DOMAIN' => config()->string('hosts.guest_domain'),
+            'DB_CONNECTION' => 'sqlite',
+            'DB_DATABASE' => $this->databasePath(),
+            'DB_URL' => '',
+            'CACHE_STORE' => 'array',
+            'SESSION_DRIVER' => 'array',
+            'QUEUE_CONNECTION' => 'sync',
+            'LOG_CHANNEL' => 'single',
+            'LARAVEL_STORAGE_PATH' => $this->directory.'/storage',
+            'OCTANE_SERVER' => 'frankenphp',
+            'XDG_CONFIG_HOME' => $this->directory.'/xdg',
+            'XDG_DATA_HOME' => $this->directory.'/xdg',
+            'PATH' => dirname($this->binary).PATH_SEPARATOR.(string) getenv('PATH'),
+        ];
+    }
+
+    private function writeWorkerFiles(): void
+    {
+        $original = base_path('vendor/laravel/octane/bin/frankenphp-worker.php');
+        $source = (string) file_get_contents($original);
+
+        $patched = str_replace(
+            ["require __DIR__.'/bootstrap.php'", 'new ApplicationFactory($basePath)'],
+            ["require '".dirname($original)."/bootstrap.php'", 'new \\'.TestApplicationFactory::class.'($basePath)'],
+            $source,
+            $replaced,
+        );
+
+        if ($replaced !== 2) {
+            throw new RuntimeException('vendor/laravel/octane/bin/frankenphp-worker.php changed: update OctaneServer::writeWorkerFiles().');
+        }
+
+        file_put_contents($this->directory.'/frankenphp-worker.php', $patched);
+
+        // Dérivé du stub d'Octane : HTTP seul, sans journal d'accès ; un site `:{port}` accepte n'importe quel Host.
+        file_put_contents($this->directory.'/Caddyfile', <<<CADDY
+        {
+        	{\$CADDY_GLOBAL_OPTIONS}
+        	admin {\$CADDY_SERVER_ADMIN_HOST}:{\$CADDY_SERVER_ADMIN_PORT}
+        	frankenphp {
+        		worker {
+        			file "{$this->directory}/frankenphp-worker.php"
+        			{\$CADDY_SERVER_WORKER_DIRECTIVE}
+        		}
+        	}
+        }
+
+        {\$CADDY_SERVER_SERVER_NAME} {
+        	route {
+        		root * "{$this->directory}"
+        		php_server {
+        			index frankenphp-worker.php
+        			try_files {path} frankenphp-worker.php
+        		}
+        	}
+        }
+
+        CADDY);
+    }
+
+    private static function freePort(): int
+    {
+        $socket = stream_socket_server('tcp://127.0.0.1:0', $errorCode, $errorMessage);
+
+        if ($socket === false) {
+            throw new RuntimeException("No free port: {$errorMessage}");
+        }
+
+        $port = (int) parse_url((string) stream_socket_get_name($socket, false), PHP_URL_PORT);
+        fclose($socket);
+
+        return $port;
+    }
+
+    private static function removeDirectory(string $directory): void
+    {
+        foreach (scandir($directory) ?: [] as $entry) {
+            if ($entry === '.' || $entry === '..') {
+                continue;
+            }
+
+            $path = $directory.'/'.$entry;
+            is_dir($path) && ! is_link($path) ? self::removeDirectory($path) : @unlink($path);
+        }
+
+        @rmdir($directory);
+    }
+}
