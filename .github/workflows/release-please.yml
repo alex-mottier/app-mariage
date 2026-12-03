@@ -1,0 +1,54 @@
+name: Release
+
+# release-please tient à jour une PR de release (CHANGELOG.md, version.txt) ; la merger crée le tag `vX.Y.Z` et la GitHub Release.
+# Le jeton vient d'une GitHub App dédiée : une PR ouverte avec le GITHUB_TOKEN ne déclencherait pas la CI (règle de GitHub),
+# et la PR de release ne pourrait pas passer les checks requis. Procédure de création : README, section « Releases ».
+on:
+  push:
+    branches:
+      - main
+
+# Le GITHUB_TOKEN du workflow n'a aucun droit : tout passe par le jeton de l'App (contents + pull-requests, ce dépôt seul).
+permissions: {}
+
+concurrency:
+  group: release-please
+  cancel-in-progress: false
+
+jobs:
+  release-please:
+    name: release-please
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Require the release GitHub App secrets
+        env:
+          RELEASE_APP_CLIENT_ID: ${{ secrets.RELEASE_APP_CLIENT_ID }}
+          RELEASE_APP_PRIVATE_KEY: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
+        run: |
+          # Échec explicite : jamais de repli silencieux sur le GITHUB_TOKEN (la PR de release n'aurait pas de CI).
+          missing=0
+          for name in RELEASE_APP_CLIENT_ID RELEASE_APP_PRIVATE_KEY; do
+            if [ -z "${!name}" ]; then
+              echo "::error title=Missing secret::The repository secret ${name} is not set. Create the release GitHub App and add the secrets (README, section Releases)."
+              missing=1
+            fi
+          done
+          exit "$missing"
+
+      - name: Create the GitHub App token
+        id: app-token
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ secrets.RELEASE_APP_CLIENT_ID }}
+          private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
+          # Défaut : ce dépôt seul. Droits demandés = ceux de l'App, plafonnés ici.
+          permission-contents: write
+          permission-pull-requests: write
+
+      - name: release-please
+        uses: googleapis/release-please-action@45996ed1f6d02564a971a2fa1b5860e934307cf7 # v5.0.0
+        with:
+          token: ${{ steps.app-token.outputs.token }}
+          config-file: release-please-config.json
+          manifest-file: .release-please-manifest.json
