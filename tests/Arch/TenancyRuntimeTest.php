@@ -1,0 +1,187 @@
+<?php
+
+declare(strict_types=1);
+
+use App\Support\Tenancy\WeddingJob;
+use Illuminate\Contracts\Queue\ShouldQueue;
+use Tests\Support\RuntimeRules;
+
+/*
+ * Isolation à l'exécution (S6, tâche 15). Complète tests/Arch/DomainBoundariesTest.php (frontières) ; les contournements
+ * du scope Eloquent (`DB::table`, `withoutGlobalScopes`…) sont la tâche 16.
+ *
+ * - Pest Arch : classes (use, noms qualifiés) ; lecture des jetons PHP : alias, appels de fonctions, identifiants de
+ *   conteneur (voir RuntimeRules). Les dossiers lus sont ceux de la règle.
+ */
+
+const RUNTIME_ROOT = __DIR__.'/../..';
+
+/** Dossiers où l'état doit mourir avec la requête : les domaines et le contexte de mariage. */
+const STATELESS_DIRECTORIES = ['app/Domains', 'app/Support/Tenancy'];
+
+/**
+ * Classes (ou traits, énumérations) déclarées sous un dossier de `app/`, d'après la convention PSR-4 `App\`.
+ *
+ * @return list<class-string>
+ */
+function runtimeClasses(string $directory): array
+{
+    $classes = [];
+
+    foreach (RuntimeRules::files(RUNTIME_ROOT, $directory) as $path) {
+        $class = 'App\\'.str_replace('/', '\\', substr($path, strlen('app/'), -strlen('.php')));
+
+        if (class_exists($class) || trait_exists($class) || enum_exists($class) || interface_exists($class)) {
+            $classes[] = $class;
+        }
+    }
+
+    return $classes;
+}
+
+// Une règle par classe : avec une liste, `not->toBeUsedIn()` n'échoue que si TOUTES les cibles sont utilisées (vérifié
+// en rejouant une violation). Classes nommées seulement : un espace de noms entier (`Illuminate\Cache`, `Aws`…) ferait
+// lire tout le vendor à Pest Arch (mémoire épuisée) ; les espaces de noms sont couverts par la lecture des jetons.
+foreach ([
+    'Illuminate\Support\Facades\Cache',
+    'Illuminate\Support\Facades\Storage',
+    'Illuminate\Support\Facades\File',
+    'Illuminate\Support\Facades\Redis',
+    'Illuminate\Contracts\Cache\Repository',
+    'Illuminate\Contracts\Cache\Factory',
+    'Illuminate\Contracts\Filesystem\Filesystem',
+    'Illuminate\Contracts\Filesystem\Factory',
+    'Illuminate\Filesystem\FilesystemManager',
+] as $forbidden) {
+    arch("domains do not use {$forbidden}: go through WeddingCache and WeddingFiles")
+        ->expect($forbidden)
+        ->not->toBeUsedIn('App\Domains');
+}
+
+foreach (['cache', 'storage_path'] as $helper) {
+    arch("domains do not call the {$helper}() helper")
+        ->expect($helper)
+        ->not->toBeUsedIn('App\Domains');
+}
+
+it('makes every queued job of a domain a wedding job', function (): void {
+    $notWeddingJobs = [];
+
+    foreach (runtimeClasses('app/Domains') as $class) {
+        if (is_subclass_of($class, ShouldQueue::class) && ! is_subclass_of($class, WeddingJob::class)) {
+            $notWeddingJobs[] = $class;
+        }
+    }
+
+    expect($notWeddingJobs)->toBe([]);
+});
+
+it('has no direct cache, storage or file access in the domains', function (): void {
+    $violations = [];
+
+    foreach (RuntimeRules::files(RUNTIME_ROOT, 'app/Domains') as $path) {
+        $violations = [...$violations, ...RuntimeRules::directCacheOrStorage($path, (string) file_get_contents(RUNTIME_ROOT.'/'.$path))];
+    }
+
+    expect($violations)->toBe([]);
+});
+
+it('keeps no state that outlives a request in the domains and in the wedding context', function (): void {
+    $violations = [];
+
+    foreach (STATELESS_DIRECTORIES as $directory) {
+        foreach (RuntimeRules::files(RUNTIME_ROOT, $directory) as $path) {
+            $violations = [...$violations, ...RuntimeRules::mutableState($path, (string) file_get_contents(RUNTIME_ROOT.'/'.$path))];
+        }
+    }
+
+    expect($violations)->toBe([]);
+});
+
+it('declares no static property on any class of the domains and of the wedding context, whatever its type', function (): void {
+    $statics = [];
+
+    foreach (STATELESS_DIRECTORIES as $directory) {
+        foreach (runtimeClasses($directory) as $class) {
+            // Les propriétés `static` héritées du framework (modèles Eloquent…) ne sont pas les nôtres.
+            foreach ((new ReflectionClass($class))->getProperties(ReflectionProperty::IS_STATIC) as $property) {
+                if ($property->getDeclaringClass()->getName() === $class) {
+                    $statics[] = "{$class}::\${$property->getName()}";
+                }
+            }
+        }
+    }
+
+    expect($statics)->toBe([]);
+});
+
+describe('the cache and storage rule', function (): void {
+    $violations = fn (string $code): array => RuntimeRules::directCacheOrStorage('app/Domains/Guests/Internal/Foo.php', "<?php\n{$code}\n");
+
+    it('rejects every spelling of a direct access', function (string $code) use ($violations): void {
+        expect($violations($code))->not->toBe([]);
+    })->with([
+        'facade call' => 'Cache::get("k");',
+        'facade, global alias' => '\Cache::put("k", 1);',
+        'facade, qualified' => 'Facades\Storage::disk("s3");',
+        'facade, fully qualified' => '\Illuminate\Support\Facades\Storage::get("a");',
+        'File facade' => 'File::put($p, $c);',
+        'Redis facade' => 'Redis::get("k");',
+        'use of the facade' => 'use Illuminate\Support\Facades\Cache;',
+        'use of an alias' => 'use Illuminate\Support\Facades\Storage as Disk;',
+        'use of the cache contract' => 'use Illuminate\Contracts\Cache\Repository;',
+        'use of the filesystem contract' => 'use Illuminate\Contracts\Filesystem\Filesystem;',
+        'use of Flysystem' => 'use League\Flysystem\Filesystem;',
+        'cache() helper' => '$x = cache("k");',
+        'cache() helper, fully qualified' => '$x = \cache()->get("k");',
+        'storage_path() helper' => '$p = storage_path("app");',
+        'container id' => '$c = app("cache");',
+        'container id, double quotes' => "\$c = app('filesystem.disk');",
+        'upper case' => 'CACHE::get("k");',
+    ]);
+
+    it('allows what is not a direct access', function (string $code) use ($violations): void {
+        expect($violations($code))->toBe([]);
+    })->with([
+        'the helpers' => 'use App\Support\Tenancy\WeddingCache; $cache->get("k");',
+        'a method named cache' => '$this->cache("k"); $x->cache();',
+        'a method named storage_path' => '$this->storage_path();',
+        'a function declared cache' => 'function cache() {}',
+        'a comment' => '// Cache::get("k") and cache() are forbidden',
+        'a PHPDoc' => '/** @see Illuminate\Support\Facades\Storage */ function f() {}',
+        'a string' => '$s = "Cache::get";',
+        'a class constant named Cache' => '$x = Foo::CACHE;',
+    ]);
+});
+
+describe('the static state rule', function (): void {
+    $violations = fn (string $code): array => RuntimeRules::mutableState('app/Domains/Guests/Internal/Foo.php', "<?php\n{$code}\n");
+
+    it('rejects state that outlives a request', function (string $code) use ($violations): void {
+        expect($violations($code))->not->toBe([]);
+    })->with([
+        'static property' => 'class A { public static $x; }',
+        'private static, with a default' => 'class A { private static array $cache = []; }',
+        'nullable typed static' => 'class A { protected static ?int $n = null; }',
+        'static first' => 'class A { static public string $s = ""; }',
+        'union typed static' => 'class A { public static int|string $s = 1; }',
+        'static variable in a method' => 'class A { function f() { static $memo = []; return $memo; } }',
+        'static variable in a function' => 'function f() { static $n = 0; return ++$n; }',
+        'global keyword' => 'function f() { global $config; }',
+        'trait' => 'trait T { private static $instance; }',
+        'anonymous class' => '$o = new class { public static $x; };',
+    ]);
+
+    it('allows what keeps no state', function (string $code) use ($violations): void {
+        expect($violations($code))->toBe([]);
+    })->with([
+        'class constant' => 'class A { public const array X = [1]; private const Y = "y"; }',
+        'static method' => 'class A { public static function make(): static { return new static; } }',
+        'static::' => 'class A { function f() { return static::class . static::make(); } }',
+        'new static with arguments' => 'class A { function f($x) { return new static($x); } }',
+        'return type' => 'class A { function f(): ?static { return $this; } function g(): static|null { return null; } }',
+        'static closure' => '$f = static fn ($x) => $x; $g = static function ($y) { return $y; };',
+        'instanceof static' => 'class A { function f($o) { if ($o instanceof static) { $x = 1; } } }',
+        'a comment' => '// public static $x; static $y;',
+    ]);
+});
