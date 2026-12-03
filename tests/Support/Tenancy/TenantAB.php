@@ -15,6 +15,7 @@ use JsonSerializable;
 use PHPUnit\Framework\Assert;
 use ReflectionObject;
 use Stringable;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 use Throwable;
@@ -39,6 +40,8 @@ use Throwable;
  *   contenu, donc HTML d'une page Inertia au premier chargement, props dans `data-page`, JSON).
  * - **Un nombre ne se lit pas** : une attaque qui rend un agrégat (`count`, `sum`) n'expose aucun marqueur. Utilisez
  *   `assertAggregateEquals($attack, $valeurPourA)` : la valeur doit être celle de A seul.
+ * - Une `StreamedResponse` rendue par une requête se lit par `$response->streamedContent()` (gardé, partagé avec le helper) ; une
+ *   `BinaryFileResponse` est lue dans son fichier.
  * - **HTTP** : `attackOverHttp(fn () => $this->getJson('https://alpha.…/…'))` ne pose pas de contexte (la requête le pose
  *   elle-même, par le sous-domaine ou `/w/{slug}`) ; mêmes vérifications. Exemple : `tests/Feature/Tenancy/TenantABTest.php`.
  * - `assertBlocked($attack, $exception)` : l'attaque doit lever `$exception` (obligatoire pour un oracle booléen, où
@@ -57,6 +60,9 @@ final class TenantAB
 
     /** @var list<string> */
     private array $markers = [];
+
+    /** @var array<int, string> */
+    private array $streamed = [];
 
     private function __construct(
         public readonly Wedding $a,
@@ -150,11 +156,29 @@ final class TenantAB
     /**
      * Comme `attackFromA()`, pour une attaque par requête HTTP : aucun contexte n'est posé, la requête fixe le sien.
      *
+     * La requête doit rendre une `TestResponse`. Une exception levée pendant l'attaque n'est **pas** un vert implicite :
+     * c'est un échec, sauf si le test déclare le refus attendu, par `$exception` (classe levée) ou `$expectedStatus` (403, 404,
+     * 500…, état de la réponse).
+     *
      * @param  Closure(self): mixed  $request
+     * @param  class-string<Throwable>|null  $exception
      */
-    public function attackOverHttp(Closure $request): void
+    public function attackOverHttp(Closure $request, ?int $expectedStatus = null, ?string $exception = null): void
     {
         $this->run($request, false);
+
+        if ($exception !== null) {
+            Assert::assertInstanceOf($exception, $this->thrown, 'The request was expected to throw '.$exception.'.');
+
+            return;
+        }
+
+        Assert::assertNull($this->thrown, 'The request threw '.($this->thrown === null ? '' : $this->thrown::class.': '.$this->thrown->getMessage()).': declare the expected refusal (exception or expectedStatus).');
+        Assert::assertInstanceOf(TestResponse::class, $this->returned, 'An HTTP attack must return a TestResponse.');
+
+        if ($expectedStatus !== null) {
+            Assert::assertSame($expectedStatus, $this->returned->getStatusCode(), 'Unexpected HTTP status.');
+        }
     }
 
     /**
@@ -275,7 +299,10 @@ final class TenantAB
         }
 
         if ($value instanceof TestResponse) {
-            return $this->flatten($value->baseResponse, $depth + 1, $seen);
+            // `streamedContent()` garde le contenu : le test et ce helper le lisent chacun, sans se le prendre.
+            $streamed = $value->baseResponse instanceof StreamedResponse ? $value->streamedContent() : '';
+
+            return $streamed.$this->flatten($value->baseResponse, $depth + 1, $seen);
         }
 
         if ($value instanceof Response) {
@@ -306,11 +333,27 @@ final class TenantAB
 
     private function contentOf(Response $response): string
     {
-        if ($response instanceof StreamedResponse) {
-            ob_start();
-            $response->sendContent();
+        if ($response instanceof BinaryFileResponse) {
+            $content = @file_get_contents($response->getFile()->getPathname());
 
-            return (string) ob_get_clean();
+            return $content === false ? '' : $content;
+        }
+
+        if ($response instanceof StreamedResponse) {
+            // Lue une seule fois : la sortie est gardée et rejouée si la réponse est relue (`sendContent` ne repasse pas).
+            $id = spl_object_id($response);
+
+            if (! isset($this->streamed[$id])) {
+                ob_start();
+                $response->sendContent();
+                $this->streamed[$id] = (string) ob_get_clean();
+                $captured = $this->streamed[$id];
+                $response->setCallback(static function () use ($captured): void {
+                    echo $captured;
+                });
+            }
+
+            return $this->streamed[$id];
         }
 
         return (string) $response->getContent();

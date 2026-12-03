@@ -8,6 +8,7 @@ use Illuminate\Http\Response;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Testing\TestResponse;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 use Tests\Support\Tenancy\Note;
 use Tests\Support\Tenancy\TenantAB;
@@ -75,6 +76,12 @@ it('sees a marker of B hidden in these return values', function (Closure $hide):
             return $this->secret;
         }
     },
+    'a file download' => fn () => function (string $leak): BinaryFileResponse {
+        $path = tempnam(sys_get_temp_dir(), 'ab');
+        file_put_contents($path, "export\n{$leak}\n");
+
+        return (new BinaryFileResponse($path))->deleteFileAfterSend(false);
+    },
     'a nested array of objects' => fn () => fn (string $leak) => ['a' => [new ArrayObject(['k' => $leak])]],
 ]);
 
@@ -92,6 +99,18 @@ it('checks an aggregate against the value of A alone', function (): void {
 
     expect(failureOf(fn () => $this->ab->assertAggregateEquals(fn () => DB::table('tenancy_test_notes')->count(), 1)))
         ->toContain('another wedding');
+});
+
+it('hands a streamed response to the test and to TenantAB once (m11)', function (): void {
+    $response = TestResponse::fromBaseResponse(new StreamedResponse(function (): void {
+        echo 'streamed '.test()->leak;
+    }));
+
+    expect(failureOf(fn () => $this->ab->attackFromA(function () use ($response) {
+        $response->streamedContent(); // le test lit d'abord
+
+        return $response;
+    })))->toContain('leaked')->and($response->streamedContent())->toContain('streamed');
 });
 
 describe('over HTTP (the example to copy for a security PR)', function (): void {
@@ -124,6 +143,21 @@ describe('over HTTP (the example to copy for a security PR)', function (): void 
 
         expect($this->ab->returned->getStatusCode())->toBe(404)
             ->and(app(WeddingContext::class)->has())->toBeFalse();
+    });
+
+    it('is not green when the request throws instead of answering (A10)', function (): void {
+        $host = 'https://alpha.'.config('hosts.guest_domain');
+        Route::middleware(['web', 'wedding.guest'])->domain('{slug}.'.config('hosts.guest_domain'))->get('/_test/boom', fn () => throw new RuntimeException('boom'));
+
+        expect(failureOf(fn () => $this->ab->attackOverHttp(fn () => $this->withoutExceptionHandling()->getJson("{$host}/_test/boom"))))->toContain('threw');
+
+        // Le refus attendu se déclare : une exception précise, ou un statut.
+        $this->ab->attackOverHttp(fn () => $this->withoutExceptionHandling()->getJson("{$host}/_test/boom"), exception: RuntimeException::class);
+        $this->ab->attackOverHttp(fn () => $this->withExceptionHandling()->getJson("{$host}/_test/boom"), expectedStatus: 500);
+    });
+
+    it('is not green when the request does not return a response (A10)', function (): void {
+        expect(failureOf(fn () => $this->ab->attackOverHttp(fn () => null)))->toContain('TestResponse');
     });
 
     it('turns red when a route leaks the row of B', function (): void {
