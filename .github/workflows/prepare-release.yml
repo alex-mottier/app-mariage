@@ -172,8 +172,8 @@ jobs:
           [ -n "$files" ] || fail "the PR lists no changed file."
           while IFS= read -r file; do
             case "$file" in
-              CHANGELOG.md | version.txt | .release-please-manifest.json) ;;
-              *) fail "the PR changes '${file}': only CHANGELOG.md, version.txt and .release-please-manifest.json are allowed." ;;
+              CHANGELOG.md | .release-please-manifest.json) ;;
+              *) fail "the PR changes '${file}': only CHANGELOG.md and .release-please-manifest.json are allowed." ;;
             esac
           done <<< "$files"
           head_sha=$(jq -r .head.sha <<< "$pr")
@@ -227,7 +227,7 @@ jobs:
               echo
             fi
             echo 'Before merging:'
-            echo '1. Read the diff of `CHANGELOG.md` and `version.txt` (every line comes from a PR title) and check that the commits are only squashes from `develop` plus the release commit.'
+            echo '1. Read the diff of `CHANGELOG.md` and `.release-please-manifest.json` (every line comes from a PR title) and check that the commits are only squashes from `develop` plus the release commit.'
             echo '2. Wait for the checks, then merge with **Merge commit** (never squash).'
             echo
             echo 'Merging publishes the tag `vX.Y.Z` and the GitHub Release, then opens the back-merge PR into `develop`.'
