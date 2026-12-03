@@ -82,7 +82,7 @@ RUN composer dump-autoload --optimize --no-scripts
 # Sans Composer, pnpm ni sources front ; seulement ce que l'application exécute. Le healthcheck est porté par
 # Compose (local) ou par le déploiement (JD) : curl sur /up depuis le conteneur app.
 FROM base AS prod
-ENV APP_ENV=production APP_DEBUG=false PHP_OPCACHE_VALIDATE_TIMESTAMPS=0
+ENV APP_ENV=production APP_DEBUG=false PHP_OPCACHE_VALIDATE_TIMESTAMPS=0 IMAGE_TARGET=prod
 COPY --chown=www-data artisan composer.json ./
 COPY --chown=www-data app ./app
 COPY --chown=www-data bootstrap ./bootstrap

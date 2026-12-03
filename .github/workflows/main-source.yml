@@ -1,0 +1,66 @@
+name: PR source branch
+
+# `main` = prod : il ne reçoit que des releases (`release/*`) et des hotfix (`hotfix/*`), jamais une branche de tâche.
+# Le nom du job (`main-source`) est un check requis par les rulesets `develop` et `main` : ne pas le renommer à la légère.
+# Pour une PR vers `develop`, le job réussit sans rien contrôler : un check requis doit toujours produire un résultat.
+# `synchronize` et `edited` : le check se rattache au dernier commit et se relance si la base de la PR change.
+on:
+  pull_request:
+    types: [opened, edited, synchronize, reopened]
+    branches:
+      - develop
+      - main
+
+# Lecture seule du dépôt (comparaison de branches pour l'avertissement), aucun checkout, aucun secret.
+permissions:
+  contents: read
+
+concurrency:
+  group: main-source-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  main-source:
+    name: main-source
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    steps:
+      - name: Only release and hotfix branches may target main
+        env:
+          # Noms de branche = saisie libre : passés par l'environnement, jamais interpolés dans le script.
+          BASE_REF: ${{ github.base_ref }}
+          HEAD_REF: ${{ github.head_ref }}
+          HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
+          REPO: ${{ github.repository }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          if [ "$BASE_REF" != "main" ]; then
+            echo "Base is not main: nothing to check."
+            exit 0
+          fi
+          # La branche de release-please (`release-please--branches--main`) est acceptée pour le repli « release-please sur main » (README).
+          if [ "$HEAD_REPO" = "$REPO" ]; then
+            case "$HEAD_REF" in
+              release/* | hotfix/* | release-please--branches--main)
+                echo "Source branch accepted for main."
+                # Fenêtre de release : un commit fusionné dans develop après « Prepare release » n'est dans aucune release
+                # (la release suivante part du tag). Simple avertissement, le check reste vert.
+                if [[ "$HEAD_REF" =~ ^release/[A-Za-z0-9._-]+$ ]]; then
+                  # Les noms de branche contiennent un « / » : accepté tel quel par l'API (vérifié sur compare/chore/releases...develop).
+                  ahead=$(gh api "repos/${REPO}/compare/${HEAD_REF}...develop" --jq .ahead_by 2>/dev/null) || ahead=""
+                  if ! [[ "$ahead" =~ ^[0-9]+$ ]]; then
+                    echo "::warning title=Compare failed::Could not compare ${HEAD_REF} with develop: the develop-moved warning is unavailable. Check by hand that nothing was merged into develop after the release branch was cut."
+                  elif [ "$ahead" -gt 0 ]; then
+                    echo "::warning title=develop moved::develop has ${ahead} commit(s) that this release does not contain. They will be missing from the changelog and the next version. Close this PR, delete the release branch and run Prepare release again, or accept the gap."
+                  fi
+                fi
+                exit 0
+                ;;
+            esac
+          fi
+          {
+            echo "::error title=Wrong source branch::main (production) only accepts PRs from release/*, hotfix/* or release-please--branches--main in this repository. Task PRs target develop."
+            echo "To release: run the \"Prepare release\" workflow. To fix a task PR opened against main: change its base to develop."
+          } >&2
+          exit 1
