@@ -154,7 +154,7 @@ describe('the wedding bound of a pivot survives an or from the caller (B4)', fun
     })->with([['tags', 'tenancy_test_note_tag'], ['labels', 'tenancy_test_note_label']]);
 
     it('does not update the pivot of B through newPivotQuery()->orWhere()->update()', function (): void {
-        $this->ab->attackFromA(fn () => $this->noteA->labels()->newPivotQuery()->orWhere('note_id', '!=', $this->noteA->id)->update(['label_id' => 'x']));
+        $this->ab->attackFromA(fn () => $this->noteA->labels()->newPivotQuery()->orWhere('note_id', '!=', $this->noteA->id)->update(['label_id' => '01a23d35-0000-7000-8000-000000000000']));
 
         expect(DB::table('tenancy_test_note_label')->where('wedding_id', $this->ab->b->id)->value('label_id'))->toBe($this->label->id);
     });
