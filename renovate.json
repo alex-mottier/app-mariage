@@ -14,7 +14,9 @@
     "platformAutomerge": false,
     "prConcurrentLimit": 6,
     "prHourlyLimit": 4,
-    "dependencyDashboard": true,
+    "dependencyDashboard": {
+        "enabled": true
+    },
     "labels": ["dependencies"],
     "lockFileMaintenance": {
         "enabled": true,
