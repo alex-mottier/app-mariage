@@ -13,7 +13,8 @@ use Illuminate\Support\Str;
  * Contrat du disque `s3` (ADR 006) : Flysystem + AWS SDK contre le vrai stockage S3 de la pile
  * (SeaweedFS en local), puis un jour contre un bucket Infomaniak jetable.
  *
- * Ces tests sont sautés si le stockage n'est pas configuré ou pas joignable (CI GitHub, Herd, SQLite seul).
+ * Ces tests sont sautés si le stockage n'est pas configuré ou pas joignable (Herd, poste sans la pile Docker),
+ * SAUF si S3_REQUIRED=true (posé par la CI GitHub et par make test) : un S3 absent est alors un échec, jamais un saut.
  * Garde-fou : s'il est joignable mais que AWS_BUCKET ne finit pas par `-test`, ils ÉCHOUENT sans rien écrire
  * (jamais de test dans le bucket de développement ; `make test` impose `<bucket>-test`).
  * Ils écrivent sous un préfixe unique `contract-tests/<uuid>/` et nettoient après eux ;
@@ -23,10 +24,14 @@ use Illuminate\Support\Str;
 
 beforeEach(function (): void {
     $config = config('filesystems.disks.s3');
+    $s3Required = filter_var(env('S3_REQUIRED', false), FILTER_VALIDATE_BOOLEAN);
+    $unavailable = fn (string $reason) => $s3Required
+        ? $this->fail("{$reason} (S3_REQUIRED=true: the S3 contract tests must run, not be skipped).")
+        : $this->markTestSkipped($reason);
 
     foreach (['key', 'secret', 'bucket', 'endpoint'] as $required) {
         if (blank($config[$required] ?? null)) {
-            $this->markTestSkipped("S3 storage not configured (missing disk option [{$required}]).");
+            $unavailable("S3 storage not configured (missing disk option [{$required}])");
         }
     }
 
@@ -35,7 +40,7 @@ beforeEach(function (): void {
     $socket = @fsockopen((string) ($endpoint['host'] ?? ''), (int) $port, $errorCode, $errorMessage, 1.0);
 
     if ($socket === false) {
-        $this->markTestSkipped("S3 storage unreachable at {$config['endpoint']} ({$errorMessage}).");
+        $unavailable("S3 storage unreachable at {$config['endpoint']} ({$errorMessage})");
     }
 
     fclose($socket);

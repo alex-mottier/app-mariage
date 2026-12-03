@@ -1,0 +1,218 @@
+name: CI
+
+# Les noms des jobs (clé `name:`) sont les checks « required » du ruleset `main` : ne pas les renommer à la légère.
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+  schedule:
+    # Hebdomadaire : de nouvelles CVE apparaissent sans nouveau commit (audits, Trivy).
+    - cron: '17 5 * * 1'
+  # Relance à la main sur n'importe quelle branche, sans PR (exige le droit d'écriture ; n'ajoute aucun droit au workflow).
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+jobs:
+  lint:
+    name: lint
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - name: Exact versions only (S18)
+        run: pnpm versions:check
+      - name: Pint
+        run: composer lint:check
+      - name: Vite+ (oxlint and oxfmt)
+        run: pnpm check
+
+  types:
+    name: types
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - name: Larastan
+        run: composer types:check
+      - name: TypeScript
+        run: pnpm types:check
+      - name: Generated types are up to date
+        run: composer types:fresh
+
+  tests:
+    name: tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      # Le garde-fou de tests/TestCase.php exige une base dont le nom finit par _test.
+      DB_CONNECTION: pgsql
+      DB_HOST: 127.0.0.1
+      DB_PORT: '5433'
+      DB_DATABASE: app_mariage_test
+      AWS_ENDPOINT: http://127.0.0.1:8333
+      AWS_BUCKET: app-mariage-local
+      AWS_USE_PATH_STYLE_ENDPOINT: 'true'
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+        with:
+          build: 'true'
+
+      - name: Start PostgreSQL 19 and SeaweedFS (compose.yaml, same images and digests as local)
+        run: |
+          cp .env.docker.example .env.docker
+          # Seuls ces identifiants fictifs de la pile locale sont repris (les autres variables écraseraient phpunit.xml).
+          grep -E '^(DB_USERNAME|DB_PASSWORD|AWS_ACCESS_KEY_ID|AWS_SECRET_ACCESS_KEY|AWS_DEFAULT_REGION)=' .env.docker >> "$GITHUB_ENV"
+          # DB_DATABASE (job env) l'emporte sur .env.docker : Postgres crée directement app_mariage_test.
+          # Le service s3 crée les buckets app-mariage-local et app-mariage-local-test.
+          docker compose --env-file .env.docker up -d --wait --wait-timeout 120 postgres s3
+          docker compose --env-file .env.docker ps
+
+      - name: Pest (PostgreSQL 19, S3 required)
+        env:
+          AWS_BUCKET: app-mariage-local-test
+          # Le test S3 échoue au lieu de sauter, versioning compris (ADR 006).
+          S3_REQUIRED: 'true'
+          S3_REQUIRE_VERSIONING: 'true'
+        run: php artisan test --compact
+
+      - name: Service logs on failure
+        if: failure()
+        run: docker compose --env-file .env.docker logs --tail=80 postgres s3
+
+  bundle-budget:
+    name: bundle-budget
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+        with:
+          build: 'true'
+      - name: Bundle budget (bundle-budget.json)
+        run: pnpm budget:check
+
+  audit:
+    name: audit
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - name: composer audit
+        run: composer audit --locked
+      - name: pnpm audit
+        run: pnpm audit
+
+  gitleaks:
+    name: gitleaks
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      # Binaire officiel, version et SHA-256 épinglés (gitleaks-action ne scanne que les commits de la PR).
+      GITLEAKS_VERSION: 8.30.1
+      GITLEAKS_SHA256: 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb
+    steps:
+      - name: Checkout (full history)
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Install gitleaks
+        run: |
+          curl -fsSL -o gitleaks.tar.gz "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          echo "${GITLEAKS_SHA256}  gitleaks.tar.gz" | sha256sum --check --strict
+          mkdir -p "${RUNNER_TEMP}/gitleaks"
+          tar -xzf gitleaks.tar.gz -C "${RUNNER_TEMP}/gitleaks" gitleaks
+          echo "${RUNNER_TEMP}/gitleaks" >> "$GITHUB_PATH"
+          rm gitleaks.tar.gz
+      - name: Scan the whole git history
+        run: gitleaks git --redact --no-banner --verbose --log-opts="--all" .
+
+  image:
+    name: image
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Setup Buildx
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+        with:
+          # Image BuildKit épinglée par digest (mise à jour à la main avec setup-buildx : Renovate ne la voit pas).
+          driver-opts: image=moby/buildkit:v0.35.1@sha256:baf6138eb8c37644800c7c913fba051e840ebb9ba13eaf92d92ef9a1712d0b4c
+      - name: Build the production image (target prod)
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          target: prod
+          push: false
+          cache-from: type=gha,scope=image-prod
+          cache-to: type=gha,scope=image-prod,mode=max
+
+  trivy:
+    name: trivy
+    needs: image
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      # Binaire officiel, version et SHA-256 épinglés (pas d'action : les tags de trivy-action ont été réécrits en mars 2026).
+      TRIVY_VERSION: 0.77.0
+      TRIVY_SHA256: c9504e6ff8184b91e8e7266c84ad8538f76347f1e5488e07cb083855883cd9a6
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Setup Buildx
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+        with:
+          # Image BuildKit épinglée par digest (mise à jour à la main avec setup-buildx : Renovate ne la voit pas).
+          driver-opts: image=moby/buildkit:v0.35.1@sha256:baf6138eb8c37644800c7c913fba051e840ebb9ba13eaf92d92ef9a1712d0b4c
+      - name: Build the production image (from the cache of the image job)
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          target: prod
+          load: true
+          tags: app-mariage:ci
+          cache-from: type=gha,scope=image-prod
+      - name: Install Trivy
+        run: |
+          curl -fsSL -o trivy.tar.gz "https://github.com/aquasecurity/trivy/releases/download/v${TRIVY_VERSION}/trivy_${TRIVY_VERSION}_Linux-64bit.tar.gz"
+          echo "${TRIVY_SHA256}  trivy.tar.gz" | sha256sum --check --strict
+          mkdir -p "${RUNNER_TEMP}/trivy"
+          tar -xzf trivy.tar.gz -C "${RUNNER_TEMP}/trivy" trivy
+          echo "${RUNNER_TEMP}/trivy" >> "$GITHUB_PATH"
+          rm trivy.tar.gz
+      - name: Scan the image (CRITICAL and HIGH with an available fix fail the job)
+        run: |
+          trivy image --no-progress --disable-telemetry --skip-version-check \
+            --scanners vuln,secret --severity CRITICAL,HIGH \
+            --ignore-unfixed --ignorefile .trivyignore --exit-code 1 app-mariage:ci

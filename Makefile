@@ -58,7 +58,7 @@ shell: ## Shell dans le conteneur app
 TEST_ENV_COMMON := -e APP_ENV=testing -e DB_URL= -e CACHE_STORE=array -e SESSION_DRIVER=array \
 	-e QUEUE_CONNECTION=sync -e MAIL_MAILER=array -e BROADCAST_CONNECTION=null -e BCRYPT_ROUNDS=4 \
 	-e APP_MAINTENANCE_DRIVER=file -e AWS_BUCKET=$(AWS_BUCKET)-test \
-	-e S3_REQUIRE_VERSIONING=true
+	-e S3_REQUIRE_VERSIONING=true -e S3_REQUIRED=true
 TEST_ENV := $(TEST_ENV_COMMON) -e DB_CONNECTION=sqlite -e DB_DATABASE=:memory:
 # Les tests S3 utilisent le bucket `<AWS_BUCKET>-test` (créé par le service s3), jamais le bucket de développement.
 # Base dédiée aux tests Postgres : le garde-fou de tests/TestCase.php exige un nom en _test.

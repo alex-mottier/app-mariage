@@ -1,0 +1,2 @@
+# Exceptions Trivy, une par ligne : identifiant CVE + commentaire de justification (qui, pourquoi, revue avant le ...).
+# Vide : aucune exception. Le scan ne retient que les CRITICAL et HIGH ayant un correctif disponible (--ignore-unfixed).

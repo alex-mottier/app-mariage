@@ -1,4 +1,4 @@
-# syntax=docker/dockerfile:1
+# syntax=docker/dockerfile:1.29.0@sha256:572cebbc2b15e6f84c077742952674889cb63cd5e9b80abdffcbe587b6f19183
 # Image unique pour app, worker et ssr (ADR 004). Cibles : dev (local) et prod (JD).
 # Images de base épinglées par tag ET digest (reproductible) ; Renovate les mettra à jour (tâche 6).
 
@@ -17,7 +17,12 @@ FROM ${FRANKENPHP_IMAGE} AS base
 ENV PHP_OPCACHE_VALIDATE_TIMESTAMPS=1 \
     VITE_HOT_FILE=/tmp/vite-hot-disabled
 
-RUN install-php-extensions pdo_pgsql pcntl intl zip bcmath gd opcache \
+# Correctif de sécurité Debian pas encore dans l'image de base au 2026-12-03 (Trivy, CVE-2026-124851 sur libzstd1 : HIGH,
+# corrigé en 1.5.7+dfsg-1+deb13u1). Sans effet une fois l'image de base mise à jour : À RETIRER à la prochaine PR Renovate
+# « docker base images » (vérifier avec `dpkg -s libzstd1` dans l'image de base).
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends --only-upgrade libzstd1 \
+    && install-php-extensions pdo_pgsql pcntl intl zip bcmath gd opcache \
     && rm -rf /var/lib/apt/lists/*
 
 # Node : binaire seul (le serveur SSR n'a besoin de rien d'autre). Pas de npm/pnpm/composer dans l'image prod.

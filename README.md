@@ -35,7 +35,7 @@ make help      # toutes les cibles : logs, shell, reload, build, deps, job-test,
 - **Job de test** : `make job-test` envoie un job (`app:queue-smoke-test`) et affiche la ligne de log émise par le conteneur `worker`.
 - **Journaux** : `make logs` (ou `make logs s=worker`). Le proxy ne journalise jamais `/i/*`, ni les query strings, `Referer` ou cookies (S2). Rotation Docker : 5 fichiers de 10 Mo.
 - **Secrets** : `.env.docker` est ignoré par git ; il ne contient que des valeurs de développement fictives. Le `.env` de Laravel n'est pas lu par Docker (masqué dans le conteneur).
-- **Images** : épinglées par tag précis et digest (FrankenPHP 1.14.0 / PHP 8.5, Node 26 LTS, Postgres 19.0, Mailpit 1.34.1, Composer 2.11.3). Le stockage S3 local est **SeaweedFS 4.56** (image officielle `chrislusf/seaweedfs`, service `s3`) : MinIO n'a plus d'image officielle ni de correctifs (ADR 006). Les buckets `app-mariage-local` et `app-mariage-local-test` (tests) sont créés au démarrage et restent privés ; la télémétrie est coupée. `make test` et `make test-pg` exécutent le test de contrat `tests/Feature/Storage/S3StorageTest.php` contre ce service (bucket `-test`) ; il est sauté tout seul si le S3 est injoignable (CI GitHub, Herd).
+- **Images** : épinglées par tag précis et digest (FrankenPHP 1.14.0 / PHP 8.5, Node 26 LTS, Postgres 19.0, Mailpit 1.34.1, Composer 2.11.3). Le stockage S3 local est **SeaweedFS 4.56** (image officielle `chrislusf/seaweedfs`, service `s3`) : MinIO n'a plus d'image officielle ni de correctifs (ADR 006). Les buckets `app-mariage-local` et `app-mariage-local-test` (tests) sont créés au démarrage et restent privés ; la télémétrie est coupée. `make test` et `make test-pg` exécutent le test de contrat `tests/Feature/Storage/S3StorageTest.php` contre ce service (bucket `-test`) ; il est sauté tout seul si le S3 est injoignable (Herd, poste sans la pile) sauf si `S3_REQUIRED=true` (`make test`, `make test-pg` et la CI, voir « CI »).
 
 ### Sans Docker (Herd ou serveur PHP local)
 
@@ -65,9 +65,36 @@ Rien n'a été créé sur GitHub par l'agent.
     Puis ouvrir la PR `chore/bootstrap` → `main` et la merger.
 3. Protéger `main` : Settings > Branches > Add branch ruleset (ou « Branch protection rule ») sur `main` :
     - Require a pull request before merging (approvals : 0 suffit en solo) ;
-    - Require status checks to pass (ajouter les checks de la CI une fois la tâche 6 faite) ;
+    - Require status checks to pass : `lint`, `types`, `tests`, `bundle-budget`, `audit`, `gitleaks`, `image`, `trivy` (voir « CI » plus bas) ;
     - Block force pushes, restrict deletions ;
     - cocher « Do not allow bypassing » (inclut les admins) pour que le push direct soit refusé aussi pour Alex.
 4. Vérifier : `git push origin main` depuis un clone doit être refusé.
 
 Note : la protection par ruleset sur un dépôt privé exige GitHub Pro/Team ; sinon, passer le dépôt en public (aucun secret dans l'historique) ou utiliser le plan adéquat.
+
+## CI (GitHub Actions)
+
+Workflow `.github/workflows/ci.yml` (déclenché sur PR, push sur `main`, tous les lundis et à la main). Chaque job est un check ; leurs noms sont ceux du ruleset `main` :
+
+| Check           | Contenu                                                                                                                                                                                          |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `lint`          | Pint (`composer lint:check`), Vite+ (`pnpm check`)                                                                                                                                               |
+| `types`         | Larastan niveau 9, `tsc` (`pnpm types:check`), types générés à jour (`composer types:fresh`)                                                                                                     |
+| `tests`         | Pest sur **PostgreSQL 19** (base `app_mariage_test`) et **SeaweedFS** (bucket `app-mariage-local-test`) démarrés depuis `compose.yaml` ; le test S3 est **requis** (`S3_REQUIRED=true`, ADR 006) |
+| `bundle-budget` | `pnpm build` puis `pnpm budget:check` : poids gzip des entrées Vite contre `bundle-budget.json`                                                                                                  |
+| `audit`         | `composer audit --locked`, `pnpm audit`                                                                                                                                                          |
+| `gitleaks`      | binaire officiel (version et SHA-256 épinglés) sur tout l'historique git                                                                                                                         |
+| `image`         | build de l'image prod (Buildx, cache GitHub)                                                                                                                                                     |
+| `trivy`         | Trivy (binaire épinglé) sur l'image prod : échec sur CRITICAL et HIGH ayant un correctif ; exceptions justifiées dans `.trivyignore`                                                             |
+
+- Aucun secret : les identifiants de la CI sont les valeurs fictives de `.env.docker.example`. Permissions `contents: read`, actions épinglées par SHA, pas de `pull_request_target`.
+- Relancer sans PR : `gh workflow run ci.yml --ref <branche>` (le workflow doit exister sur `main`).
+- Budget de poids : seuils dans `bundle-budget.json` (en kB gzip) : entrée seule, total (statiques et dynamiques, pages comprises), page la plus lourde, CSS. L'entrée invité `resources/js/guest.tsx` y est déjà déclarée (optionnelle) ; la tâche 12 la crée et fixe son vrai seuil.
+- Dépendances (S18) : versions exactes (le job `lint` refuse toute contrainte `^`, `~`, etc. : `pnpm versions:check`). pnpm 12 ne lit plus `ignore-scripts` ni `save-exact` dans `.npmrc` : `saveExact`, `ignoreScripts` et `strictDepBuilds` sont dans `pnpm-workspace.yaml`, avec la liste blanche des scripts d'installation (`allowBuilds`, vide). Composer : `composer require` écrit un `^`, à corriger à la main (le contrôle échouera sinon). Renovate (`renovate.json`) propose les mises à jour (regroupées, digests, pnpm en deux endroits, pas d'automerge) ; Dependabot (fichier) n'est pas utilisé. **À activer par Alex** : les alertes de sécurité Dependabot du dépôt.
+- Cron hebdomadaire : GitHub le désactive après 60 jours sans activité (réactiver à la main) ; un cron rouge n'avertit que par courriel.
+- Mise à jour de gitleaks ou Trivy (binaires téléchargés par la CI) :
+    1. attendre au moins 3 jours après la publication (`minimumReleaseAge`) et lire les advisories du projet ;
+    2. vérifier que la release est immuable (`gh api repos/<propriétaire>/<dépôt>/releases/tags/<tag> --jq .immutable` doit répondre `true` ; Trivy l'est, gitleaks non) ;
+    3. changer la version **et** le SHA-256 dans `ci.yml` (`gh api repos/<propriétaire>/<dépôt>/releases/tags/<tag> --jq '.assets[] | .name + " " + .digest'`) ; ce digest vient de la même release, il ne protège pas d'une release malveillante (cas de Trivy 0.69.4 en mars 2026) ;
+    4. pour Trivy, vérifier la signature une fois, à la main : télécharger l'archive et son bundle `.sigstore.json` depuis la release, puis `cosign verify-blob --bundle <fichier>.sigstore.json --certificate-identity-regexp '^https://github.com/aquasecurity/trivy/' --certificate-oidc-issuer https://token.actions.githubusercontent.com <archive>` (identité exacte à relire dans la doc de Trivy avant usage) ;
+    5. autres épingles manuelles (Renovate ne les voit pas) : l'image BuildKit (`driver-opts` de `setup-buildx-action`) et le frontend `# syntax=` du Dockerfile.

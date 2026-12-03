@@ -1,0 +1,5 @@
+# Faux positifs de la règle generic-api-key (aucun secret). Une exception par ligne : empreinte fournie par gitleaks.
+# 1. Liste de noms de frameworks dans l'ADR 001 (ligne 25), commit d'origine.
+228a63b0840d8ae2cdd1cec3d3d65d0363fea2c1:docs/adr/001-stack.md:generic-api-key:25
+# 2. Ce fichier lui-même, à sa création (le commentaire citait la ligne ci-dessus).
+c661f9926e4903588ecb5bd88ab56483d4f4a31d:.gitleaksignore:generic-api-key:2
