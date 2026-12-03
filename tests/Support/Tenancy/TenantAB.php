@@ -158,7 +158,7 @@ final class TenantAB
      *
      * La requête doit rendre une `TestResponse`. Une exception levée pendant l'attaque n'est **pas** un vert implicite :
      * c'est un échec, sauf si le test déclare le refus attendu, par `$exception` (classe levée) ou `$expectedStatus` (403, 404,
-     * 500…, état de la réponse).
+     * 500…, état de la réponse). Sans `$expectedStatus`, seul un 2xx passe : une redirection se déclare aussi.
      *
      * @param  Closure(self): mixed  $request
      * @param  class-string<Throwable>|null  $exception
@@ -178,7 +178,13 @@ final class TenantAB
 
         if ($expectedStatus !== null) {
             Assert::assertSame($expectedStatus, $this->returned->getStatusCode(), 'Unexpected HTTP status.');
+
+            return;
         }
+
+        // Sans état attendu, seul un 2xx est un succès : une redirection (vers le login par exemple) ou une erreur n'est pas
+        // un vert implicite, elle se déclare (`expectedStatus: 302`).
+        Assert::assertTrue($this->returned->isSuccessful(), 'Unexpected HTTP status '.$this->returned->getStatusCode().': declare the expected one (expectedStatus: …).');
     }
 
     /**

@@ -139,7 +139,7 @@ describe('over HTTP (the example to copy for a security PR)', function (): void 
     it('does not serve a row of B on the sub-domain of A', function (): void {
         $host = 'https://alpha.'.config('hosts.guest_domain');
 
-        $this->ab->attackOverHttp(fn () => $this->getJson("{$host}/_test/notes/{$this->noteB->id}"));
+        $this->ab->attackOverHttp(fn () => $this->getJson("{$host}/_test/notes/{$this->noteB->id}"), expectedStatus: 404);
 
         expect($this->ab->returned->getStatusCode())->toBe(404)
             ->and(app(WeddingContext::class)->has())->toBeFalse();
@@ -154,6 +154,16 @@ describe('over HTTP (the example to copy for a security PR)', function (): void 
         // Le refus attendu se déclare : une exception précise, ou un statut.
         $this->ab->attackOverHttp(fn () => $this->withoutExceptionHandling()->getJson("{$host}/_test/boom"), exception: RuntimeException::class);
         $this->ab->attackOverHttp(fn () => $this->withExceptionHandling()->getJson("{$host}/_test/boom"), expectedStatus: 500);
+    });
+
+    it('does not take a redirect or an error for a success (m14)', function (): void {
+        $host = 'https://alpha.'.config('hosts.guest_domain');
+        Route::middleware(['web', 'wedding.guest'])->domain('{slug}.'.config('hosts.guest_domain'))->get('/_test/go', fn () => redirect('/login'));
+
+        expect(failureOf(fn () => $this->ab->attackOverHttp(fn () => $this->get("{$host}/_test/go"))))->toContain('declare the expected one')
+            ->and(failureOf(fn () => $this->ab->attackOverHttp(fn () => $this->getJson("{$host}/_test/notes/{$this->noteB->id}"))))->toContain('declare the expected one');
+
+        $this->ab->attackOverHttp(fn () => $this->get("{$host}/_test/go"), expectedStatus: 302);
     });
 
     it('is not green when the request does not return a response (A10)', function (): void {
