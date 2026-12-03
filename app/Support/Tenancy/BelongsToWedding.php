@@ -8,6 +8,8 @@ use App\Domains\Core\Internal\Wedding;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Database\Eloquent\Relations\Pivot;
 use Illuminate\Database\Query\Builder as QueryBuilder;
 use LogicException;
 
@@ -99,6 +101,34 @@ trait BelongsToWedding
         $connection = $this->getConnection();
 
         return new WeddingQueryBuilder($connection, $connection->getQueryGrammar(), $connection->getPostProcessor());
+    }
+
+    /**
+     * `belongsToMany` : pivot ordinaire ou pivot de mariage, voir `WeddingBelongsToMany`.
+     *
+     * @param  Builder<Model>  $query
+     * @param  string|class-string<Model>  $table
+     * @param  string  $foreignPivotKey
+     * @param  string  $relatedPivotKey
+     * @param  string  $parentKey
+     * @param  string  $relatedKey
+     * @param  string|null  $relationName
+     * @return BelongsToMany<Model, Model, Pivot>
+     */
+    protected function newBelongsToMany(
+        Builder $query,
+        Model $parent,
+        $table,
+        $foreignPivotKey,
+        $relatedPivotKey,
+        $parentKey,
+        $relatedKey,
+        $relationName = null,
+    ) {
+        /** @var WeddingBelongsToMany<Model, Model> $relation */
+        $relation = new WeddingBelongsToMany($query, $parent, $table, $foreignPivotKey, $relatedPivotKey, $parentKey, $relatedKey, $relationName);
+
+        return $relation;
     }
 
     /**
