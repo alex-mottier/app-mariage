@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Support\Tenancy;
 
+use Illuminate\Database\Connection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\Pivot;
@@ -53,15 +54,15 @@ class WeddingBelongsToMany extends BelongsToMany
 
     public function newPivotStatement()
     {
-        // Toujours une requête de base de mariage, même si le modèle lié est global : elle borne les écritures du pivot.
-        $statement = $this->parent->newModelQuery()->getQuery()->newQuery()->from($this->table);
+        $connection = $this->parent->newModelQuery()->getQuery()->getConnection();
 
-        if ($this->pivotIsWeddingTable() && $statement instanceof WeddingQueryBuilder) {
-            // Borne posée à l'exécution, autour des conditions de l'appelant (`newPivotQuery()->orWhere()` y reste enfermé).
-            $statement->pinToWedding($this->table.'.wedding_id');
+        if ($this->pivotIsWeddingTable() && $connection instanceof Connection) {
+            // Borne donnée à la construction : compilée avec la requête, quelles que soient les conditions de l'appelant.
+            return (new WeddingPivotQueryBuilder($connection, $connection->getQueryGrammar(), $connection->getPostProcessor(), $this->table.'.wedding_id'))->from($this->table);
         }
 
-        return $statement;
+        // Toujours une requête de base de mariage, même si le modèle lié est global : elle borne les écritures du pivot.
+        return $this->parent->newModelQuery()->getQuery()->newQuery()->from($this->table);
     }
 
     private function pivotIsWeddingTable(): bool

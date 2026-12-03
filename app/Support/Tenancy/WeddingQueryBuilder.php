@@ -11,7 +11,6 @@ use Illuminate\Database\Query\Builder;
 use Illuminate\Database\Query\Expression;
 use Illuminate\Database\Query\JoinClause;
 use Illuminate\Support\Collection;
-use Illuminate\Support\LazyCollection;
 
 /**
  * Requête de base (SQL) des modèles `BelongsToWedding` : dernier rempart de l'isolation (S5), sous le builder Eloquent.
@@ -35,8 +34,11 @@ class WeddingQueryBuilder extends Builder
 {
     private bool $weddingScoped = false;
 
-    /** Colonne `wedding_id` imposée à l'exécution autour des conditions de l'appelant (requête du pivot de mariage). */
-    private ?string $pinnedColumn = null;
+    /**
+     * Colonne `wedding_id` que la requête du pivot de mariage impose **à la compilation** (`WeddingPivotQueryBuilder` seul la
+     * pose, par son constructeur ; aucune méthode publique ne la fixe ni ne la change).
+     */
+    protected ?string $pinnedColumn = null;
 
     /** Posé quand le scope du mariage fait partie de la requête (ou que le modèle écrit sa propre ligne). */
     public function markScoped(): void
@@ -45,51 +47,46 @@ class WeddingQueryBuilder extends Builder
     }
 
     /**
-     * Borne la requête au mariage du contexte **à l'exécution** : toutes les conditions de l'appelant (y compris un `or`)
-     * sont mises dans un groupe, puis `and <colonne> = <mariage>`. Les conditions ne sont pas modifiées durablement :
-     * un `orWhere` ajouté après une première exécution reste enfermé à la suivante.
+     * La requête **telle qu'elle sera compilée** : toutes les conditions de l'appelant (y compris un `or`) dans un groupe,
+     * puis `and <colonne> = <mariage du contexte>`. C'est un clone libéré de la borne : l'original garde la sienne, et un
+     * `orWhere` ajouté après coup reste enfermé à la compilation suivante. Utilisé par `toSql()` et `getBindings()` (donc
+     * `get`, `first`, `cursor`, `lazy`, `chunk`, les sous-requêtes `whereIn`, `addSelect`, `union`…), par `exists`,
+     * `update` et `delete`, et substitué aux sous-requêtes que la grammaire compile sans passer par `toSql()`.
      */
-    public function pinToWedding(string $column): static
-    {
-        $this->pinnedColumn = $column;
-        $this->weddingScoped = true;
-
-        return $this;
-    }
-
-    /**
-     * @template TResult
-     *
-     * @param  Closure(): TResult  $run
-     * @return TResult
-     */
-    private function pinned(Closure $run): mixed
+    private function bounded(): static
     {
         if ($this->pinnedColumn === null) {
-            return $run();
+            return $this;
         }
 
-        $wheres = $this->wheres;
-        $bindings = $this->bindings['where'];
+        $bounded = clone $this;
+        $bounded->pinnedColumn = null;
+        $bounded->wheres = [];
+        $bounded->setBindings([], 'where');
 
-        try {
-            $this->wheres = [];
-            $this->setBindings([], 'where');
-
-            if ($wheres !== []) {
-                $group = $this->forNestedWhere();
-                $group->wheres = $wheres;
-                $group->setBindings($bindings, 'where');
-                $this->addNestedWhereQuery($group);
-            }
-
-            $this->where($this->pinnedColumn, '=', app(WeddingContext::class)->id());
-
-            return $run();
-        } finally {
-            $this->wheres = $wheres;
-            $this->bindings['where'] = $bindings;
+        if ($this->wheres !== []) {
+            $group = $this->forNestedWhere();
+            $group->wheres = $this->wheres;
+            $group->setBindings($this->bindings['where'], 'where');
+            $bounded->addNestedWhereQuery($group);
         }
+
+        return $bounded->where($this->pinnedColumn, '=', app(WeddingContext::class)->id());
+    }
+
+    private static function unpinned(mixed $query): mixed
+    {
+        return $query instanceof self ? $query->bounded() : $query;
+    }
+
+    public function toSql()
+    {
+        return $this->pinnedColumn === null ? parent::toSql() : $this->bounded()->toSql();
+    }
+
+    public function getBindings()
+    {
+        return $this->pinnedColumn === null ? parent::getBindings() : $this->bounded()->getBindings();
     }
 
     public function isWeddingScoped(): bool
@@ -128,22 +125,21 @@ class WeddingQueryBuilder extends Builder
     {
         $this->assertScoped('select');
 
-        /** @var array<int, mixed> */
-        return $this->pinned(fn (): array => parent::runSelect());
+        return parent::runSelect();
     }
 
     public function exists()
     {
         $this->assertScoped('exists');
 
-        return $this->pinned(fn (): bool => parent::exists());
+        return $this->pinnedColumn === null ? parent::exists() : $this->bounded()->exists();
     }
 
     public function cursor()
     {
         $this->assertScoped('cursor');
 
-        return $this->pinned(fn (): LazyCollection => parent::cursor());
+        return parent::cursor();
     }
 
     /**
@@ -220,7 +216,7 @@ class WeddingQueryBuilder extends Builder
         $this->assertScoped('update');
         $this->assertWeddingIdUntouched('update', array_keys($values));
 
-        return $this->pinned(fn (): int => parent::update($values));
+        return $this->pinnedColumn === null ? parent::update($values) : $this->bounded()->update($values);
     }
 
     /**
@@ -259,7 +255,7 @@ class WeddingQueryBuilder extends Builder
     {
         $this->assertScoped('delete');
 
-        return $this->pinned(fn (): int => parent::delete($id));
+        return $this->pinnedColumn === null ? parent::delete($id) : $this->bounded()->delete($id);
     }
 
     public function truncate()
@@ -305,15 +301,19 @@ class WeddingQueryBuilder extends Builder
     {
         $this->assertSubQuery($query);
 
-        return parent::addWhereExistsQuery($query, $boolean, $not);
+        // La grammaire compile ce `exists (…)` sans appeler `toSql()` : on lui donne la requête déjà bornée.
+        $bounded = self::unpinned($query);
+
+        return parent::addWhereExistsQuery($bounded instanceof Builder ? $bounded : $query, $boolean, $not);
     }
 
     protected function whereSub($column, $operator, $callback, $boolean)
     {
         parent::whereSub($column, $operator, $callback, $boolean);
 
-        $last = end($this->wheres);
-        $this->assertSubQuery($last['query'] ?? null);
+        $key = array_key_last($this->wheres);
+        $this->assertSubQuery($this->wheres[$key]['query'] ?? null);
+        $this->wheres[$key]['query'] = self::unpinned($this->wheres[$key]['query'] ?? null);
 
         return $this;
     }
@@ -323,8 +323,9 @@ class WeddingQueryBuilder extends Builder
         parent::union($query, $all);
 
         $unions = $this->unions ?? [];
-        $last = end($unions);
-        $this->assertSubQuery($last['query'] ?? null);
+        $key = array_key_last($unions);
+        $this->assertSubQuery($unions[$key]['query'] ?? null);
+        $this->unions[$key]['query'] = self::unpinned($this->unions[$key]['query'] ?? null);
 
         return $this;
     }

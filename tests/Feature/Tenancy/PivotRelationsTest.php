@@ -153,6 +153,32 @@ describe('the wedding bound of a pivot survives an or from the caller (B4)', fun
         expect(pivotRows($table, $this->ab, 'b'))->toBe(1);
     })->with([['tags', 'tenancy_test_note_tag'], ['labels', 'tenancy_test_note_label']]);
 
+    it('does not read the pivot of B through cursor(), lazy() or toSql() (B5)', function (string $relation, string $read): void {
+        $this->ab->attackFromA(function () use ($relation, $read): array {
+            $query = $this->noteA->{$relation}()->newPivotQuery()->orWhere('note_id', '!=', $this->noteA->id);
+
+            return match ($read) {
+                'cursor' => iterator_to_array($query->cursor(), false),
+                'lazy' => $query->lazy()->all(),
+                'toSql' => [$query->toSql(), $query->getBindings()],
+            };
+        });
+    })->with([
+        ['tags', 'cursor'], ['labels', 'cursor'], ['tags', 'lazy'], ['labels', 'lazy'], ['tags', 'toSql'],
+    ]);
+
+    it('does not read the pivot of B through a sub-query built on the pivot (B5)', function (Closure $attack): void {
+        $this->ab->attackFromA($attack());
+
+        // Le SQL compilé est valide (une erreur SQL ne doit pas passer pour un refus) et ne rend que A.
+        expect($this->ab->thrown)->toBeNull();
+    })->with([
+        'addSelect' => fn () => fn () => Note::query()->addSelect(['x' => test()->noteA->tags()->newPivotQuery()->select('tag_id')->orWhere('note_id', '!=', test()->noteA->id)->limit(1)])->get(),
+        'whereIn' => fn () => fn () => Note::query()->whereIn('id', test()->noteA->tags()->newPivotQuery()->select('note_id')->orWhere('note_id', '!=', test()->noteA->id))->get(),
+        'whereExists' => fn () => fn () => Note::query()->whereExists(test()->noteA->tags()->newPivotQuery()->orWhere('note_id', '!=', test()->noteA->id))->get(),
+        'union' => fn () => fn () => Note::query()->select('id')->union(test()->noteA->tags()->newPivotQuery()->select('note_id')->orWhere('note_id', '!=', test()->noteA->id))->get(),
+    ]);
+
     it('does not update the pivot of B through newPivotQuery()->orWhere()->update()', function (): void {
         $this->ab->attackFromA(fn () => $this->noteA->labels()->newPivotQuery()->orWhere('note_id', '!=', $this->noteA->id)->update(['label_id' => '01a23d35-0000-7000-8000-000000000000']));
 
