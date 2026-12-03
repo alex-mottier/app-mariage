@@ -15,7 +15,7 @@ Produit solo développé avec des agents, hébergé en Suisse, avec un site invi
 - **Front** : React + TypeScript, Tailwind 4, shadcn/ui (starter kit officiel Laravel React).
 - **Base** : PostgreSQL 19 (décision d'Alex du 2026-12-02, qui remplace la 17 du plan ; image `postgres:19.0`). **Queues** : driver `database`, pas de Redis en phase 1.
 - **Fichiers** : stockage S3 privé (SeaweedFS en local, voir l'ADR 006 ; MinIO n'est plus maintenu).
-- **Qualité** : Pest 5 (tests, archi), Larastan niveau 9, Pint, **Vite+ (`vp check` = oxlint + oxfmt)** en équivalent d'ESLint et Prettier, `tsc`, audits de dépendances, gitleaks, Trivy, Renovate (les trois derniers : tâche 6).
+- **Qualité** : Pest 5 (tests, archi), Larastan niveau 9, Pint, **Vite+ (`vp check` = oxlint + oxfmt)** en équivalent d'ESLint et Prettier, `tsc`, `composer audit` et `pnpm audit`, gitleaks (historique complet), Trivy (image prod), Renovate, le tout en CI GitHub Actions (tâche 6, voir README « CI »).
 - Éditeur Puck, types PHP vers TS (laravel-data, Wayfinder) : voir le plan et l'ADR 005 à venir.
 
 - **Outillage IA** : Laravel Boost 2.11 (dev) : guidelines injectées dans `CLAUDE.md` (section balisée), skills Laravel et serveur MCP pour Claude Code. Mise à jour par `php artisan boost:update`. Laravel Agent Kit non retenu (starter kit pour bots, sans frontend, hors sujet).
@@ -27,7 +27,7 @@ Produit solo développé avec des agents, hébergé en Suisse, avec un site invi
 - **Tests d'archi** (`tests/Arch`, suite `Arch`) : `declare(strict_types=1)` partout dans `app/` ; `dd`, `dump`, `ray`, `var_dump` interdits. La règle Pint `declare_strict_types` corrige les fichiers existants (`app`, `config`, `routes`, `database`, `tests`).
 - **Types TS depuis PHP** : `spatie/laravel-data` + `spatie/laravel-typescript-transformer` (v3). Les classes `#[TypeScript]` et les DTO `Data` de `app/` produisent `resources/js/generated/generated.d.ts` (`composer types`). Ces fichiers sont **versionnés** : un changement de contrat PHP apparaît dans le diff de la PR, et `composer types:fresh` (dans `ci:check`, donc en CI) échoue si la régénération diffère du commité.
 - **Wayfinder** (`resources/js/routes`, `actions`, `wayfinder`) : **non versionné**, régénéré à chaque `pnpm types:check` (`pnpm wayfinder:generate && tsc --noEmit`). Choix : la sortie est volumineuse et déterministe depuis les routes, donc un contrôle de fraîcheur est inutile (régénérer suffit) ; `types:check` passe sur un clone propre sans `pnpm build` ; seul prérequis : `composer install` et `.env` (Wayfinder appelle `php artisan`).
-- **pnpm 12** (champ `packageManager` de `package.json` = source unique : Dockerfile, CI). Outils de build (`vite`, Vite+, plugins, TypeScript, Tailwind) en `devDependencies` ; en prod, `pnpm prune --prod --no-optional` ne laisse dans `node_modules` que ce que le bundle SSR externalise.
+- **pnpm 12** (champ `packageManager` de `package.json` pour la CI ; l'`ARG PNPM_VERSION` du Dockerfile en est une copie, mise à jour dans la même PR par Renovate). Outils de build (`vite`, Vite+, plugins, TypeScript, Tailwind) en `devDependencies` ; en prod, `pnpm prune --prod --no-optional` ne laisse dans `node_modules` que ce que le bundle SSR externalise.
 
 ## Versions réellement installées (bootstrap, 2026-12-02)
 

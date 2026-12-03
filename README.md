@@ -65,9 +65,30 @@ Rien n'a été créé sur GitHub par l'agent.
     Puis ouvrir la PR `chore/bootstrap` → `main` et la merger.
 3. Protéger `main` : Settings > Branches > Add branch ruleset (ou « Branch protection rule ») sur `main` :
     - Require a pull request before merging (approvals : 0 suffit en solo) ;
-    - Require status checks to pass (ajouter les checks de la CI une fois la tâche 6 faite) ;
+    - Require status checks to pass : `lint`, `types`, `tests`, `bundle-budget`, `audit`, `gitleaks`, `image`, `trivy` (voir « CI » plus bas) ;
     - Block force pushes, restrict deletions ;
     - cocher « Do not allow bypassing » (inclut les admins) pour que le push direct soit refusé aussi pour Alex.
 4. Vérifier : `git push origin main` depuis un clone doit être refusé.
 
 Note : la protection par ruleset sur un dépôt privé exige GitHub Pro/Team ; sinon, passer le dépôt en public (aucun secret dans l'historique) ou utiliser le plan adéquat.
+
+## CI (GitHub Actions)
+
+Workflow `.github/workflows/ci.yml` (déclenché sur PR, push sur `main`, tous les lundis et à la main). Chaque job est un check ; leurs noms sont ceux du ruleset `main` :
+
+| Check           | Contenu                                                                                                                                                                                          |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `lint`          | Pint (`composer lint:check`), Vite+ (`pnpm check`)                                                                                                                                               |
+| `types`         | Larastan niveau 9, `tsc` (`pnpm types:check`), types générés à jour (`composer types:fresh`)                                                                                                     |
+| `tests`         | Pest sur **PostgreSQL 19** (base `app_mariage_test`) et **SeaweedFS** (bucket `app-mariage-local-test`) démarrés depuis `compose.yaml` ; le test S3 est **requis** (`S3_REQUIRED=true`, ADR 006) |
+| `bundle-budget` | `pnpm build` puis `pnpm budget:check` : poids gzip des entrées Vite contre `bundle-budget.json`                                                                                                  |
+| `audit`         | `composer audit --locked`, `pnpm audit`                                                                                                                                                          |
+| `gitleaks`      | binaire officiel (version et SHA-256 épinglés) sur tout l'historique git                                                                                                                         |
+| `image`         | build de l'image prod (Buildx, cache GitHub)                                                                                                                                                     |
+| `trivy`         | Trivy (binaire épinglé) sur l'image prod : échec sur CRITICAL et HIGH ayant un correctif ; exceptions justifiées dans `.trivyignore`                                                             |
+
+- Aucun secret : les identifiants de la CI sont les valeurs fictives de `.env.docker.example`. Permissions `contents: read`, actions épinglées par SHA, pas de `pull_request_target`.
+- Relancer sans PR : `gh workflow run ci.yml --ref <branche>` (le workflow doit exister sur `main`).
+- Budget de poids : seuils dans `bundle-budget.json` (en kB gzip). L'entrée invité `resources/js/guest.tsx` y est déjà déclarée (optionnelle) ; la tâche 12 la crée et fixe son vrai seuil.
+- Dépendances (S18) : versions exactes, `.npmrc` en `ignore-scripts=true` + `save-exact=true`, liste blanche des scripts d'installation (`allowBuilds`) vide dans `pnpm-workspace.yaml`. Renovate (`renovate.json`) propose les mises à jour (regroupées, digests, pnpm en deux endroits, pas d'automerge) ; Dependabot n'est pas utilisé (seulement les alertes de sécurité du dépôt).
+- Mise à jour de gitleaks ou Trivy : changer la version **et** le SHA-256 dans `ci.yml` (`gh api repos/<propriétaire>/<dépôt>/releases/tags/<tag> --jq '.assets[] | .name + " " + .digest'`).

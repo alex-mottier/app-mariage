@@ -27,7 +27,7 @@ SeaweedFS, RustFS, Silo (fork MinIO, AGPL), Garage (AGPL, pas de versioning), Ze
 
 ## Résultats du test de validation (SeaweedFS 4.56, AWS SDK PHP 3.411.1, Flysystem 3.35.3)
 
-`tests/Feature/Storage/S3StorageTest.php`, 10 tests, 30 assertions, tous verts, sautés si le S3 est injoignable. Garde-fou : le test **échoue** (sans rien écrire) si `AWS_BUCKET` ne finit pas par `-test` ; `S3_REQUIRE_VERSIONING=true` (posé par `make test` et `make test-pg`) transforme un versioning impossible en échec au lieu d'un saut.
+`tests/Feature/Storage/S3StorageTest.php`, 10 tests, 30 assertions, tous verts, sautés si le S3 est injoignable **sauf si `S3_REQUIRED=true`** (posé par `make test`, `make test-pg` et la CI GitHub) : le test échoue alors au lieu de sauter. Garde-fou : le test **échoue** (sans rien écrire) si `AWS_BUCKET` ne finit pas par `-test` ; `S3_REQUIRE_VERSIONING=true` (posé par `make test` et `make test-pg`) transforme un versioning impossible en échec au lieu d'un saut.
 
 | Point                                                                                                                                            | Résultat                                                                                                                                                                                                                                                 |
 | ------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -50,8 +50,8 @@ Mesures (arm64, Docker Desktop) :
 ## Conséquences
 
 - (+) Licence Apache-2.0, projet maintenu, image officielle épinglée, console web, plus de binaire compilé maison ni de conteneur d'initialisation (`minio-init` et l'image aws-cli sortent de la pile).
-- (+) Le test de contrat est un test Pest ordinaire : il tourne dans `make test`/`make test-pg`. Dans le CI GitHub actuel (SQLite, sans S3) il est sauté, donc **invisible**.
-- **Pour la tâche 6** : ajouter un service SeaweedFS (même image épinglée, bucket `…-test`) à la CI, et un test S3 qui **échoue au lieu de sauter** (par exemple `S3_REQUIRED=1`, à implémenter dans le `beforeEach`), avec `S3_REQUIRE_VERSIONING=true`. Sinon le test de contrat reste décoratif.
+- (+) Le test de contrat est un test Pest ordinaire : il tourne dans `make test`/`make test-pg`. Dans la CI GitHub (job `tests`) il est **requis** : la CI démarre les services `postgres` et `s3` de `compose.yaml` (mêmes images et digests que le local), avec le bucket `app-mariage-local-test`, `S3_REQUIRED=true` et `S3_REQUIRE_VERSIONING=true`. Un S3 absent ou un test sauté ne passe plus au vert.
+- **Fait en tâche 6** : service SeaweedFS dans la CI (via `compose.yaml`, bucket `…-test`) et variable `S3_REQUIRED` (échec au lieu de saut, lue dans le `beforeEach` du test), avec `S3_REQUIRE_VERSIONING=true`.
 - (-) Le comportement local reste différent de celui d'Infomaniak (Swift et S3 sur Ceph) : le local ne prouve pas que la prod accepte les mêmes requêtes.
 - (-) Plus lourd que MinIO en RAM (plusieurs composants internes dans un processus).
 - (-) Les URL présignées portent l'hôte de `AWS_ENDPOINT` (`s3:8333`, joignable depuis les conteneurs seulement). Si un navigateur doit les utiliser (upload direct), prévoir un second client ou point d'accès public (`localhost:8333` en local) à la tâche concernée.

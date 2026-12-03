@@ -32,6 +32,7 @@ php artisan boost:update && pnpm check:fix   # régénère guidelines/skills Lar
 ```
 
 Laravel Boost (dev) : serveur MCP `php artisan boost:mcp` (config locale `.mcp.json`, sans secret), skills dans `.claude/skills/`. `.mcp.json`, `.claude/` et `boost.json` sont ignorés par git : après un clone, relancer `php artisan boost:install --guidelines --skills --mcp` et ne garder que Claude Code. La section `<laravel-boost-guidelines>` en fin de ce fichier est générée : ne pas l'éditer à la main ; en cas de conflit, les règles du projet ci-dessus priment.
+CI (tâche 6) : `.github/workflows/ci.yml` (jobs `lint`, `types`, `tests`, `bundle-budget`, `audit`, `gitleaks`, `image`, `trivy`) ; `pnpm budget:check` après `pnpm build` ; `S3_REQUIRED=true` fait échouer le test S3 au lieu de le sauter (détail : README « CI »).
 Environnement Docker (même image que la prod, tâche 4) : `make up` (démarre tout, migrations incluses) / `make down` / `make test` (ci:check en conteneur, SQLite) / `make test-pg` (Pest sur Postgres 19, base `app_mariage_test`) / `make seed` (données fictives) / `make job-test` / `make help`. URL : `https://app.mariage.localhost:8443`, `https://admin.mariage.localhost:8443`, `https://<slug>.invites.localhost:8443` ; hôtes et ports viennent de `.env.docker` (copié de `.env.docker.example`). Détail : README.
 
 ## Frontières de domaines
