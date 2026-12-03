@@ -5,7 +5,7 @@
         "helpers:pinGitHubActionDigestsToSemver"
     ],
     "timezone": "Europe/Zurich",
-    "baseBranches": ["develop"],
+    "baseBranchPatterns": ["develop"],
     "schedule": ["before 7am on monday"],
     "rangeStrategy": "pin",
     "pinDigests": true,
@@ -73,8 +73,13 @@
         {
             "description": "Never touch the PHP platform constraint",
             "matchManagers": ["composer"],
-            "matchPackageNames": ["php"],
+            "matchDepNames": ["php"],
             "enabled": false
+        },
+        {
+            "description": "oxc-transform-react: stay inside the peer range of @vitejs/plugin-react (>=0.152.0 <0.157.0 in 6.3.1). Raise this cap when plugin-react widens it.",
+            "matchPackageNames": ["oxc-transform-react"],
+            "allowedVersions": "<0.157.0"
         },
         {
             "description": "Same pnpm version in package.json (packageManager) and in the Dockerfile: one PR",
