@@ -7,10 +7,8 @@ use App\Support\Tenancy\MissingWeddingContext;
 use App\Support\Tenancy\WeddingContext;
 use App\Support\Tenancy\WeddingContextMismatch;
 use Tests\Support\Tenancy\Note;
-use Tests\Support\Tenancy\NoteTable;
 
 beforeEach(function (): void {
-    NoteTable::create();
 
     $this->a = Wedding::factory()->create(['slug' => 'alpha']);
     $this->b = Wedding::factory()->create(['slug' => 'bravo']);
@@ -45,6 +43,7 @@ it('only sees the rows of the current wedding', function (): void {
         ->and(Note::find($this->noteB->id))->toBeNull()
         ->and(Note::query()->whereKey($this->noteB->id)->exists())->toBeFalse();
 
+    $this->context->clear();
     $this->context->set($this->b);
 
     expect(Note::query()->pluck('body')->all())->toBe(['B']);

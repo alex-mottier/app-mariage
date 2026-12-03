@@ -6,7 +6,6 @@ use App\Domains\Core\Internal\Wedding;
 use App\Support\Tenancy\WeddingContext;
 use Illuminate\Support\Facades\Route;
 use Tests\Support\Tenancy\Note;
-use Tests\Support\Tenancy\NoteTable;
 
 /*
  * Site invité : le sous-domaine `{slug}` fixe le mariage courant (tâche 14). Slug inconnu : 404, sans jamais
@@ -23,7 +22,6 @@ it('answers 404 for a slug that is valid but has no wedding', function (): void 
 });
 
 it('sets the wedding of the sub-domain as the current context', function (): void {
-    NoteTable::create();
     $a = Wedding::factory()->create(['slug' => 'alpha']);
     $b = Wedding::factory()->create(['slug' => 'bravo']);
     app(WeddingContext::class)->run($a, fn () => Note::create(['body' => 'secret A']));

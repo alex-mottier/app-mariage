@@ -9,7 +9,7 @@ use App\Support\Tenancy\WeddingContext;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Route;
 use Tests\Support\Tenancy\Note;
-use Tests\Support\Tenancy\NoteTable;
+use Tests\Support\Tenancy\WeddingRouteGuard;
 
 /*
  * Back-office : `/w/{wedding}` (slug) fixe le mariage courant (tâche 14), et test A/B d'isolation (S5).
@@ -26,8 +26,6 @@ function weddingUrl(string $path): string
 }
 
 beforeEach(function (): void {
-    NoteTable::create();
-
     $this->a = Wedding::factory()->create(['slug' => 'alpha']);
     $this->b = Wedding::factory()->create(['slug' => 'bravo']);
     $context = app(WeddingContext::class);
@@ -122,15 +120,34 @@ it('fails closed on a {wedding} route that forgot the context middleware', funct
     expect(fn () => $this->get('https://'.config('hosts.app').'/w2/alpha'))->toThrow(MissingWeddingContext::class);
 });
 
-it('puts the context middleware on every route that carries a {wedding} parameter', function (): void {
-    // Garde pour les routes à venir : le groupe réel (routes/web.php) est vide pour l'instant, les routes de test
-    // ci-dessus en font partie et sont contrôlées avec les autres.
-    $routes = collect(Route::getRoutes()->getRoutes())
-        ->filter(fn ($route): bool => str_contains($route->uri(), '{wedding}'));
+it('has no route that binds a Wedding without the context guard', function (): void {
+    expect(WeddingRouteGuard::violations(app('router')))->toBe([]);
+});
 
-    expect($routes)->not->toBeEmpty();
+it('detects a Wedding bound under another parameter name, or with the middleware removed', function (): void {
+    Route::middleware(['web', 'auth'])->domain(config('hosts.app'))->get('m/{mariage}', fn (Wedding $mariage) => $mariage->slug);
+    Route::middleware(['web', 'auth', 'wedding.context'])->withoutMiddleware('wedding.context')
+        ->domain(config('hosts.app'))->get('x/{any}', fn (Wedding $any) => $any->slug);
+    Route::middleware(['web'])->domain(config('hosts.app'))->get('y/{wedding}', fn () => 'y');
 
-    foreach ($routes as $route) {
-        expect($route->gatherMiddleware())->toContain('auth', 'wedding.context');
-    }
+    expect(WeddingRouteGuard::violations(app('router')))->toBe(['GET m/{mariage}', 'GET x/{any}', 'GET y/{wedding}']);
+});
+
+it('never hands out a Wedding bound under another parameter name: 404 behind the guard, fail-closed without it', function (): void {
+    grantAccess([$this->userA->id => ['alpha']]);
+
+    // Avec la porte : le middleware ne trouve pas `{wedding}` dans la route, donc 404, jamais « got:bravo ».
+    Route::middleware(['web', 'auth', 'wedding.context'])->domain(config('hosts.app'))
+        ->get('m/{mariage}', fn (Wedding $mariage) => 'got:'.$mariage->slug);
+
+    $this->actingAs($this->userA)->get('https://'.config('hosts.app').'/m/bravo')->assertNotFound();
+
+    // Sans la porte (oubli) : la liaison échoue, fail-closed, au lieu de rendre le mariage demandé.
+    Route::middleware(['web', 'auth'])->domain(config('hosts.app'))
+        ->get('n/{mariage}', fn (Wedding $mariage) => 'got:'.$mariage->slug);
+
+    $this->withoutExceptionHandling();
+
+    expect(fn () => $this->actingAs($this->userA)->get('https://'.config('hosts.app').'/n/bravo'))
+        ->toThrow(MissingWeddingContext::class);
 });

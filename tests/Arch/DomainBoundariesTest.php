@@ -56,7 +56,7 @@ describe('the text rule', function () {
 
     it('allows a domain to use another domain Public area, itself and Core', function () use ($violations) {
         expect($violations('app/Domains/Guests/Internal/Foo.php', 'use App\Domains\Planning\Public\Queries\ListTasks;'))->toBe([])
-            ->and($violations('app/Domains/Guests/Public/Foo.php', 'use App\Domains\Guests\Internal\Guest; use App\Domains\Core\Weddings\Wedding;'))->toBe([])
+            ->and($violations('app/Domains/Guests/Public/Foo.php', 'use App\Domains\Guests\Internal\Guest; use App\Domains\Core\Internal\Wedding;'))->toBe([])
             ->and($violations('app/Domains/Guests/Public/Foo.php', 'use App\Domains\Planning\{Public\B, Public\C};'))->toBe([])
             ->and($violations('app/Http/Foo.php', 'use App\Domains\Planning\{Public\B};'))->toBe([]);
     });
@@ -78,7 +78,7 @@ describe('the text rule', function () {
     ]);
 
     it('rejects Core depending on a domain', function () use ($violations) {
-        expect($violations('app/Domains/Core/Weddings/Foo.php', 'use App\Domains\Guests\Public\Queries\ListGuests;'))->toHaveCount(1);
+        expect($violations('app/Domains/Core/Internal/Foo.php', 'use App\Domains\Guests\Public\Queries\ListGuests;'))->toHaveCount(1);
     });
 
     it('rejects code outside the domains reaching an Internal area', function () use ($violations) {

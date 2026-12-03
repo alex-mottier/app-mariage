@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Domains\Core\Internal\Wedding;
 use App\Support\Tenancy\MissingWeddingContext;
 use App\Support\Tenancy\WeddingContext;
+use App\Support\Tenancy\WeddingContextMismatch;
 
 it('fails closed when no wedding is set', function (): void {
     $context = app(WeddingContext::class);
@@ -79,4 +80,20 @@ it('leaves no context behind after a run that started without one', function ():
     $context->run(Wedding::factory()->create(), fn () => null);
 
     expect($context->has())->toBeFalse();
+});
+
+it('refuses to replace the wedding of the context, but accepts the same one again', function (): void {
+    [$a, $b] = Wedding::factory()->count(2)->create();
+    $context = app(WeddingContext::class);
+
+    $context->set($a);
+    $context->set($a);
+
+    expect(fn () => $context->set($b))->toThrow(WeddingContextMismatch::class)
+        ->and($context->id())->toBe($a->id);
+
+    $context->clear();
+    $context->set($b);
+
+    expect($context->id())->toBe($b->id);
 });

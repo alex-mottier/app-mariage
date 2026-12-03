@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\Support\Tenancy\NoteTable;
 use Tests\TestCase;
 
 /*
@@ -19,6 +20,11 @@ use Tests\TestCase;
 pest()->extend(TestCase::class)
     ->use(RefreshDatabase::class)
     ->in('Feature');
+
+// Table du modèle de test `Note` (trait BelongsToWedding) : créée dans la transaction de chaque test des dossiers
+// Tenancy, jamais par une migration.
+pest()->beforeEach(fn () => NoteTable::create())
+    ->in('Feature/Tenancy', 'Feature/Support/Tenancy');
 
 /*
 |--------------------------------------------------------------------------
