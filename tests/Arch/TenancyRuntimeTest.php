@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Support\Tenancy\WeddingJob;
+use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Tests\Support\RuntimeRules;
 
@@ -68,23 +69,57 @@ foreach (['cache', 'storage_path'] as $helper) {
         ->not->toBeUsedIn('App\Domains');
 }
 
-it('makes every queued job of a domain a wedding job', function (): void {
-    $notWeddingJobs = [];
+/*
+ * Un `ShouldQueue` d'un domaine est un job, un mailable ou une notification : il implémente `WeddingJob` (le
+ * middleware lit son `wedding_id`) et utilise `Queueable`. Un listener en file n'a pas d'état où porter l'id : il est
+ * refusé (il n'utilise pas `Queueable`) ; un listener synchrone expédie un `WeddingJob`.
+ */
+it('makes every queued class of a domain a wedding job, and allows no queued listener', function (): void {
+    $violations = [];
 
     foreach (runtimeClasses('app/Domains') as $class) {
-        if (is_subclass_of($class, ShouldQueue::class) && ! is_subclass_of($class, WeddingJob::class)) {
-            $notWeddingJobs[] = $class;
+        if (! is_subclass_of($class, ShouldQueue::class)) {
+            continue;
+        }
+
+        if (! is_subclass_of($class, WeddingJob::class)) {
+            $violations[] = "{$class} is queued but is not a WeddingJob";
+        }
+
+        if (! in_array(Queueable::class, class_uses_recursive($class), true)) {
+            $violations[] = "{$class} is queued without Queueable: a queued listener is not allowed, dispatch a WeddingJob from a synchronous listener";
         }
     }
 
-    expect($notWeddingJobs)->toBe([]);
+    expect($violations)->toBe([]);
 });
 
-it('has no direct cache, storage or file access in the domains', function (): void {
+/**
+ * Seuls ces fichiers de `app/` touchent au cache ou au stockage directement : les helpers de mariage, et le limiteur de
+ * débit de connexion (clés par utilisateur et par IP, pas par mariage). Tout le reste de `app/` (domaines, traits et
+ * classes de `Support` qu'un domaine emploierait) passe par `WeddingCache` / `WeddingFiles`.
+ */
+const DIRECT_ACCESS_ALLOWLIST = ['app/Support/Tenancy/', 'app/Providers/FortifyServiceProvider.php'];
+
+it('has no direct cache, storage or rate limiter access in app/, outside the explicit allowlist', function (): void {
+    $violations = [];
+
+    foreach (RuntimeRules::files(RUNTIME_ROOT, 'app') as $path) {
+        if (array_filter(DIRECT_ACCESS_ALLOWLIST, fn (string $allowed): bool => str_starts_with($path, $allowed)) !== []) {
+            continue;
+        }
+
+        $violations = [...$violations, ...RuntimeRules::directCacheOrStorage($path, (string) file_get_contents(RUNTIME_ROOT.'/'.$path))];
+    }
+
+    expect($violations)->toBe([]);
+});
+
+it('has no raw file function, path helper or dispatched closure in the domains', function (): void {
     $violations = [];
 
     foreach (RuntimeRules::files(RUNTIME_ROOT, 'app/Domains') as $path) {
-        $violations = [...$violations, ...RuntimeRules::directCacheOrStorage($path, (string) file_get_contents(RUNTIME_ROOT.'/'.$path))];
+        $violations = [...$violations, ...RuntimeRules::domainCalls($path, (string) file_get_contents(RUNTIME_ROOT.'/'.$path))];
     }
 
     expect($violations)->toBe([]);
@@ -142,6 +177,17 @@ describe('the cache and storage rule', function (): void {
         'container id' => '$c = app("cache");',
         'container id, double quotes' => "\$c = app('filesystem.disk');",
         'upper case' => 'CACHE::get("k");',
+        'root alias' => 'use Cache as Store; Store::get("k");',
+        'root alias, storage' => 'use Storage as Disk;',
+        'PSR-16' => 'use Psr\SimpleCache\CacheInterface;',
+        'PSR-6' => 'use Psr\Cache\CacheItemPoolInterface;',
+        'PSR container' => 'use Psr\Container\ContainerInterface;',
+        'container id, psr6' => '$c = app("cache.psr6");',
+        'container id, resolve()' => '$c = resolve("filesystem");',
+        'container id, make()' => '$c = $this->container->make("redis");',
+        'container id, files' => '$c = app("files");',
+        'rate limiter facade' => 'RateLimiter::hit("k");',
+        'rate limiter, fully qualified' => '\Illuminate\Support\Facades\RateLimiter::attempt("k", 5, fn () => 1);',
     ]);
 
     it('allows what is not a direct access', function (string $code) use ($violations): void {
@@ -155,6 +201,34 @@ describe('the cache and storage rule', function (): void {
         'a PHPDoc' => '/** @see Illuminate\Support\Facades\Storage */ function f() {}',
         'a string' => '$s = "Cache::get";',
         'a class constant named Cache' => '$x = Foo::CACHE;',
+        'a plain string' => '$s = app("cached-view"); $t = "files-list";',
+    ]);
+});
+
+describe('the domain calls rule', function (): void {
+    $violations = fn (string $code): array => RuntimeRules::domainCalls('app/Domains/Guests/Internal/Foo.php', "<?php\n{$code}\n");
+
+    it('rejects raw files, path helpers and dispatched closures', function (string $code) use ($violations): void {
+        expect($violations($code))->not->toBe([]);
+    })->with([
+        'file_put_contents' => 'file_put_contents(public_path("x.txt"), "a");',
+        'public_path' => '$p = public_path("x");',
+        'base_path' => '$p = base_path(".env");',
+        'fopen' => '$h = fopen("/tmp/x", "w");',
+        'fully qualified' => '\file_get_contents($p);',
+        'unlink' => 'unlink($p);',
+        'dispatch of a closure' => 'dispatch(function () { return 1; });',
+        'dispatch of an arrow function' => 'dispatch(fn () => 1);',
+        'dispatch of a static closure' => 'dispatch(static fn () => 1);',
+    ]);
+
+    it('allows what is not a raw file or a closure', function (string $code) use ($violations): void {
+        expect($violations($code))->toBe([]);
+    })->with([
+        'dispatch of a job' => 'dispatch(new SendReminder($id));',
+        'a method named copy' => '$this->copy(); $x->unlink();',
+        'a declared function' => 'function file() {}',
+        'defer' => 'defer(fn () => 1);',
     ]);
 });
 
@@ -173,6 +247,8 @@ describe('the static state rule', function (): void {
         'static variable in a function' => 'function f() { static $n = 0; return ++$n; }',
         'global keyword' => 'function f() { global $config; }',
         'trait' => 'trait T { private static $instance; }',
+        'GLOBALS read' => '$x = $GLOBALS["config"];',
+        'GLOBALS write' => 'function f() { $GLOBALS["n"] = 1; }',
         'anonymous class' => '$o = new class { public static $x; };',
     ]);
 
