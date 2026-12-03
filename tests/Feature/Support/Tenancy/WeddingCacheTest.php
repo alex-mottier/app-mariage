@@ -149,3 +149,23 @@ it('flushes on the database store too, which cannot delete by prefix', function 
 
     expect($this->context->run($this->a, fn () => $this->cache->has('k')))->toBeFalse();
 });
+
+it('reads a version counter returned as text, like Redis does after an increment', function (): void {
+    $this->context->run($this->a, function (): void {
+        Cache::forever("w:{$this->a->id}:version", '2');
+
+        expect($this->cache->key('theme'))->toBe("w:{$this->a->id}:v2:theme");
+
+        $this->cache->flush();
+
+        expect($this->cache->key('theme'))->toBe("w:{$this->a->id}:v3:theme");
+    });
+});
+
+it('falls back to version 1 on a corrupt counter', function (mixed $corrupt): void {
+    $this->context->run($this->a, function () use ($corrupt): void {
+        Cache::forever("w:{$this->a->id}:version", $corrupt);
+
+        expect($this->cache->key('theme'))->toBe("w:{$this->a->id}:v1:theme");
+    });
+})->with(['text' => 'abc', 'zero' => '0', 'negative' => -3]);

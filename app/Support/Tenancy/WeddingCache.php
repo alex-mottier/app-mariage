@@ -96,7 +96,8 @@ final class WeddingCache
     {
         $version = Cache::get($this->versionKey(), 1);
 
-        return is_int($version) && $version > 0 ? $version : 1;
+        // Redis renvoie le compteur en texte (« 2 ») après un INCRBY : on accepte un nombre écrit en chaîne.
+        return is_numeric($version) && (int) $version > 0 ? (int) $version : 1;
     }
 
     private static function seconds(DateTimeInterface|DateInterval|int $ttl): int
