@@ -4,12 +4,12 @@ SaaS multi-mariages : site invité personnalisé, invitations par QR, RSVP par �
 
 ## Règles du lab (non négociables)
 
-- **Jamais de commit sur `main`.** Une branche par tâche (`chore/…`, `feat/…`, `infra/…`), une PR par branche, **Alex merge**.
+- Branches de tâche (`chore/…`, `feat/…`, `infra/…`) depuis `develop`, PR vers `develop` (squash) ; `main` = prod, uniquement par release ou hotfix (merge commit) ; titres de PR en Conventional Commits ; **Alex merge**. Jamais de commit direct sur `develop` ni `main`.
 - Les specs, le plan et les tâches sont dans **`~/projects/ai_lab/Projets/app-mariage/`** (`plan.md`, `taches-J0.md`, `taches-J1.md`, `infra.md`, `securite.md`, `_etat.md`). Lancer Claude Code avec `claude --add-dir ~/projects/ai_lab`.
 - Ne démarrer une tâche que si ses entrées sont `validé`. Les critères d'acceptation de la tâche définissent « fini ». Lire `_etat.md` en premier, le mettre à jour en fin de session, puis s'arrêter pour la review.
 - Code, identifiants et commits en anglais (`chore: …`, `feat: …`) ; textes d'interface en français (i18n, aucune chaîne en dur dans les composants). Documentation en français.
 - Ne jamais créer de compte ou de ressource payante, ni déployer, sans accord explicite d'Alex.
-- **Titre de PR en Conventional Commits** (`feat: …`, `fix: …`, `chore: …`, `docs: …`, `test: …`, `ci: …`, `style: …`), en anglais, vérifié par le check `pr-title` : merge en squash, le titre devient le commit et alimente le CHANGELOG (release-please, tâche 6b ; README « Releases »).
+- **Titre de PR en Conventional Commits** (`feat: …`, `fix: …`, `chore: …`, `docs: …`, `test: …`, `ci: …`, `style: …`), en anglais, 100 caractères max, vérifié par `pr-title` (et `main-source` pour les PR vers `main`). Les messages de squash et de merge sont le titre seul (corps vide) : il alimente le CHANGELOG (release-please). Flux complet, release, hotfix et procédure de l'App : README « Branches et releases ».
 
 ## Stack
 
