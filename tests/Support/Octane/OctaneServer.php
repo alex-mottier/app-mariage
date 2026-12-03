@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Support\Octane;
 
+use Composer\InstalledVersions;
 use PHPUnit\Framework\Assert;
 use RuntimeException;
 use Symfony\Component\Process\ExecutableFinder;
@@ -25,6 +26,8 @@ use Symfony\Component\Process\Process;
 final class OctaneServer
 {
     private ?Process $process = null;
+
+    private ?Process $watchdog = null;
 
     private function __construct(
         public readonly string $directory,
@@ -74,7 +77,9 @@ final class OctaneServer
 
     public function start(): void
     {
-        $adminPort = self::freePort();
+        do {
+            $adminPort = self::freePort();
+        } while ($adminPort === $this->port);
 
         $this->process = new Process([
             PHP_BINARY, 'artisan', 'octane:start', '--server=frankenphp', '--host=127.0.0.1', "--port={$this->port}",
@@ -83,6 +88,7 @@ final class OctaneServer
         ], base_path(), $this->environment());
         $this->process->setTimeout(null);
         $this->process->start();
+        $this->startWatchdog();
 
         $deadline = microtime(true) + 45;
 
@@ -113,10 +119,28 @@ final class OctaneServer
         }
 
         $this->process = null;
+        $this->watchdog?->stop(1, SIGKILL);
+        $this->watchdog = null;
 
         if (is_dir($this->directory)) {
             self::removeDirectory($this->directory);
         }
+    }
+
+    /**
+     * Garde : si le processus de test disparaît sans passer par `stop()` (SIGTERM, `kill -9`), le serveur ne doit pas
+     * rester actif avec son port et son dossier. Un petit `sh` indépendant surveille le test, puis arrête Octane
+     * (SIGTERM), tue le `frankenphp` qui porte encore le dossier de test dans sa ligne de commande, et le supprime.
+     * En fonctionnement normal, `stop()` le tue avant qu'il n'agisse.
+     */
+    private function startWatchdog(): void
+    {
+        $script = 'while kill -0 "$1" 2>/dev/null; do sleep 1; done; kill -TERM "$2" 2>/dev/null; sleep 2; '
+            .'pkill -KILL -f "frankenphp.*$3" 2>/dev/null; rm -rf "$3"';
+
+        $this->watchdog = new Process(['sh', '-c', $script, 'octane-watchdog', (string) getmypid(), (string) $this->process?->getPid(), $this->directory]);
+        $this->watchdog->setTimeout(null);
+        $this->watchdog->start();
     }
 
     /** Sortie du serveur et dernières lignes du journal Laravel, pour comprendre un échec. */
@@ -167,7 +191,18 @@ final class OctaneServer
         );
 
         if ($replaced !== 2) {
-            throw new RuntimeException('vendor/laravel/octane/bin/frankenphp-worker.php changed: update OctaneServer::writeWorkerFiles().');
+            $missing = array_values(array_filter(
+                ["require __DIR__.'/bootstrap.php'", 'new ApplicationFactory($basePath)'],
+                static fn (string $needle): bool => ! str_contains($source, $needle),
+            ));
+
+            throw new RuntimeException(sprintf(
+                '%s changed (Octane %s): %d of 2 expected strings replaced, missing: %s. Update OctaneServer::writeWorkerFiles().',
+                $original,
+                InstalledVersions::getPrettyVersion('laravel/octane'),
+                $replaced,
+                implode(' and ', $missing) ?: '(none found missing: a string occurs twice)',
+            ));
         }
 
         file_put_contents($this->directory.'/frankenphp-worker.php', $patched);
