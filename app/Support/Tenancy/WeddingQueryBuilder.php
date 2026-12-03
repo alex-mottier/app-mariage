@@ -11,6 +11,7 @@ use Illuminate\Database\Query\Builder;
 use Illuminate\Database\Query\Expression;
 use Illuminate\Database\Query\JoinClause;
 use Illuminate\Support\Collection;
+use Illuminate\Support\LazyCollection;
 
 /**
  * Requête de base (SQL) des modèles `BelongsToWedding` : dernier rempart de l'isolation (S5), sous le builder Eloquent.
@@ -56,6 +57,12 @@ class WeddingQueryBuilder extends Builder
         return $this;
     }
 
+    /**
+     * @template TResult
+     *
+     * @param  Closure(): TResult  $run
+     * @return TResult
+     */
     private function pinned(Closure $run): mixed
     {
         if ($this->pinnedColumn === null) {
@@ -129,14 +136,14 @@ class WeddingQueryBuilder extends Builder
     {
         $this->assertScoped('exists');
 
-        return (bool) $this->pinned(fn (): bool => parent::exists());
+        return $this->pinned(fn (): bool => parent::exists());
     }
 
     public function cursor()
     {
         $this->assertScoped('cursor');
 
-        return $this->pinned(fn () => parent::cursor());
+        return $this->pinned(fn (): LazyCollection => parent::cursor());
     }
 
     /**
@@ -213,7 +220,7 @@ class WeddingQueryBuilder extends Builder
         $this->assertScoped('update');
         $this->assertWeddingIdUntouched('update', array_keys($values));
 
-        return (int) $this->pinned(fn (): int => parent::update($values));
+        return $this->pinned(fn (): int => parent::update($values));
     }
 
     /**
@@ -252,7 +259,7 @@ class WeddingQueryBuilder extends Builder
     {
         $this->assertScoped('delete');
 
-        return (int) $this->pinned(fn (): int => parent::delete($id));
+        return $this->pinned(fn (): int => parent::delete($id));
     }
 
     public function truncate()
@@ -446,7 +453,11 @@ class WeddingQueryBuilder extends Builder
      */
     private static function joinPinsWedding(JoinClause $join): bool
     {
-        $column = self::identOf((string) $join->table).'.wedding_id';
+        if (! is_string($join->table)) {
+            return false;
+        }
+
+        $column = self::identOf($join->table).'.wedding_id';
         $expected = app(WeddingContext::class)->id();
         $pinned = false;
 

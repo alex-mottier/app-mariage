@@ -13,7 +13,7 @@ use Illuminate\Support\Facades\DB;
 final class WeddingRows
 {
     /**
-     * @return list<string>
+     * @return array<int, mixed>
      */
     public static function slugs(): array
     {

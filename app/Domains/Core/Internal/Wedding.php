@@ -95,7 +95,10 @@ class Wedding extends Model
     {
         $this->allowInstanceWrite($query);
 
-        return parent::setKeysForSaveQuery($query);
+        // Comme `Model::setKeysForSaveQuery()` : la ligne de l'instance, par sa clé primaire.
+        $query->where($this->getKeyName(), '=', $this->getKeyForSaveQuery());
+
+        return $query;
     }
 
     /**
