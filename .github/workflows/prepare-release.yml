@@ -59,8 +59,8 @@ jobs:
             echo "::error title=Wrong branch::Run this workflow from the develop or main branch (Use workflow from)."
             exit 1
           fi
-          if [ -n "$HOTFIX_BRANCH" ] && ! [[ "$HOTFIX_BRANCH" =~ ^hotfix/[A-Za-z0-9._-]+$ ]]; then
-            echo "::error title=Invalid input::hotfix_branch must look like hotfix/<name> (letters, digits, dot, dash, underscore)."
+          if [ -n "$HOTFIX_BRANCH" ] && { ! [[ "$HOTFIX_BRANCH" =~ ^hotfix/[A-Za-z0-9._-]+$ ]] || [[ "$HOTFIX_BRANCH" == *..* ]] || [[ "$HOTFIX_BRANCH" == *.lock ]]; }; then
+            echo "::error title=Invalid input::hotfix_branch must look like hotfix/<name> (letters, digits, dot, dash, underscore; no '..', no '.lock' suffix)."
             exit 1
           fi
 
@@ -156,7 +156,8 @@ jobs:
           rp_branch="release-please--branches--${RELEASE_BRANCH}"
           [ "$PR_HEAD_REF" = "$rp_branch" ] || fail "head branch is '${PR_HEAD_REF}', expected '${rp_branch}'."
           # Un seul candidat vers la branche de release : une PR de fork (ou autre) ouverte en parallèle bloque la fusion.
-          open_count=$(gh pr list --base "$RELEASE_BRANCH" --state open --json number --jq 'length')
+          # Les PR de fork sont ignorées ici (le contrôle de head.repo plus bas refuse de toute façon de fusionner un fork).
+          open_count=$(gh pr list --base "$RELEASE_BRANCH" --state open --json number,isCrossRepository --jq '[.[] | select(.isCrossRepository | not)] | length')
           [ "$open_count" = "1" ] || fail "${open_count} open PRs target ${RELEASE_BRANCH}, expected exactly one."
           pr=$(gh api "repos/${GH_REPO}/pulls/${PR_NUMBER}")
           check() { [ "$(jq -r "$1" <<< "$pr")" = "$2" ] || fail "$3"; }
@@ -165,6 +166,16 @@ jobs:
           check .head.ref "$rp_branch" "the head branch is not ${rp_branch}."
           check .head.repo.full_name "$GH_REPO" "the head branch is not in this repository (fork)."
           check .user.login "$APP_LOGIN" "the PR author is not ${APP_LOGIN}."
+          # Le commit de release ne doit toucher que ces trois fichiers : un commit poussé sur la branche interne par un autre
+          # acteur (cette branche n'est couverte par aucun ruleset) ne doit jamais arriver dans la PR vers main.
+          files=$(gh api --paginate "repos/${GH_REPO}/pulls/${PR_NUMBER}/files" --jq '.[].filename')
+          [ -n "$files" ] || fail "the PR lists no changed file."
+          while IFS= read -r file; do
+            case "$file" in
+              CHANGELOG.md | version.txt | .release-please-manifest.json) ;;
+              *) fail "the PR changes '${file}': only CHANGELOG.md, version.txt and .release-please-manifest.json are allowed." ;;
+            esac
+          done <<< "$files"
           head_sha=$(jq -r .head.sha <<< "$pr")
           title=$(jq -r .title <<< "$pr")
           [[ "$title" =~ ^chore:\ release\ [0-9]+\.[0-9]+\.[0-9]+$ ]] || fail "unexpected title."
@@ -225,8 +236,8 @@ jobs:
           echo "Release PR: ${url}" >> "$GITHUB_STEP_SUMMARY"
           echo "$url"
 
-      - name: Clean up after a failure
-        if: failure()
+      - name: Clean up after a failure or a cancellation
+        if: failure() || cancelled()
         env:
           GH_TOKEN: ${{ steps.app-token.outputs.token }}
           GH_REPO: ${{ github.repository }}
