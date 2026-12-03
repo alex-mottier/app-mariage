@@ -1,0 +1,269 @@
+name: Prepare release
+
+# Seule action d'Alex pour lancer une release : Actions > « Prepare release » > Run workflow (branche `develop`, ou `main` une
+# fois l'environnement `release` restreint à `main`, voir README). Le workflow :
+#   1. crée `release/<date>` depuis `develop` (ou prend la branche `hotfix/*` donnée en entrée) ;
+#   2. lance release-please sur CETTE branche : il calcule la version SemVer 0.x et le CHANGELOG, et ouvre sa PR vers la branche de release ;
+#   3. vérifie puis fusionne cette PR interne (la branche de release n'est protégée que par les rulesets `release/**`, App en bypass) ;
+#   4. ouvre la PR `release/<date>` -> `main`, avec le jeton de l'App pour que la CI se déclenche.
+# Alex relit le diff de CHANGELOG.md dans cette PR, puis la merge (merge commit). Le tag et la GitHub Release sont créés
+# par release.yml au push sur `main`. Détails et procédure de l'App : README, « Branches et releases ».
+on:
+  workflow_dispatch:
+    inputs:
+      hotfix_branch:
+        description: 'Hotfix seulement : branche hotfix/* existante (créée depuis main) à publier. Vide = release normale depuis develop.'
+        required: false
+        default: ''
+        type: string
+
+# Le GITHUB_TOKEN du workflow n'a aucun droit : tout passe par le jeton de l'App (contents + pull-requests, ce dépôt seul).
+permissions: {}
+
+concurrency:
+  group: prepare-release
+  cancel-in-progress: false
+
+jobs:
+  prepare:
+    name: prepare
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    # Les secrets de l'App vivent dans cet environnement (branches de déploiement : `main` et `develop`, puis `main` seule, README).
+    environment: release
+    steps:
+      - name: Require the release GitHub App secrets
+        env:
+          RELEASE_APP_CLIENT_ID: ${{ secrets.RELEASE_APP_CLIENT_ID }}
+          RELEASE_APP_PRIVATE_KEY: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
+        run: |
+          set -euo pipefail
+          # Échec explicite : jamais de repli silencieux sur le GITHUB_TOKEN (la PR de release n'aurait pas de CI).
+          missing=0
+          for name in RELEASE_APP_CLIENT_ID RELEASE_APP_PRIVATE_KEY; do
+            if [ -z "${!name}" ]; then
+              echo "::error title=Missing secret::The secret ${name} is not set in the 'release' environment. Create the release GitHub App and the environment secrets (README, section Branches et releases)."
+              missing=1
+            fi
+          done
+          exit "$missing"
+
+      - name: Check where the workflow runs
+        env:
+          REF_NAME: ${{ github.ref_name }}
+          HOTFIX_BRANCH: ${{ inputs.hotfix_branch }}
+        run: |
+          set -euo pipefail
+          # Le workflow lit `develop` par l'API : il peut tourner depuis `main` (environnement restreint à `main`, README).
+          if [ "$REF_NAME" != "develop" ] && [ "$REF_NAME" != "main" ]; then
+            echo "::error title=Wrong branch::Run this workflow from the develop or main branch (Use workflow from)."
+            exit 1
+          fi
+          if [ -n "$HOTFIX_BRANCH" ] && { ! [[ "$HOTFIX_BRANCH" =~ ^hotfix/[A-Za-z0-9._-]+$ ]] || [[ "$HOTFIX_BRANCH" == *..* ]] || [[ "$HOTFIX_BRANCH" == *.lock ]]; }; then
+            echo "::error title=Invalid input::hotfix_branch must look like hotfix/<name> (letters, digits, dot, dash, underscore; no '..', no '.lock' suffix)."
+            exit 1
+          fi
+
+      - name: Create the GitHub App token
+        id: app-token
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ secrets.RELEASE_APP_CLIENT_ID }}
+          private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
+          # Défaut : ce dépôt seul. Droits demandés = ceux de l'App, plafonnés ici.
+          permission-contents: write
+          permission-pull-requests: write
+
+      - name: Select or create the release branch
+        id: branch
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          GH_REPO: ${{ github.repository }}
+          HOTFIX_BRANCH: ${{ inputs.hotfix_branch }}
+        run: |
+          set -euo pipefail
+          # Les PR venues d'un fork ne comptent pas (elles ne peuvent pas bloquer une release, main-source les refuse).
+          open_prs=$(gh pr list --base main --state open --json number,isCrossRepository --jq '[.[] | select(.isCrossRepository | not) | "#\(.number)"] | join(", ")')
+          if [ -n "$open_prs" ]; then
+            echo "::error title=Release already open::A PR to main is already open ($open_prs). Merge or close it first."
+            exit 1
+          fi
+          if [ -n "$HOTFIX_BRANCH" ]; then
+            counts=$(gh api "repos/${GH_REPO}/compare/main...${HOTFIX_BRANCH}" --jq '"\(.ahead_by) \(.behind_by)"' 2>/dev/null) || counts=""
+            if ! [[ "$counts" =~ ^[0-9]+\ [0-9]+$ ]]; then
+              echo "::error title=Invalid hotfix branch::Cannot compare ${HOTFIX_BRANCH} with main (missing branch, or no common history)."
+              exit 1
+            fi
+            read -r ahead behind <<< "$counts"
+            if [ "$ahead" -lt 1 ] || [ "$behind" -ne 0 ]; then
+              echo "::error title=Invalid hotfix branch::${HOTFIX_BRANCH} must be cut from the current main and carry at least one commit (ahead ${ahead}, behind ${behind})."
+              exit 1
+            fi
+            echo "release_branch=${HOTFIX_BRANCH}" >> "$GITHUB_OUTPUT"
+            echo "created=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          # Une release part de develop : main ne doit rien avoir que develop n'ait pas (rapatriement du dernier release fait).
+          main_only=$(gh api "repos/${GH_REPO}/compare/develop...main" --jq .ahead_by)
+          if ! [[ "$main_only" =~ ^[0-9]+$ ]]; then
+            echo "::error title=Compare failed::Cannot compare develop with main."
+            exit 1
+          fi
+          if [ "$main_only" -ne 0 ]; then
+            backmerge=$(gh pr list --base develop --state open --json number,headRefName,isCrossRepository --jq '[.[] | select(.isCrossRepository | not) | select(.headRefName | startswith("backmerge/")) | "#\(.number)"] | join(", ")')
+            if [ -n "$backmerge" ]; then
+              todo="Merge the open back-merge PR (${backmerge}) into develop with Merge commit, then run this workflow again."
+            else
+              todo="No back-merge PR is open. Run the Release workflow by hand (Actions > Release > Run workflow) to reopen it, merge it into develop with Merge commit, then run this workflow again."
+            fi
+            echo "::error title=Back-merge pending::main has ${main_only} commit(s) that develop does not have. ${todo}"
+            exit 1
+          fi
+          release_branch="release/$(date -u +%Y-%m-%d-%H%M%S)"
+          develop_sha=$(gh api "repos/${GH_REPO}/git/ref/heads/develop" --jq .object.sha)
+          gh api -X POST "repos/${GH_REPO}/git/refs" -f "ref=refs/heads/${release_branch}" -f "sha=${develop_sha}" > /dev/null
+          echo "release_branch=${release_branch}" >> "$GITHUB_OUTPUT"
+          echo "created=true" >> "$GITHUB_OUTPUT"
+          echo "develop_sha=${develop_sha}" >> "$GITHUB_OUTPUT"
+
+      - name: release-please (version and CHANGELOG on the release branch)
+        id: release-please
+        uses: googleapis/release-please-action@45996ed1f6d02564a971a2fa1b5860e934307cf7 # v5.0.0
+        with:
+          token: ${{ steps.app-token.outputs.token }}
+          config-file: release-please-config.json
+          manifest-file: .release-please-manifest.json
+          target-branch: ${{ steps.branch.outputs.release_branch }}
+          # Le tag et la Release sont créés par release.yml au merge sur main. Pas d'étiquettes : l'App n'a pas le droit `issues`.
+          skip-github-release: true
+          skip-labeling: true
+
+      - name: Merge the release-please PR into the release branch
+        id: merge
+        if: steps.release-please.outputs.prs_created == 'true'
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          GH_REPO: ${{ github.repository }}
+          RELEASE_BRANCH: ${{ steps.branch.outputs.release_branch }}
+          # Numéro et branche donnés par release-please (expressions : pas de limite de taille d'environnement, pas de corps de PR).
+          PR_NUMBER: ${{ fromJSON(steps.release-please.outputs.pr).number }}
+          PR_HEAD_REF: ${{ fromJSON(steps.release-please.outputs.pr).headBranchName }}
+          APP_LOGIN: ${{ steps.app-token.outputs.app-slug }}[bot]
+        run: |
+          set -euo pipefail
+          fail() { echo "::error title=Unexpected release-please PR::$1"; exit 1; }
+          [[ "$PR_NUMBER" =~ ^[0-9]+$ ]] || fail "release-please returned no PR number."
+          rp_branch="release-please--branches--${RELEASE_BRANCH}"
+          [ "$PR_HEAD_REF" = "$rp_branch" ] || fail "head branch is '${PR_HEAD_REF}', expected '${rp_branch}'."
+          # Un seul candidat vers la branche de release : une PR de fork (ou autre) ouverte en parallèle bloque la fusion.
+          # Les PR de fork sont ignorées ici (le contrôle de head.repo plus bas refuse de toute façon de fusionner un fork).
+          open_count=$(gh pr list --base "$RELEASE_BRANCH" --state open --json number,isCrossRepository --jq '[.[] | select(.isCrossRepository | not)] | length')
+          [ "$open_count" = "1" ] || fail "${open_count} open PRs target ${RELEASE_BRANCH}, expected exactly one."
+          pr=$(gh api "repos/${GH_REPO}/pulls/${PR_NUMBER}")
+          check() { [ "$(jq -r "$1" <<< "$pr")" = "$2" ] || fail "$3"; }
+          check .state open "the PR is not open."
+          check .base.ref "$RELEASE_BRANCH" "the base branch is not ${RELEASE_BRANCH}."
+          check .head.ref "$rp_branch" "the head branch is not ${rp_branch}."
+          check .head.repo.full_name "$GH_REPO" "the head branch is not in this repository (fork)."
+          check .user.login "$APP_LOGIN" "the PR author is not ${APP_LOGIN}."
+          # Le commit de release ne doit toucher que ces trois fichiers : un commit poussé sur la branche interne par un autre
+          # acteur (cette branche n'est couverte par aucun ruleset) ne doit jamais arriver dans la PR vers main.
+          files=$(gh api --paginate "repos/${GH_REPO}/pulls/${PR_NUMBER}/files" --jq '.[].filename')
+          [ -n "$files" ] || fail "the PR lists no changed file."
+          while IFS= read -r file; do
+            case "$file" in
+              CHANGELOG.md | version.txt | .release-please-manifest.json) ;;
+              *) fail "the PR changes '${file}': only CHANGELOG.md, version.txt and .release-please-manifest.json are allowed." ;;
+            esac
+          done <<< "$files"
+          head_sha=$(jq -r .head.sha <<< "$pr")
+          title=$(jq -r .title <<< "$pr")
+          [[ "$title" =~ ^chore:\ release\ [0-9]+\.[0-9]+\.[0-9]+$ ]] || fail "unexpected title."
+          # Fusion par l'App (squash, message = titre), épinglée sur le SHA vérifié : un push ultérieur la fait échouer.
+          # Une PR toute neuve répond parfois 405 ou 409 le temps que GitHub calcule la mergeabilité : nouvelles tentatives.
+          merged=0
+          for attempt in 1 2 3 4 5; do
+            if out=$(gh api -X PUT "repos/${GH_REPO}/pulls/${PR_NUMBER}/merge" -f merge_method=squash -f "commit_title=${title}" -f commit_message= -f "sha=${head_sha}" 2>&1); then
+              merged=1
+              break
+            fi
+            if grep -qE 'HTTP (405|409)' <<< "$out"; then
+              echo "Merge attempt ${attempt} refused (not mergeable yet), retrying."
+              sleep 6
+              continue
+            fi
+            break
+          done
+          if [ "$merged" != "1" ]; then
+            echo "$out" >&2
+            fail "the merge into ${RELEASE_BRANCH} failed."
+          fi
+          gh api -X DELETE "repos/${GH_REPO}/git/refs/heads/${rp_branch}" > /dev/null || true
+          # La sortie `title` est le futur titre de la PR vers main (« chore: release 0.1.0 »), validé ci-dessus.
+          printf 'title=%s\n' "$title" >> "$GITHUB_OUTPUT"
+
+      - name: Nothing to release
+        if: steps.release-please.outputs.prs_created != 'true'
+        run: |
+          set -euo pipefail
+          # La branche créée est retirée par l'étape de nettoyage ci-dessous (jamais une branche hotfix/*).
+          echo "::error title=Nothing to release::release-please found no feat, fix, perf, revert or refactor commit since the last release."
+          exit 1
+
+      - name: Open the release PR to main
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          GH_REPO: ${{ github.repository }}
+          RELEASE_BRANCH: ${{ steps.branch.outputs.release_branch }}
+          DEVELOP_SHA: ${{ steps.branch.outputs.develop_sha }}
+          PR_TITLE: ${{ steps.merge.outputs.title }}
+        run: |
+          set -euo pipefail
+          {
+            echo 'Release PR created by the "Prepare release" workflow.'
+            echo
+            if [ -n "$DEVELOP_SHA" ]; then
+              echo "Cut from develop at ${DEVELOP_SHA}. Do not merge anything into develop until the back-merge is done: it would be missing from the next release."
+              echo
+            fi
+            echo 'Before merging:'
+            echo '1. Read the diff of `CHANGELOG.md` and `version.txt` (every line comes from a PR title) and check that the commits are only squashes from `develop` plus the release commit.'
+            echo '2. Wait for the checks, then merge with **Merge commit** (never squash).'
+            echo
+            echo 'Merging publishes the tag `vX.Y.Z` and the GitHub Release, then opens the back-merge PR into `develop`.'
+          } > "$RUNNER_TEMP/body.md"
+          url=$(gh pr create --base main --head "$RELEASE_BRANCH" --title "$PR_TITLE" --body-file "$RUNNER_TEMP/body.md")
+          echo "Release PR: ${url}" >> "$GITHUB_STEP_SUMMARY"
+          echo "$url"
+
+      - name: Clean up after a failure or a cancellation
+        if: failure() || cancelled()
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          GH_REPO: ${{ github.repository }}
+          RELEASE_BRANCH: ${{ steps.branch.outputs.release_branch }}
+          CREATED: ${{ steps.branch.outputs.created }}
+        run: |
+          set -euo pipefail
+          # Au mieux : chaque commande peut échouer sans masquer l'erreur d'origine.
+          if [ -z "$GH_TOKEN" ] || [ -z "$RELEASE_BRANCH" ]; then
+            echo "Nothing was created yet: nothing to clean up."
+            exit 0
+          fi
+          rp_branch="release-please--branches--${RELEASE_BRANCH}"
+          internal=$(gh pr list --head "$rp_branch" --base "$RELEASE_BRANCH" --state open --json number,isCrossRepository --jq '[.[] | select(.isCrossRepository | not) | .number][0] // empty' || true)
+          if [ -n "$internal" ]; then
+            gh pr close "$internal" --comment "Closed: the Prepare release run failed." || true
+          fi
+          gh api -X DELETE "repos/${GH_REPO}/git/refs/heads/${rp_branch}" > /dev/null 2>&1 || true
+          # Jamais une branche hotfix/* : c'est le travail d'Alex. Une branche release/* n'est supprimée que si ce run l'a créée
+          # et si aucune PR vers main n'en part.
+          if [ "$CREATED" = "true" ] && [[ "$RELEASE_BRANCH" == release/* ]]; then
+            from_release=$(gh pr list --head "$RELEASE_BRANCH" --base main --state open --json number --jq 'length' || echo 1)
+            if [ "$from_release" = "0" ]; then
+              gh api -X DELETE "repos/${GH_REPO}/git/refs/heads/${RELEASE_BRANCH}" > /dev/null 2>&1 || true
+              echo "Deleted ${RELEASE_BRANCH}."
+            fi
+          else
+            echo "Branch ${RELEASE_BRANCH} left untouched (hotfix branches are never deleted). If the internal PR was already merged into it, open the PR to main by hand."
+          fi

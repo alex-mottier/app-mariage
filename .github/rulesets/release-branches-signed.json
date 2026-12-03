@@ -1,0 +1,15 @@
+{
+    "name": "release-branches-signed",
+    "target": "branch",
+    "enforcement": "active",
+    "conditions": {
+        "ref_name": {
+            "include": ["refs/heads/release/**"],
+            "exclude": []
+        }
+    },
+    "bypass_actors": [],
+    "rules": [
+        { "type": "required_signatures" }
+    ]
+}

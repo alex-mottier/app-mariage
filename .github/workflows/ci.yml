@@ -1,8 +1,12 @@
 name: CI
 
-# Les noms des jobs (clé `name:`) sont les checks « required » du ruleset `main` : ne pas les renommer à la légère.
+# Les noms des jobs (clé `name:`) sont les checks « required » des rulesets `develop` et `main` : ne pas les renommer à la légère.
+# Pas de CI sur les PR internes de la release (branche de release-please vers `release/*`) : seules les PR vers `develop` et `main` comptent.
 on:
   pull_request:
+    branches:
+      - develop
+      - main
   push:
     branches:
       - main
