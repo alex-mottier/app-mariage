@@ -4,9 +4,13 @@ declare(strict_types=1);
 
 namespace App\Providers;
 
+use App\Domains\Core\Internal\Wedding;
+use App\Models\User;
+use App\Support\Tenancy\WeddingContext;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Vite;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Validation\Rules\Password;
@@ -20,6 +24,9 @@ class AppServiceProvider extends ServiceProvider
     public function register(): void
     {
         $this->confineAuthRoutesToBackOffice();
+
+        // Mariage courant : `scoped`, donc recréé par Octane à chaque requête et à chaque job (S6). Jamais `singleton`.
+        $this->app->scoped(WeddingContext::class);
     }
 
     /**
@@ -28,6 +35,17 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         $this->configureDefaults();
+        $this->configureWeddingRouting();
+    }
+
+    /**
+     * `access-wedding` : refusé pour tous tant que les memberships n'existent pas (tâche 20, qui le remplace).
+     * La liaison d'un `Wedding` à une route est dans `Wedding::resolveRouteBinding()`, pas ici : aucune closure ne
+     * doit capturer `$this->app` (l'application de base d'Octane, pas celle de la requête).
+     */
+    protected function configureWeddingRouting(): void
+    {
+        Gate::define('access-wedding', fn (?User $user, Wedding $wedding): bool => false);
     }
 
     /**
