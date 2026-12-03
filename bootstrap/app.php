@@ -2,13 +2,16 @@
 
 declare(strict_types=1);
 
+use App\Http\Middleware\EnsureHostConfiguration;
 use App\Http\Middleware\HandleAppearance;
 use App\Http\Middleware\HandleInertiaRequests;
+use App\Http\Middleware\StartHostBoundSession;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\Middleware\AddLinkHeadersForPreloadedAssets;
 use Illuminate\Http\Request;
+use Illuminate\Session\Middleware\StartSession;
 use Illuminate\Support\Facades\Route;
 
 return Application::configure(basePath: dirname(__DIR__))
@@ -36,6 +39,12 @@ return Application::configure(basePath: dirname(__DIR__))
         },
     )
     ->withMiddleware(function (Middleware $middleware): void {
+        // Garde de configuration des hôtes : première de la pile, y compris pour /up (ADR 003).
+        $middleware->prepend(EnsureHostConfiguration::class);
+
+        // Session liée à l'hôte, un cookie par groupe d'hôtes (ADR 003).
+        $middleware->web(replace: [StartSession::class => StartHostBoundSession::class]);
+
         $middleware->encryptCookies(except: ['appearance', 'sidebar_state']);
 
         $middleware->web(append: [

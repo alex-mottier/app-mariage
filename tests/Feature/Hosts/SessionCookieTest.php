@@ -15,6 +15,15 @@ use Symfony\Component\HttpFoundation\Cookie;
 /**
  * URL d'une page du groupe d'hôtes demandé (appelé dans le test : la configuration n'existe pas avant).
  */
+function groupSessionCookie(string $group): string
+{
+    return match ($group) {
+        'back-office' => '__Host-app-session',
+        'admin' => '__Host-admin-session',
+        default => '__Host-guest-session',
+    };
+}
+
 function groupUrl(string $group, string $scheme = 'https'): string
 {
     return match ($group) {
@@ -40,6 +49,11 @@ function cookiesOf(TestResponse $response): array
 
 it('has the session cookie settings hard-wired in the configuration', function (): void {
     expect(config('session.cookie'))->toStartWith('__Host-')
+        ->and(config('session.cookies'))->toBe([
+            'app' => '__Host-app-session',
+            'admin' => '__Host-admin-session',
+            'guest' => '__Host-guest-session',
+        ])
         ->and(config('session.domain'))->toBeNull()
         ->and(config('session.path'))->toBe('/')
         ->and(config('session.secure'))->toBeTrue()
@@ -65,6 +79,7 @@ it('does not let the environment weaken the session cookie', function (): void {
     }
 
     expect($config['cookie'])->toStartWith('__Host-')
+        ->and($config['cookies'])->each->toStartWith('__Host-')
         ->and($config['domain'])->toBeNull()
         ->and($config['secure'])->toBeTrue()
         ->and($config['same_site'])->toBe('lax')
@@ -74,7 +89,7 @@ it('does not let the environment weaken the session cookie', function (): void {
 
 it('sets a __Host- session cookie on every host group', function (string $group): void {
     $cookies = cookiesOf($this->get(groupUrl($group)));
-    $session = $cookies[config('session.cookie')] ?? null;
+    $session = $cookies[groupSessionCookie($group)] ?? null;
 
     expect($session)->toBeInstanceOf(Cookie::class)
         ->and($session->getName())->toStartWith('__Host-')
@@ -112,7 +127,7 @@ it('never emits a Domain attribute in a Set-Cookie header', function (string $gr
 
 it('keeps Secure even when the request arrives over plain HTTP', function (): void {
     // Local sans TLS (tests, `php artisan serve`) : l'attribut vient de la configuration, pas du schéma de la requête.
-    $session = cookiesOf($this->get('http://'.config('hosts.app').'/login'))[config('session.cookie')];
+    $session = cookiesOf($this->get('http://'.config('hosts.app').'/login'))['__Host-app-session'];
 
     expect($session->isSecure())->toBeTrue();
 });

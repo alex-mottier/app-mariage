@@ -9,6 +9,11 @@ emailVerified: boolean,
 };
 }
 }
+namespace Support {
+namespace Hosts {
+export type HostGroup = 'app' | 'admin' | 'guest';
+}
+}
 }
 declare namespace Illuminate {
 export type CursorPaginator<TKey, TValue> = {

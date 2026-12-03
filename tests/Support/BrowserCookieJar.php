@@ -57,13 +57,13 @@ final class BrowserCookieJar
                 continue;
             }
 
-            if (str_starts_with($name, '__Secure-') && ! $secure) {
+            if (str_starts_with(strtolower($name), '__secure-') && ! $secure) {
                 $this->reject($name, $host, '__Secure- sans Secure');
 
                 continue;
             }
 
-            if (str_starts_with($name, '__Host-') && (! $secure || $domain !== null || $path !== '/')) {
+            if (str_starts_with(strtolower($name), '__host-') && (! $secure || $domain !== null || $path !== '/')) {
                 $this->reject($name, $host, '__Host- exige Secure, Path=/ et pas de Domain');
 
                 continue;
