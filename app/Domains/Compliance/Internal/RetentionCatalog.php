@@ -4,8 +4,12 @@ declare(strict_types=1);
 
 namespace App\Domains\Compliance\Internal;
 
+use App\Domains\Compliance\Public\Data\RetentionAnchor;
 use App\Domains\Compliance\Public\Data\RetentionRuleData;
+use DateInterval;
 use Illuminate\Contracts\Config\Repository;
+use InvalidArgumentException;
+use Throwable;
 
 /**
  * Lecture des règles dans `config/compliance.php`. Interne : les autres domaines passent par la Query publique.
@@ -16,16 +20,31 @@ final readonly class RetentionCatalog
 
     /**
      * @return list<RetentionRuleData>
+     *
+     * @throws InvalidArgumentException si une règle de la config est incomplète, ou si son ancre ou sa durée est invalide
      */
     public function all(): array
     {
-        /** @var array<string, array{days: int, anchor: string}> $rules */
+        /** @var array<string, array<string, mixed>> $rules */
         $rules = $this->config->get('compliance.retention', []);
 
         $result = [];
 
         foreach ($rules as $key => $rule) {
-            $result[] = new RetentionRuleData($key, $rule['days'], $rule['anchor']);
+            $interval = $rule['interval'] ?? null;
+            $anchor = is_string($rule['anchor'] ?? null) ? RetentionAnchor::tryFrom($rule['anchor']) : null;
+
+            if (! is_string($interval) || $anchor === null) {
+                throw new InvalidArgumentException("Retention rule \"{$key}\" needs a string interval and a valid anchor.");
+            }
+
+            try {
+                new DateInterval($interval);
+            } catch (Throwable) {
+                throw new InvalidArgumentException("Retention rule \"{$key}\" has an invalid ISO 8601 interval.");
+            }
+
+            $result[] = new RetentionRuleData($key, $interval, $anchor);
         }
 
         return $result;

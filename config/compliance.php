@@ -3,18 +3,21 @@
 declare(strict_types=1);
 
 /*
- * Durées de conservation (conformité C de CLAUDE.md). Source unique ; les purges planifiées (tâches ultérieures)
- * liront ces règles via App\Domains\Compliance\Public, jamais ce fichier directement.
+ * Durées de conservation de securite.md (« Conservation »), avec les valeurs proposées, à valider par Alex.
+ * Source unique ; les purges planifiées (tâche 46) liront ces règles via App\Domains\Compliance\Public, jamais
+ * ce fichier directement.
  *
- * - days   : durée de conservation en jours à partir de l'ancre
- * - anchor : `wedding_date` (date du mariage) ou `created_at` (création de la donnée)
+ * - interval : durée ISO 8601 (`P30D` jours, `PT48H` heures, `P12M` mois), du grain réel de la règle
+ * - anchor   : valeur de App\Domains\Compliance\Public\Data\RetentionAnchor
  */
 return [
 
     'retention' => [
-        'allergies' => ['days' => 30, 'anchor' => 'wedding_date'],
-        'access_logs' => ['days' => 90, 'anchor' => 'created_at'],
-        'exports' => ['days' => 2, 'anchor' => 'created_at'],
+        'allergies' => ['interval' => 'P30D', 'anchor' => 'wedding_date'],
+        'guest_data' => ['interval' => 'P12M', 'anchor' => 'wedding_date'],
+        'access_logs' => ['interval' => 'P90D', 'anchor' => 'created_at'],
+        'exports' => ['interval' => 'PT48H', 'anchor' => 'created_at'],
+        'deleted_people' => ['interval' => 'P30D', 'anchor' => 'deleted_at'],
     ],
 
 ];

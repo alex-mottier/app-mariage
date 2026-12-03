@@ -6,6 +6,7 @@ namespace App\Domains\Compliance\Public\Actions;
 
 use App\Domains\Compliance\Internal\RetentionCatalog;
 use Carbon\CarbonImmutable;
+use DateInterval;
 use InvalidArgumentException;
 
 /**
@@ -21,6 +22,6 @@ final readonly class ComputePurgeDate
         $rule = $this->catalog->find($ruleKey)
             ?? throw new InvalidArgumentException("Unknown retention rule \"{$ruleKey}\".");
 
-        return $anchor->addDays($rule->days);
+        return $anchor->add(new DateInterval($rule->interval));
     }
 }
