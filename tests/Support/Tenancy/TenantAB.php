@@ -10,7 +10,13 @@ use Closure;
 use Illuminate\Contracts\Support\Arrayable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Testing\TestResponse;
+use JsonSerializable;
 use PHPUnit\Framework\Assert;
+use ReflectionObject;
+use Stringable;
+use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 use Throwable;
 
 /**
@@ -28,6 +34,13 @@ use Throwable;
  * - Après l'attaque, le helper échoue si : une ligne de B a changé ou disparu, A a gagné une ligne de B, ou **la valeur
  *   renvoyée par l'attaque contient un marqueur, un id ou le mariage de B** (inspectée en profondeur : modèles, relations,
  *   collections, tableaux, objets, générateurs). Une fuite en lecture ne peut donc pas passer au vert.
+ * - Sont inspectés : tableaux, modèles et relations, collections, générateurs, `Arrayable`, `JsonSerializable`,
+ *   `Stringable`, objets (propriétés privées comprises, par réflexion), **réponses HTTP** (`Response`, `TestResponse` :
+ *   contenu, donc HTML d'une page Inertia au premier chargement, props dans `data-page`, JSON).
+ * - **Un nombre ne se lit pas** : une attaque qui rend un agrégat (`count`, `sum`) n'expose aucun marqueur. Utilisez
+ *   `assertAggregateEquals($attack, $valeurPourA)` : la valeur doit être celle de A seul.
+ * - **HTTP** : `attackOverHttp(fn () => $this->getJson('https://alpha.…/…'))` ne pose pas de contexte (la requête le pose
+ *   elle-même, par le sous-domaine ou `/w/{slug}`) ; mêmes vérifications. Exemple : `tests/Feature/Tenancy/TenantABTest.php`.
  * - `assertBlocked($attack, $exception)` : l'attaque doit lever `$exception` (obligatoire pour un oracle booléen, où
  *   aucune donnée ne sort) ; sans classe, elle doit lever ou ne rien rendre de B.
  */
@@ -131,10 +144,46 @@ final class TenantAB
      */
     public function attackFromA(Closure $attack): void
     {
+        $this->run($attack, true);
+    }
+
+    /**
+     * Comme `attackFromA()`, pour une attaque par requête HTTP : aucun contexte n'est posé, la requête fixe le sien.
+     *
+     * @param  Closure(self): mixed  $request
+     */
+    public function attackOverHttp(Closure $request): void
+    {
+        $this->run($request, false);
+    }
+
+    /**
+     * L'attaque rend un nombre (`count`, `sum`…) : il doit valoir `$expectedForA`, la valeur de A seul. Rien d'autre ne
+     * peut détecter qu'un agrégat compte les lignes de B.
+     *
+     * @param  Closure(self): mixed  $attack
+     */
+    public function assertAggregateEquals(Closure $attack, int|float $expectedForA): void
+    {
+        $this->attackFromA($attack);
+
+        Assert::assertNull($this->thrown, 'The aggregate query failed: '.$this->thrown?->getMessage());
+        Assert::assertIsNumeric($this->returned, 'An aggregate attack must return a number.');
+        Assert::assertEquals($expectedForA, $this->returned, 'The aggregate counts rows of another wedding.');
+    }
+
+    /**
+     * @param  Closure(self): mixed  $attack
+     */
+    private function run(Closure $attack, bool $inContext): void
+    {
         $this->thrown = null;
         $this->returned = null;
         $this->context->clear();
-        $this->context->set($this->a);
+
+        if ($inContext) {
+            $this->context->set($this->a);
+        }
 
         try {
             $this->returned = $attack($this);
@@ -225,15 +274,64 @@ final class TenantAB
             return $this->flatten($value->getAttributes(), $depth + 1, $seen).$this->flatten($value->getRelations(), $depth + 1, $seen);
         }
 
+        if ($value instanceof TestResponse) {
+            return $this->flatten($value->baseResponse, $depth + 1, $seen);
+        }
+
+        if ($value instanceof Response) {
+            return $this->contentOf($value).$this->flatten($this->properties($value), $depth + 1, $seen);
+        }
+
+        $text = '';
+
         if ($value instanceof \Traversable) {
-            return $this->flatten(iterator_to_array($value), $depth + 1, $seen);
+            $text .= $this->flatten(iterator_to_array($value), $depth + 1, $seen);
         }
 
         if ($value instanceof Arrayable) {
-            return $this->flatten($value->toArray(), $depth + 1, $seen);
+            $text .= $this->flatten($value->toArray(), $depth + 1, $seen);
         }
 
-        return $this->flatten(get_object_vars($value), $depth + 1, $seen);
+        if ($value instanceof JsonSerializable) {
+            $text .= $this->flatten($value->jsonSerialize(), $depth + 1, $seen);
+        }
+
+        if ($value instanceof Stringable) {
+            $text .= (string) $value.' ';
+        }
+
+        // Dans tous les cas, les propriétés (privées et protégées comprises) : un objet ne cache rien derrière un getter.
+        return $text.$this->flatten($this->properties($value), $depth + 1, $seen);
+    }
+
+    private function contentOf(Response $response): string
+    {
+        if ($response instanceof StreamedResponse) {
+            ob_start();
+            $response->sendContent();
+
+            return (string) ob_get_clean();
+        }
+
+        return (string) $response->getContent();
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function properties(object $object): array
+    {
+        $properties = [];
+
+        foreach ((new ReflectionObject($object))->getProperties() as $property) {
+            if ($property->isStatic() || ! $property->isInitialized($object)) {
+                continue;
+            }
+
+            $properties[$property->getName()] = $property->getValue($object);
+        }
+
+        return $properties;
     }
 
     /** Une attaque qui n'échoue pas et ne change rien (requête bornée) est aussi une réussite de l'isolation. */
