@@ -7,8 +7,10 @@
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
-# shellcheck disable=SC1091
-set -a; source .env.docker; set +a
+# Lecture ciblée de 4 variables : le fichier n'est jamais exécuté.
+env_value() { grep -E "^$1=" .env.docker | tail -1 | cut -d= -f2- | tr -d '"'; }
+APP_HOST=$(env_value APP_HOST); ADMIN_HOST=$(env_value ADMIN_HOST)
+GUEST_DOMAIN=$(env_value GUEST_DOMAIN); HTTPS_PORT=$(env_value HTTPS_PORT)
 
 curl_opts=(--silent --show-error --max-time 10)
 [ "${1:-}" = "--cacert" ] && curl_opts+=(--cacert "${2:?chemin du certificat}") || curl_opts+=(--cacert docker/.local/caddy-root.crt)
@@ -18,6 +20,15 @@ trap 'rm -f "$jar"' EXIT
 fail=0
 ok() { echo "OK   $*"; }
 ko() { echo "KO   $*"; fail=1; }
+
+# Un nom de cookie de session par groupe d'hôtes (les deux sites invités partagent le leur).
+expected_cookie() {
+	case $1 in
+	"$APP_HOST") echo __Host-app-session ;;
+	"$ADMIN_HOST") echo __Host-admin-session ;;
+	*) echo __Host-guest-session ;;
+	esac
+}
 
 hosts=("$APP_HOST" "$ADMIN_HOST" "demo.$GUEST_DOMAIN" "autre.$GUEST_DOMAIN")
 
@@ -38,7 +49,7 @@ while IFS=$'\t' read -r domain subdomains path secure _ name _; do
 	[ "$path" = / ] && ok "$label : Path=/" || ko "$label : Path=$path"
 	[ "$secure" = TRUE ] && ok "$label : Secure" || ko "$label : pas Secure"
 	if [ "$name" != XSRF-TOKEN ]; then
-		[[ "$name" == __Host-* ]] && ok "$label : préfixe __Host-" || ko "$label : pas de préfixe __Host-"
+		[ "$name" = "$(expected_cookie "$host")" ] && ok "$label : cookie $name (préfixe __Host-, nom du groupe)" || ko "$label : nom attendu $(expected_cookie "$host")"
 		[[ "$domain" == \#HttpOnly_* ]] && ok "$label : HttpOnly" || ko "$label : pas HttpOnly"
 	fi
 done <<<"$rows"
