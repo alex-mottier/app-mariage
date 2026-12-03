@@ -1,12 +1,12 @@
-# ADR 003 : Domaine invités distinct, trois groupes d'hôtes, cookies `__Host-`
+# ADR 003 : Domaine invités distinct, trois groupes d'hôtes, sessions liées à l'hôte
 
 - Statut : accepté
-- Date : 2026-12-03
+- Date : 2026-12-03 (révisé le même jour après les relectures de la PR #18)
 - Source : `infra.md` (vault, décision « domaine séparé » du 2026-12-02), `securite.md` (S3, S4)
 
 ## Contexte
 
-Les sites invités affichent du contenu composé par les mariés (éditeur de blocs) et sont ouverts par des liens imprimés en QR. Un script injecté dans un bloc (S4) ou un cookie posé depuis un site invité ne doit jamais atteindre le back-office, la console plateforme ni le site d'un autre mariage (S3). Les QR imprimés rendent le nom de domaine invités impossible à changer après coup.
+Les sites invités affichent du contenu composé par les mariés (éditeur de blocs) et sont ouverts par des liens imprimés en QR. Un script injecté dans un bloc (S4) ou un cookie posé depuis un site invité ne doit jamais atteindre le back-office, la console plateforme ni, autant que possible, le site d'un autre mariage (S3). Les QR imprimés rendent le nom de domaine invités impossible à changer après coup.
 
 ## Décision
 
@@ -18,36 +18,52 @@ Les sites invités affichent du contenu composé par les mariés (éditeur de bl
 | Admin         | `admin.<domaine-back-office>` | console plateforme (TOTP obligatoire, S11) |
 | Sites invités | `<slug>.<domaine-invités>`    | un sous-domaine par mariage                |
 
-- Le **domaine invités est distinct** du domaine back-office : ce n'est jamais un sous-domaine de celui-ci, et inversement (test).
+- Le **domaine invités est distinct** du domaine back-office : ni l'un ni l'autre n'est un sous-domaine de l'autre, et ils n'ont pas le même domaine enregistrable. Hors `local` et `testing`, cela est **vérifié à chaque requête** (voir « Garde de configuration »).
 - **Les e-mails partent du domaine back-office** (SPF, DKIM, DMARC d'un sous-domaine d'envoi dédié). Un site invité abusif ne salit ni la réputation d'envoi ni le domaine de connexion.
-- **Cookies host-only** : `SESSION_DOMAIN` toujours vide, cookie de session `__Host-…-session` (donc `Secure`, `Path=/`, sans `Domain`), `HttpOnly`, `SameSite=Lax`. Ces valeurs sont **fixées dans `config/session.php`**, sans variable d'environnement : elles ne peuvent pas être affaiblies par une configuration. Le préfixe `__Host-` interdit à un site frère de lire ou de remplacer le cookie.
-- **Cookie XSRF** : le nom `XSRF-TOKEN` est fixé par Laravel et lu par le client d'Inertia ; pas de préfixe `__Host-`. Il reste `Secure`, `SameSite=Lax`, sans `Domain` (host-only) et ne contient que le jeton CSRF, lié à la session de l'hôte.
-- **Hôtes configurés par l'environnement** (`APP_HOST`, `ADMIN_HOST`, `GUEST_DOMAIN`, lus dans `config/hosts.php`), jamais écrits en dur. `APP_HOST` vide : hôte d'`APP_URL`. `ADMIN_HOST` ou `GUEST_DOMAIN` vide : le groupe n'existe pas (cas d'un poste sans la pile Docker).
-- **Routes** : `routes/web.php` (back-office), `routes/admin.php`, `routes/guest.php` (avec `{slug}`, un seul label DNS), chargées par `bootstrap/app.php` chacune sous son hôte. Les routes d'authentification (Fortify, Passkeys) n'existent que sous l'hôte du back-office. Tout autre hôte répond 404 ; le proxy local répond 421 à un hôte inconnu.
-- **TLS en production** : deux certificats wildcard Let's Encrypt en DNS-01 (`*.<domaine-back-office>` ou `app.` et `admin.` seuls, et `*.<domaine-invités>`), via le plugin certbot Infomaniak, **à mettre en place en jalon JD**.
-- **Public Suffix List** : option **plus tard**, quand les mariages se compteront en centaines : inscrire le domaine invités rendrait les navigateurs hostiles à tout cookie `Domain` partagé entre sites (défense en plus de `__Host-`). Demande publique, délai de plusieurs semaines : à lancer bien avant l'inscription libre, pas avant d'avoir un domaine définitif.
+- **Hôtes configurés par l'environnement** (`APP_HOST`, `ADMIN_HOST`, `GUEST_DOMAIN`, lus dans `config/hosts.php`), jamais écrits en dur. En local, `APP_HOST` vide : hôte d'`APP_URL` ; `ADMIN_HOST` ou `GUEST_DOMAIN` vide : le groupe n'existe pas (poste sans la pile Docker).
+- **Routes** : `routes/web.php` (back-office), `routes/admin.php`, `routes/guest.php` (avec `{slug}`), chargées par `bootstrap/app.php` chacune sous son hôte. Les routes d'authentification (Fortify, Passkeys) n'existent que sous l'hôte du back-office. Une route d'un groupe répond 404 sur les autres hôtes ; un hôte inconnu répond 404 côté Laravel et 421 côté proxy local. **Exceptions sans hôte** : `/up` (santé, voulu), `storage/{path}` (désactivée hors `local`, voir ci-dessous) et, en développement seulement, `_boost` et `_inertia/devtools` (actifs uniquement avec `APP_ENV=local` : recette et production ne doivent jamais l'être : `APP_ENV` différent de `local` et `INERTIA_DEVTOOLS_ENABLED=false` explicite dans leur environnement, à poser en JD).
+- **Slugs** : un seul label DNS, 1 à 63 caractères, minuscules, chiffres et tirets ; `--` interdit aux positions 3-4 (donc `xn--` : pas de noms IDN ni d'homographes) ; noms réservés refusés (`www`, `app`, `admin`, `api`, `mail`, `staging`… liste dans `config/hosts.php`). La contrainte est dans la route ; l'unicité et la création relèvent de la tâche 14.
 
-## Noms réels
+### Sessions : un cookie par groupe, session liée à l'hôte
 
-**À fixer en tâche 2 (JD) par Alex** : achat des deux domaines et délégation DNS à Infomaniak. Tant qu'ils ne sont pas choisis, `<domaine-back-office>` et `<domaine-invités>` sont des paramètres ; seul le fichier d'environnement de la production les connaîtra.
+- **Cookie de session** `__Host-app-session`, `__Host-admin-session` ou `__Host-guest-session` selon le groupe de l'hôte (choisi à chaque requête par `StartHostBoundSession`, sans état statique : sûr en mode worker). `Secure`, `HttpOnly`, `SameSite=Lax`, `Path=/`, **sans `Domain`** (host-only). Ces valeurs sont **fixées dans `config/session.php`**, sans variable d'environnement : une configuration ne peut pas les affaiblir.
+- Laravel lie la valeur chiffrée au **nom** du cookie : une valeur recopiée sous un autre nom (de `app.` vers `admin.`, d'un site invité vers `app.`) est rejetée. Les deux sites invités partagent le même nom : l'**hôte exact est donc enregistré dans la session**, et une session qui arrive sur un autre hôte (`autre.` avec le cookie de `demo.`) est vidée et son identifiant régénéré. L'ancienne session n'est pas détruite : elle reste valable sur son hôte d'origine. Une session ouverte sur `app.` ne donne donc jamais accès à `admin.`, ce qui protège le TOTP obligatoire de la console (S11).
+- Le préfixe `__Host-` empêche le **navigateur** de partager ou de remplacer ce cookie ; la liaison à l'hôte empêche qu'une valeur recopiée à la main (curl, proxy) soit acceptée sur un autre hôte.
+- **`XSRF-TOKEN`** garde son nom : un préfixe serait **inutile**. Sa valeur n'est acceptée que si elle correspond au jeton CSRF stocké dans la session `__Host-` de l'hôte (jeton de synchronisation) : un `XSRF-TOKEN` imposé de l'extérieur ne permet donc aucune requête forgée. Il reste `Secure`, `SameSite=Lax`, host-only.
 
-## Hôtes locaux (pile Docker, ports de `.env.docker`)
+### Garde de configuration
 
-- Back-office : `https://app.mariage.localhost:8443`
-- Admin : `https://admin.mariage.localhost:8443`
-- Sites invités : `https://<slug>.invites.localhost:8443` (ex. `demo`)
+`EnsureHostConfiguration` (première middleware globale) lève une erreur explicite à **chaque requête**, `/up` compris, hors `local` et `testing`, si : `APP_HOST`, `ADMIN_HOST` ou `GUEST_DOMAIN` est vide ; deux de ces hôtes sont identiques ; `GUEST_DOMAIN` a le même domaine enregistrable que `APP_HOST` ou `ADMIN_HOST` ; l'hôte d'`APP_URL` diffère d'`APP_HOST` (le RP ID de Passkeys et les liens des e-mails en viennent) ; `APP_URL` n'est pas en https.
 
-`*.localhost` se résout vers 127.0.0.1 sans configuration ; la CA locale de Caddy sert le TLS (`make trust`). `invites.localhost` n'est pas un sous-domaine de `mariage.localhost` : la séparation des domaines est donc déjà celle de la production. Herd (`app-mariage.test`) reste un accès de secours : hôte déduit d'`APP_URL`, sans admin ni sites invités.
+- **Pourquoi à la requête et non au démarrage** : un échec au démarrage casserait `artisan` (`package:discover` pendant le build de l'image, migrations, `optimize`) et la CI, qui n'ont aucun hôte à servir. Une requête en erreur rend le déploiement visiblement malade (le healthcheck `/up` échoue) sans bloquer les outils.
+- **Domaine enregistrable** : heuristique documentée dans `HostsConfigValidator` : les deux derniers labels, trois si les deux derniers sont un suffixe à deux niveaux connu (`co.uk`, `com.au`…). Sans dépendance à la Public Suffix List. À compléter si le domaine choisi en tâche 2 relève d'un autre registre.
+
+### TLS, noms réels, hôtes locaux
+
+- **TLS en production** : deux certificats wildcard Let's Encrypt en DNS-01 (`*.<domaine-invités>` et le back-office), via le plugin certbot Infomaniak, **à mettre en place en jalon JD**.
+- **Noms réels** : à fixer en tâche 2 (JD) par Alex : achat des deux domaines et délégation DNS à Infomaniak. D'ici là, `<domaine-back-office>` et `<domaine-invités>` sont des paramètres.
+- **Hôtes locaux** (pile Docker, ports de `.env.docker`) : `https://app.mariage.localhost:8443`, `https://admin.mariage.localhost:8443`, `https://<slug>.invites.localhost:8443` (ex. `demo`). `*.localhost` se résout vers 127.0.0.1 ; la CA locale de Caddy sert le TLS (`make trust`). `invites.localhost` n'est pas un sous-domaine de `mariage.localhost`. Herd (`app-mariage.test`) reste un accès de secours (hôte d'`APP_URL`, sans admin ni sites invités).
+
+## Limites connues et actions pour JD
+
+- **Sites invités _same-site_ entre eux** tant que le domaine invités n'est pas dans la Public Suffix List : `SameSite=Lax` ne les sépare pas, et un site invité piégé (S4) peut poser, avec `Domain=<domaine-invités>`, un cookie **sans préfixe** sur tous les autres. Le cookie de session n'est pas touché (`__Host-`, host-only), mais pas un `XSRF-TOKEN` : effet = erreurs **419** sur les RSVP d'autres mariages, ou en-tête trop gros (« bombe à cookies ») : un déni de service, **pas** une requête forgée. Pour la tâche 23 : aucune route invitée exemptée de CSRF ; envisager de passer le jeton par une prop plutôt que par le cookie sur le site invité.
+- **Public Suffix List** : option à lancer **dès que le domaine invités est définitif**, sans attendre « des centaines de mariages » : le délai de propagation se compte en mois. Une entrée de la section _private_ reste compatible avec un wildcard Let's Encrypt (à confirmer à la demande). Elle règle le fond de la limite précédente.
+- **Recette sur `staging.`** (`infra.md`) : _same-site_ avec la production, elle pourrait poser `XSRF-TOKEN` ou les cookies non chiffrés `appearance` et `sidebar_state` sur la production. À faire en JD : un domaine de recette séparé, ou au minimum un `APP_KEY` distinct ; et liste blanche (`light`, `dark`, `system`) pour `appearance` dans `HandleAppearance` (la valeur est insérée dans une chaîne JS).
+- **E-mails** : sur le **domaine invités**, qui n'envoie jamais rien : SPF `v=spf1 -all`, DMARC `p=reject` et MX nul (RFC 7505), sinon de fausses « invitations » peuvent l'usurper. Sur le domaine d'envoi du back-office : SPF, DKIM, DMARC (tâche 47).
+- **Liens des e-mails** : l'hôte d'une URL générée vient de la route (sûr), mais son **port** vient de l'en-tête `Host` de la requête : avec `Host: app…:1234`, un lien de réinitialisation devient cassé (le jeton ne fuit pas). Les liens envoyés par une file de jobs utilisent `APP_URL`. En production, le proxy ne sert que 443 ; ne jamais passer à `trustProxies('*')` : si un répartiteur de charge arrive, lister ses adresses.
+- **`storage/{path}`** : route du disque `local`, signée mais sans hôte (donc valable sur tous les hôtes, y compris invités) : `serve => false` hors `local`/`testing`. Aucun fichier sensible (PDF des QR, exports : S16) ne va sur le disque `local` : S3 privé.
+- **Routes de paquets** : `routes/web.php` charge `vendor/laravel/passkeys/routes/routes.php` ; une mise à jour du paquet qui déplace ce fichier fait échouer le démarrage (sûr) et le test `serves the Passkeys routes under the back-office host only` : à surveiller dans les PR Renovate.
+- **Safari** refuse un cookie `Secure` sur `http://localhost` : utiliser la pile Docker en HTTPS.
 
 ## Vérification
 
-- Tests Pest (`tests/Feature/Hosts/`) : routage par hôte, attributs `Set-Cookie`, et un « navigateur » (`tests/Support/BrowserCookieJar.php`, règles RFC 6265bis) qui rejoue les vrais en-têtes sur les vrais noms d'hôtes : le cookie du back-office n'est envoyé ni à l'admin ni à un site invité, deux sites invités ne partagent rien, un `__Host-` avec `Domain` est refusé.
-- `scripts/check-cookie-isolation.sh` (`make check-cookies`) : même contrôle avec curl et un pot à cookies sur la pile Docker, en lecture seule.
-- Pas de navigateur piloté (Playwright, etc.) : il n'est pas dans les dépendances du projet. À reconsidérer avec les tests de bout en bout (tâche 17 et suivantes).
+- Tests Pest (`tests/Feature/Hosts/`) : routage par hôte, slugs, Passkeys sous le seul back-office, attributs `Set-Cookie`, garde de configuration, **rejeu** d'un cookie de session (de `demo.` vers `autre.`, de `app.` vers `admin.`, d'un site invité vers `app.` et inversement) avec requêtes enchaînées dans le même processus, et un « navigateur » (`tests/Support/BrowserCookieJar.php`, règles RFC 6265bis) qui rejoue les vrais en-têtes sur les vrais noms d'hôtes.
+- `scripts/check-cookie-isolation.sh` (`make check-cookies`) : contrôle avec curl et un pot à cookies sur la pile Docker. Chaque GET crée une ligne de session en base ; le script ne modifie rien d'autre.
+- Pas de navigateur piloté (Playwright, etc.) : il n'est pas dans les dépendances du projet. À reconsidérer avec les tests de bout en bout (décision d'Alex).
 
 ## Conséquences
 
-- Un XSS sur un site invité ne lit ni ne pose de cookie du back-office ; deux mariages ne partagent aucun cookie.
+- Un XSS sur un site invité ne lit ni ne pose de cookie de session du back-office ; deux mariages ne partagent aucune session (limite : cookies sans préfixe, voir ci-dessus, tant que la PSL n'est pas en place).
 - Surcoût : un second domaine (~CHF 15/an) et un second certificat wildcard à renouveler.
 - Pas de session partagée entre `app.` et `admin.` : la connexion à la console est distincte (voulu, S11).
 - Hors de cette décision : en-têtes (`Referrer-Policy`, CSP, HSTS : tâches 31 et suivantes), résolution du mariage par slug (tâche 14), liens d'invitation et session foyer (tâche 31).

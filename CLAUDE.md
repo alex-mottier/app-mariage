@@ -47,7 +47,7 @@ Monolithe modulaire (ADR 002) : `app/Domains/<Domaine>/{Public,Internal}` + noya
 
 ## Hôtes et routes (ADR 003)
 
-Trois groupes de routes, un par hôte, chargés dans `bootstrap/app.php` : `routes/web.php` (back-office, `hosts.app`), `routes/admin.php` (`hosts.admin`), `routes/guest.php` (`{slug}.<hosts.guest_domain>`). Hôtes lus dans `config/hosts.php` (env `APP_HOST`, `ADMIN_HOST`, `GUEST_DOMAIN`), jamais en dur. Une route d'un groupe n'existe pas sur les autres hôtes (404) ; les routes Fortify et Passkeys sont confinées au back-office. Cookie de session fixé dans `config/session.php` (`__Host-`, sans `Domain`), non configurable. Dans les tests, utiliser `route()` ou une URL absolue sur l'hôte voulu, jamais un chemin nu.
+Trois groupes de routes, un par hôte, chargés dans `bootstrap/app.php` : `routes/web.php` (back-office, `hosts.app`), `routes/admin.php` (`hosts.admin`), `routes/guest.php` (`{slug}.<hosts.guest_domain>`). Hôtes lus dans `config/hosts.php` (env `APP_HOST`, `ADMIN_HOST`, `GUEST_DOMAIN`), jamais en dur. Une route d'un groupe n'existe pas sur les autres hôtes (404) ; les routes Fortify et Passkeys sont confinées au back-office. Cookie de session fixé dans `config/session.php` (`__Host-`, sans `Domain`, un nom par groupe d'hôtes, session liée à l'hôte par `StartHostBoundSession`), non configurable ; hors `local`/`testing`, `EnsureHostConfiguration` fait échouer chaque requête si les hôtes sont incohérents. Dans les tests, utiliser `route()` ou une URL absolue sur l'hôte voulu, jamais un chemin nu.
 
 ## Règles d'isolation multi-mariages (S5, S6, S7)
 
