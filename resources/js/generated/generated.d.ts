@@ -1,4 +1,17 @@
 declare namespace App {
+namespace Domains {
+namespace Compliance {
+namespace Public {
+namespace Data {
+export type RetentionRuleData = {
+readonly key: string,
+readonly days: number,
+readonly anchor: string,
+};
+}
+}
+}
+}
 namespace Http {
 namespace Data {
 export type UserData = {
