@@ -47,8 +47,11 @@ jobs:
                 # Fenêtre de release : un commit fusionné dans develop après « Prepare release » n'est dans aucune release
                 # (la release suivante part du tag). Simple avertissement, le check reste vert.
                 if [[ "$HEAD_REF" =~ ^release/[A-Za-z0-9._-]+$ ]]; then
-                  ahead=$(gh api "repos/${REPO}/compare/${HEAD_REF}...develop" --jq .ahead_by 2>/dev/null || true)
-                  if [[ "$ahead" =~ ^[0-9]+$ ]] && [ "$ahead" -gt 0 ]; then
+                  # Les noms de branche contiennent un « / » : accepté tel quel par l'API (vérifié sur compare/chore/releases...develop).
+                  ahead=$(gh api "repos/${REPO}/compare/${HEAD_REF}...develop" --jq .ahead_by 2>/dev/null) || ahead=""
+                  if ! [[ "$ahead" =~ ^[0-9]+$ ]]; then
+                    echo "::warning title=Compare failed::Could not compare ${HEAD_REF} with develop: the develop-moved warning is unavailable. Check by hand that nothing was merged into develop after the release branch was cut."
+                  elif [ "$ahead" -gt 0 ]; then
                     echo "::warning title=develop moved::develop has ${ahead} commit(s) that this release does not contain. They will be missing from the changelog and the next version. Close this PR, delete the release branch and run Prepare release again, or accept the gap."
                   fi
                 fi
