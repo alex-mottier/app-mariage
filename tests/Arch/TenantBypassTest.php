@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Support\Tenancy\WeddingBelongsToMany;
 use App\Support\Tenancy\WeddingBuilder;
+use App\Support\Tenancy\WeddingPivotQueryBuilder;
 use App\Support\Tenancy\WeddingQueryBuilder;
 use App\Support\Tenancy\WeddingRootQueryBuilder;
 use App\Support\Tenancy\WeddingScope;
@@ -60,6 +61,7 @@ const BYPASS_ALLOWLIST = [
     ],
     'app/Support/Tenancy/WeddingRootQueryBuilder.php' => [
         'subquery' => 'liste d\'autorisations de la requête de base de Wedding : refuse from/fromRaw',
+        'db' => 'ConnectionInterface : constructeur de la requête de base de Wedding',
         'bulk' => 'surcharge les écritures de Wedding pour ne laisser passer que celle d\'une instance',
         'dynamic' => 'nomme les opérations refusées dans ses messages d\'erreur',
     ],
@@ -67,8 +69,13 @@ const BYPASS_ALLOWLIST = [
         'db' => 'importe Connection pour lire le schéma une fois par table',
         'wedding_id' => 'cherche la colonne',
     ],
+    'app/Support/Tenancy/WeddingPivotQueryBuilder.php' => [
+        'db' => 'ConnectionInterface : le constructeur de la requête du pivot de mariage, dont la borne est donnée à la construction',
+        'scope' => 'marque sa propre requête comme bornée, dans son constructeur',
+    ],
     'app/Support/Tenancy/WeddingBelongsToMany.php' => [
         'join' => 'pose la jointure du pivot, avec son on sur wedding_id',
+        'db' => 'Connection : construit la requête du pivot de mariage (WeddingPivotQueryBuilder) avec la connexion du modèle',
         'scope' => 'marque la requête du pivot de mariage, bornée au mariage ; newModelQuery() pour sa requête de base',
         'subquery' => 'from(pivot) : la requête du pivot est une requête de base de mariage sur la table du pivot',
         'raw' => 'getConnection pour savoir si le pivot est une table de mariage',
@@ -76,7 +83,6 @@ const BYPASS_ALLOWLIST = [
     ],
     'app/Domains/Core/Internal/Wedding.php' => [
         'raw' => 'newBaseQueryBuilder() : la requête de base de Wedding refuse de lister les mariages',
-        'scope' => 'getQuery() : pose l\'autorisation d\'écrire une instance sur la requête de base de Wedding',
     ],
     'app/Support/Tenancy/WeddingRule.php' => [
         'validation' => 'c\'est le helper : il construit Rule::exists/unique borné au mariage',
@@ -152,7 +158,7 @@ foreach ([
 }
 
 arch('the wedding scope and the wedding builders are only used by the tenancy support')
-    ->expect([WeddingScope::class, WeddingBuilder::class, WeddingQueryBuilder::class, WeddingBelongsToMany::class, WeddingTables::class])
+    ->expect([WeddingScope::class, WeddingBuilder::class, WeddingQueryBuilder::class, WeddingBelongsToMany::class, WeddingPivotQueryBuilder::class, WeddingTables::class])
     ->toOnlyBeUsedIn(['App\Support\Tenancy', 'App\Providers']);
 
 arch('the root query builder of Wedding is only used by Wedding')
@@ -245,6 +251,8 @@ describe('the scope rule', function (): void {
         'newFromBuilder' => '(new Note)->newFromBuilder($row);',
         'forTrustedRowAccess' => '$q->forTrustedRowAccess();',
         'markScoped' => '$q->markScoped();',
+        'allowInstanceWrite' => '$wedding->wedding()->allowInstanceWrite()->update([]);',
+        'pinToWedding' => '$q->pinToWedding("x.id");',
         'newQuery' => '(new Wedding)->newQuery();',
     ]);
 

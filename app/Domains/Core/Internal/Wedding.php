@@ -8,7 +8,9 @@ use App\Domains\Core\Public\Exceptions\InvalidWeddingSlug;
 use App\Domains\Core\Public\Exceptions\WeddingSlugImmutable;
 use App\Support\Hosts\Slug;
 use App\Support\Tenancy\WeddingContext;
+use App\Support\Tenancy\WeddingContextMismatch;
 use App\Support\Tenancy\WeddingRootQueryBuilder;
+use Closure;
 use Database\Factories\WeddingFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\UseFactory;
@@ -63,53 +65,76 @@ class Wedding extends Model
         });
     }
 
+    /** Vrai seulement pendant l'écriture de cette instance par le modèle (voir `WeddingRootQueryBuilder`). */
+    private bool $writing = false;
+
     /**
-     * Requête de base qui refuse de lister les mariages (S5, A1) : une lecture ou une écriture en masse doit désigner un
-     * mariage (`slug` ou `id`), voir `WeddingRootQueryBuilder`.
+     * Requête de base qui refuse de lister les mariages (S5, A1, A6) : voir `WeddingRootQueryBuilder`. Elle écrit
+     * seulement pendant que **ce modèle** écrit sa propre ligne : l'autorisation n'est pas une méthode du builder (qu'un
+     * transfert d'appel atteindrait) mais cet état privé, lu par la requête que ce modèle a créée.
      */
     protected function newBaseQueryBuilder(): QueryBuilder
     {
         $connection = $this->getConnection();
 
-        return new WeddingRootQueryBuilder($connection, $connection->getQueryGrammar(), $connection->getPostProcessor());
+        return new WeddingRootQueryBuilder($connection, $connection->getQueryGrammar(), $connection->getPostProcessor(), fn (): bool => $this->writing);
     }
 
     /**
-     * L'écriture d'une instance (créer, modifier, supprimer sa propre ligne) est la seule écriture que la requête de base
-     * de `Wedding` accepte : les événements du modèle (slug valide et immuable) s'appliquent alors.
-     *
      * @param  Builder<static>  $query
      */
     protected function performInsert($query)
     {
-        $this->allowInstanceWrite($query);
-
-        return parent::performInsert($query);
+        return $this->writing(fn (): bool => parent::performInsert($query));
     }
 
     /**
      * @param  Builder<static>  $query
-     * @return Builder<static>
+     */
+    protected function performUpdate($query)
+    {
+        return $this->writing(fn (): bool => parent::performUpdate($query));
+    }
+
+    protected function performDeleteOnModel()
+    {
+        $this->writing(function (): void {
+            parent::performDeleteOnModel();
+        });
+    }
+
+    /**
+     * Une instance ne s'écrit que si c'est **le mariage du contexte** : une instance forgée avec l'id d'un autre mariage
+     * (`setRawAttributes`, `exists = true`) est refusée, et sans contexte la lecture de l'id lève `MissingWeddingContext`.
      */
     protected function setKeysForSaveQuery($query)
     {
-        $this->allowInstanceWrite($query);
+        $expected = app(WeddingContext::class)->id();
+        $actual = $this->getKeyForSaveQuery();
 
-        // Comme `Model::setKeysForSaveQuery()` : la ligne de l'instance, par sa clé primaire.
-        $query->where($this->getKeyName(), '=', $this->getKeyForSaveQuery());
+        if ($actual !== $expected) {
+            throw WeddingContextMismatch::forForeignRow($expected, is_string($actual) ? $actual : get_debug_type($actual), 'write');
+        }
+
+        $query->where($this->getKeyName(), '=', $actual);
 
         return $query;
     }
 
     /**
-     * @param  Builder<static>  $query
+     * @template TResult
+     *
+     * @param  Closure(): TResult  $write
+     * @return TResult
      */
-    private function allowInstanceWrite($query): void
+    private function writing(Closure $write): mixed
     {
-        $base = $query->getQuery();
+        $this->writing = true;
 
-        if ($base instanceof WeddingRootQueryBuilder) {
-            $base->allowInstanceWrite();
+        try {
+            return $write();
+        } finally {
+            $this->writing = false;
         }
     }
 

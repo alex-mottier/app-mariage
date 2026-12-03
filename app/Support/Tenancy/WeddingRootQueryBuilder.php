@@ -4,7 +4,11 @@ declare(strict_types=1);
 
 namespace App\Support\Tenancy;
 
+use Closure;
+use Illuminate\Database\ConnectionInterface;
 use Illuminate\Database\Query\Builder;
+use Illuminate\Database\Query\Grammars\Grammar;
+use Illuminate\Database\Query\Processors\Processor;
 use Illuminate\Support\Collection;
 
 /**
@@ -31,12 +35,21 @@ final class WeddingRootQueryBuilder extends Builder
 
     private const string COLUMN = '/\A(weddings\.)?([a-z_]+|\*)\z/';
 
-    private bool $instanceWrite = false;
-
-    /** Posé par `Wedding` quand le modèle écrit sa propre ligne (usage unique). */
-    public function allowInstanceWrite(): void
+    /**
+     * @param  Closure(): bool  $instanceIsWriting  vrai seulement pendant que le modèle `Wedding` qui a créé cette requête
+     *                                              écrit sa propre ligne (`Wedding::performInsert`, `performUpdate`,
+     *                                              `performDeleteOnModel`). Donné au constructeur : aucune méthode
+     *                                              (donc rien qu'un transfert d'appel puisse joindre) ne l'accorde.
+     */
+    public function __construct(ConnectionInterface $connection, Grammar $grammar, Processor $processor, private readonly Closure $instanceIsWriting)
     {
-        $this->instanceWrite = true;
+        parent::__construct($connection, $grammar, $processor);
+    }
+
+    /** Les groupes et sous-requêtes ne portent jamais l'autorisation d'écrire. */
+    public function newQuery()
+    {
+        return new self($this->connection, $this->grammar, $this->processor, static fn (): bool => false);
     }
 
     public function from($table, $as = null)
@@ -183,11 +196,9 @@ final class WeddingRootQueryBuilder extends Builder
 
     private function consumeInstanceWrite(string $operation): void
     {
-        if (! $this->instanceWrite) {
+        if (! ($this->instanceIsWriting)()) {
             throw UnscopedWeddingQuery::forWeddingListing($operation);
         }
-
-        $this->instanceWrite = false;
     }
 
     private function assertOneWedding(string $operation): void

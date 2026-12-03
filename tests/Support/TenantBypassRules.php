@@ -75,7 +75,7 @@ final class TenantBypassRules
     private const array SCOPE_CALLS = [
         'withoutglobalscope', 'withoutglobalscopes', 'withoutglobalscopesexcept', 'newquerywithoutscope', 'newquerywithoutscopes',
         'newmodelquery', 'newquery', 'newqueryforrestoration', 'getquery', 'tobase', 'hydrate', 'fromquery', 'newfrombuilder',
-        'fortrustedrowaccess', 'markscoped',
+        'fortrustedrowaccess', 'markscoped', 'allowinstancewrite', 'pintowedding',
     ];
 
     private const array QUIET_CALLS = [

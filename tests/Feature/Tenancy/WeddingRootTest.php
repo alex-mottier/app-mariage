@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Domains\Core\Internal\Wedding;
 use App\Support\Tenancy\UnscopedWeddingQuery;
+use App\Support\Tenancy\WeddingContext;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Tests\Support\Tenancy\Note;
@@ -55,8 +56,45 @@ it('still reads, creates, updates and deletes one wedding through the model', fu
         ->and($wedding->fresh()->slug)->toBe('alpha');
 
     $created = Wedding::create(['slug' => 'charlie']);
+    app(WeddingContext::class)->clear();
+    app(WeddingContext::class)->set($created);
     $created->touch();
     $created->delete();
 
     expect(WeddingRows::slugs())->toBe(['alpha', 'bravo']);
+});
+
+it('does not expose a way to lift the write guard through call forwarding (B6)', function (Closure $attack): void {
+    $this->ab->assertBlocked($attack(), Exception::class);
+
+    expect(WeddingRows::slugs())->toBe(['alpha', 'bravo']);
+})->with([
+    'relation forwarding' => fn () => fn () => test()->noteA->wedding()->allowInstanceWrite()->orWhere('slug', 'bravo')->update(['updated_at' => '2000-01-01 00:00:00']),
+    'newQueryWithoutRelationships' => fn () => fn () => test()->ab->a->newQueryWithoutRelationships()->allowInstanceWrite()->update(['updated_at' => '2000-01-01 00:00:00']),
+    'newQueryWithoutRelationships, pin' => fn () => fn () => test()->ab->a->newQueryWithoutRelationships()->pinToWedding('x')->get(),
+]);
+
+it('refuses to write a Wedding instance that is not the wedding of the context (A9)', function (Closure $write): void {
+    $charlie = Wedding::factory()->create(['slug' => 'charlie']);
+    $forged = Wedding::factory()->make(['slug' => 'charlie']);
+    $forged->setRawAttributes(['id' => $charlie->id, 'slug' => 'charlie'], true);
+    $forged->exists = true;
+
+    $this->ab->assertBlocked(fn () => $write()($forged), Exception::class);
+
+    expect(WeddingRows::slugs())->toBe(['alpha', 'bravo', 'charlie']);
+})->with([
+    'delete' => fn () => fn (Wedding $w) => $w->delete(),
+    'save' => fn () => function (Wedding $w): void {
+        $w->updated_at = now()->addDay();
+        $w->save();
+    },
+]);
+
+it('refuses to update or delete a Wedding without a context', function (): void {
+    app(WeddingContext::class)->clear();
+
+    expect(fn () => $this->ab->a->forceFill(['updated_at' => now()->addDay()])->save())->toThrow(Exception::class)
+        ->and(fn () => $this->ab->a->delete())->toThrow(Exception::class)
+        ->and(WeddingRows::slugs())->toBe(['alpha', 'bravo']);
 });
