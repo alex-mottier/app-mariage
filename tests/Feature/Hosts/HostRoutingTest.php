@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use Illuminate\Support\Facades\Process;
+use Illuminate\Support\Facades\Route;
 
 /*
  * Trois groupes de routes, un par hôte (ADR 003) : back-office, admin, sites invités `{slug}`.
@@ -37,6 +38,21 @@ it('serves the back-office only on its own host', function (): void {
     $this->get(backOfficeUrl('/login'))->assertOk();
 });
 
+it('serves the Passkeys routes under the back-office host only', function (): void {
+    // Les routes du paquet sont déplacées par AppServiceProvider + routes/web.php : si une mise à jour du paquet
+    // change son fichier de routes, ce test casse au lieu de laisser les routes disparaître ou fuir.
+    foreach (['passkey.login-options', 'passkey.login', 'passkey.registration-options', 'passkey.store', 'passkey.confirm', 'well-known.passkeys'] as $name) {
+        $route = Route::getRoutes()->getByName($name);
+
+        expect($route)->not->toBeNull("route {$name}")
+            ->and($route->getDomain())->toBe(config('hosts.app'));
+    }
+
+    $this->get(backOfficeUrl('/passkeys/login/options'))->assertOk();
+    $this->get(adminUrl('/passkeys/login/options'))->assertNotFound();
+    $this->get(guestUrl('demo', '/passkeys/login/options'))->assertNotFound();
+});
+
 it('serves the admin placeholder only on the admin host', function (): void {
     $this->get(adminUrl('/'))->assertOk()->assertSee('admin', false);
 });
@@ -65,6 +81,14 @@ it('does not serve admin or guest placeholders on the other hosts', function ():
     $this->get(adminUrl('/'))->assertDontSee('guest:', false)->assertSee('admin', false);
     $this->get(guestUrl('demo'))->assertSee('guest:demo', false);
 });
+
+it('refuses reserved and IDN-looking slugs on the guest domain', function (string $slug): void {
+    $this->get(guestUrl($slug))->assertNotFound();
+})->with(['www', 'app', 'admin', 'api', 'mail', 'staging', 'xn--mller-kva', 'ab--cd']);
+
+it('still accepts ordinary slugs close to the reserved ones', function (string $slug): void {
+    $this->get(guestUrl($slug))->assertOk();
+})->with(['apple', 'admin-paul', 'my-app', 'a-b', 'paul-et-marie', 'x1']);
 
 it('answers 404 for unknown hosts', function (string $url): void {
     $this->get($url)->assertNotFound();
