@@ -146,8 +146,8 @@ jobs:
           GH_REPO: ${{ github.repository }}
           RELEASE_BRANCH: ${{ steps.branch.outputs.release_branch }}
           # Numéro et branche donnés par release-please (expressions : pas de limite de taille d'environnement, pas de corps de PR).
-          PR_NUMBER: ${{ fromJSON(steps.release-please.outputs.pr).number }}
-          PR_HEAD_REF: ${{ fromJSON(steps.release-please.outputs.pr).headBranchName }}
+          PR_NUMBER: ${{ fromJSON(steps.release-please.outputs.pr || '{}').number }}
+          PR_HEAD_REF: ${{ fromJSON(steps.release-please.outputs.pr || '{}').headBranchName }}
           APP_LOGIN: ${{ steps.app-token.outputs.app-slug }}[bot]
         run: |
           set -euo pipefail
