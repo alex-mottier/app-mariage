@@ -46,6 +46,7 @@ final readonly class ListUserWeddings
                     $wedding->wedding_date?->format('Y-m-d'),
                     $pinRanks[$wedding->id] ?? null,
                     $recentRanks[$wedding->id] ?? null,
+                    $wedding->venue,
                 );
             }
         }

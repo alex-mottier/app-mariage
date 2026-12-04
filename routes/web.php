@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Http\Controllers\AccountHomeController;
 use App\Http\Controllers\BlocksSpikeController;
 use App\Http\Controllers\DesignReferenceController;
 use App\Http\Controllers\WeddingPinController;
@@ -14,11 +15,12 @@ use Illuminate\Support\Facades\Route;
 Route::inertia('/', 'welcome')->name('home');
 
 Route::middleware(['auth', 'verified'])->group(function () {
-    Route::inertia('dashboard', 'dashboard')->name('dashboard');
+    // Arrivée d'un compte (tâche 18e) : un mariage, son back-office ; plusieurs, « Mes mariages » ; aucun, un état vide.
+    Route::get('dashboard', [AccountHomeController::class, 'dashboard'])->name('dashboard');
 
     // Lanceur « Mes mariages » (tâche 18d) : la liste vient de la prop partagée `weddings` (`ListUserWeddings`), donc
     // seulement les mariages du compte ; aucune donnée d'un mariage n'est lue ici, d'où pas de `wedding.context`.
-    Route::inertia('weddings', 'weddings/index')->name('weddings.index');
+    Route::get('weddings', [AccountHomeController::class, 'weddings'])->name('weddings.index');
 
     // Spike Puck (tâche 17, ADR 005) : jetable, 404 hors `local`/`testing` (contrôleur).
     Route::get('demo/editor', [BlocksSpikeController::class, 'show'])->name('spike.editor.show');

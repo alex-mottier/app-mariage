@@ -5,6 +5,7 @@ import {
     click,
     lea,
     mount,
+    type,
     setPage,
     sofia,
     unmount,
@@ -71,5 +72,43 @@ describe('Mes mariages (pins)', () => {
             { url: '/w/lea-marc/unpin', method: 'post' },
             expect.anything(),
         );
+    });
+
+    it('keeps the whole card structure with true empty states: venue, answers, state line, countdown', () => {
+        setPage('/weddings', [
+            { ...sofia, venue: 'Gruyères' },
+            { ...lea, venue: null },
+        ]);
+        mount(<WeddingsIndex />);
+
+        const text = document.body.textContent ?? '';
+
+        expect(text).toContain('24 avril 2027, Gruyères');
+        expect(text).toContain('13 juin 2027');
+        expect(text).not.toContain('13 juin 2027,');
+        expect(text.match(/Aucun invité pour l’instant/g)).toHaveLength(2);
+        expect(text.match(/Faire-part pas encore envoyés/g)).toHaveLength(2);
+        expect(text).not.toMatch(/\d+ sur \d+/);
+    });
+
+    it('shows « À surveiller » at 0 and disabled while no module raises a signal, and searches the venue', () => {
+        setPage('/weddings', [{ ...sofia, venue: 'Gruyères' }, lea]);
+        mount(<WeddingsIndex />);
+
+        const watch = Array.from(
+            document.querySelectorAll<HTMLButtonElement>(
+                'button[aria-pressed]',
+            ),
+        ).find((button) => button.textContent?.startsWith('À surveiller'))!;
+
+        expect(watch.disabled).toBe(true);
+        expect(watch.textContent).toContain('0');
+
+        const input = document.querySelector<HTMLInputElement>(
+            'input[type="search"]',
+        )!;
+        type(input, 'gruy');
+
+        expect(names()).toEqual(['Sofia & Nathan']);
     });
 });

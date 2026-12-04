@@ -24,7 +24,7 @@ function memberOf(User $user, array $attributes): Wedding
 
 it('exposes the couple names and the date of each wedding as a DTO', function (): void {
     $user = User::factory()->create();
-    memberOf($user, ['slug' => 'lea-marc', 'partner_one' => 'Léa', 'partner_two' => 'Marc', 'wedding_date' => '2027-06-13']);
+    memberOf($user, ['slug' => 'lea-marc', 'partner_one' => 'Léa', 'partner_two' => 'Marc', 'wedding_date' => '2027-06-13', 'venue' => 'Cully, Lavaux']);
 
     $weddings = app(ListUserWeddings::class)($user);
 
@@ -36,7 +36,7 @@ it('exposes the couple names and the date of each wedding as a DTO', function ()
             'partnerTwo' => 'Marc',
             'date' => '2027-06-13',
             'pinRank' => null,
-            'recentRank' => null,
+            'recentRank' => null, 'venue' => 'Cully, Lavaux',
         ]);
 });
 
@@ -50,7 +50,7 @@ it('leaves names and date null while they are not set', function (): void {
         'partnerTwo' => null,
         'date' => null,
         'pinRank' => null,
-        'recentRank' => null,
+        'recentRank' => null, 'venue' => null,
     ]);
 });
 

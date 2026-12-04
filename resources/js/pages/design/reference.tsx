@@ -97,6 +97,7 @@ const monogramSamples = [
         date: null,
         pinRank: null,
         recentRank: null,
+        venue: null,
     },
     {
         slug: 'sofia-nathan',
@@ -105,6 +106,7 @@ const monogramSamples = [
         date: null,
         pinRank: null,
         recentRank: null,
+        venue: null,
     },
     {
         slug: 'camille-jonas',
@@ -113,6 +115,7 @@ const monogramSamples = [
         date: null,
         pinRank: null,
         recentRank: null,
+        venue: null,
     },
     {
         slug: 'manon-remi',
@@ -121,6 +124,7 @@ const monogramSamples = [
         date: null,
         pinRank: null,
         recentRank: null,
+        venue: null,
     },
     {
         slug: 'zoe-adrien',
@@ -129,6 +133,7 @@ const monogramSamples = [
         date: null,
         pinRank: null,
         recentRank: null,
+        venue: null,
     },
     {
         slug: 'demo',
@@ -137,6 +142,7 @@ const monogramSamples = [
         date: null,
         pinRank: null,
         recentRank: null,
+        venue: null,
     },
 ] as const;
 

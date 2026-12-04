@@ -3,7 +3,9 @@
 declare(strict_types=1);
 
 use App\Domains\Access\Internal\Membership;
+use App\Domains\Core\Internal\Wedding;
 use App\Models\User;
+use App\Support\Tenancy\WeddingContext;
 use Inertia\Inertia;
 use Tests\Support\Tenancy\TenantAB;
 
@@ -32,6 +34,9 @@ it('renders the launcher page with the account weddings only (A/B)', function ()
     });
     $memberOfA = $ab->inA(fn () => Membership::query()->firstOrFail()->user);
     expect($memberOfA)->toBeInstanceOf(User::class);
+    // Un compte à un seul mariage n'a pas de page de choix (il est envoyé dans son back-office) : le compte de A en a deux.
+    $charlie = Wedding::factory()->create(['slug' => 'charlie']);
+    app(WeddingContext::class)->run($charlie, fn () => Membership::factory()->create(['user_id' => $memberOfA->id]));
 
     $ab->attackOverHttp(fn () => $this->actingAs($memberOfA)->get(launcherUrl()));
 
@@ -40,6 +45,9 @@ it('renders the launcher page with the account weddings only (A/B)', function ()
         ->get(launcherUrl())->assertOk()->json();
 
     expect($props['component'])->toBe('weddings/index')
-        ->and($props['props']['weddings'])->toBe([['slug' => 'alpha', 'partnerOne' => 'Alice', 'partnerTwo' => 'Anton', 'date' => '2027-06-13', 'pinRank' => null, 'recentRank' => null]])
+        ->and($props['props']['weddings'])->toBe([
+            ['slug' => 'alpha', 'partnerOne' => 'Alice', 'partnerTwo' => 'Anton', 'date' => '2027-06-13', 'pinRank' => null, 'recentRank' => null, 'venue' => null],
+            ['slug' => 'charlie', 'partnerOne' => null, 'partnerTwo' => null, 'date' => null, 'pinRank' => null, 'recentRank' => null, 'venue' => null],
+        ])
         ->and($page->getContent())->not->toContain('Berthe')->not->toContain('bravo');
 });

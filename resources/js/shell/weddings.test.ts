@@ -28,6 +28,7 @@ const wedding = (
     date,
     pinRank,
     recentRank,
+    venue: null,
 });
 
 const today = new Date(2026, 11, 4);

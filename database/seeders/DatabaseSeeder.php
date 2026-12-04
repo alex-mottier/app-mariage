@@ -25,8 +25,8 @@ class DatabaseSeeder extends Seeder
 
         // Sites invités de la pile locale : https://demo.<GUEST_DOMAIN> et https://autre.<GUEST_DOMAIN> (deux sites
         // pour `make check-cookies`). Sans mariage, un site invité répond 404.
-        $demo = $this->identified('demo', 'Léa', 'Marc', '2027-06-13');
-        $autre = $this->identified('autre', 'Sofia', 'Nathan', '2027-04-24');
+        $demo = $this->identified('demo', 'Léa', 'Marc', '2027-06-13', 'Cully, Lavaux');
+        $autre = $this->identified('autre', 'Sofia', 'Nathan', '2027-04-24', 'Gruyères');
 
         $user = User::query()->firstOrCreate(
             ['email' => 'test@example.com'],
@@ -40,15 +40,16 @@ class DatabaseSeeder extends Seeder
     }
 
     /**
-     * Crée le mariage fictif s'il manque, et renseigne ses prénoms et sa date s'ils sont vides (une base déjà semée
+     * Crée le mariage fictif s'il manque, et renseigne ses prénoms, sa date et son lieu s'ils sont vides (une base déjà semée
      * avant la tâche 18d les reçoit sans `migrate:fresh`) ; un mariage déjà renseigné n'est pas modifié.
      */
-    private function identified(string $slug, string $partnerOne, string $partnerTwo, string $date): Wedding
+    private function identified(string $slug, string $partnerOne, string $partnerTwo, string $date, string $venue): Wedding
     {
         $wedding = Wedding::query()->firstOrCreate(['slug' => $slug], [
             'partner_one' => $partnerOne,
             'partner_two' => $partnerTwo,
             'wedding_date' => $date,
+            'venue' => $venue,
         ]);
 
         if ($wedding->partner_one === null && $wedding->partner_two === null && $wedding->wedding_date === null) {
@@ -56,7 +57,10 @@ class DatabaseSeeder extends Seeder
                 'partner_one' => $partnerOne,
                 'partner_two' => $partnerTwo,
                 'wedding_date' => $date,
+                'venue' => $wedding->venue ?? $venue,
             ])->save());
+        } elseif ($wedding->venue === null) {
+            app(WeddingContext::class)->run($wedding, fn (): bool => $wedding->forceFill(['venue' => $venue])->save());
         }
 
         return $wedding;

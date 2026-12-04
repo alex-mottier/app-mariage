@@ -62,6 +62,7 @@ export const lea: ShellWedding = {
     date: '2027-06-13',
     pinRank: null,
     recentRank: null,
+    venue: null,
 };
 export const sofia: ShellWedding = {
     slug: 'sofia-nathan',
@@ -70,6 +71,7 @@ export const sofia: ShellWedding = {
     date: '2027-04-24',
     pinRank: null,
     recentRank: null,
+    venue: null,
 };
 export const camille: ShellWedding = {
     slug: 'camille-jonas',
@@ -78,6 +80,7 @@ export const camille: ShellWedding = {
     date: '2027-05-08',
     pinRank: null,
     recentRank: null,
+    venue: null,
 };
 export const sarah: ShellWedding = {
     slug: 'sarah-david',
@@ -86,6 +89,7 @@ export const sarah: ShellWedding = {
     date: '2020-09-12',
     pinRank: null,
     recentRank: null,
+    venue: null,
 };
 
 export function setPage(

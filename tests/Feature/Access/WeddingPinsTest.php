@@ -220,7 +220,7 @@ describe('list query', function (): void {
         app(PinWedding::class)($a, $this->user);
 
         expect(array_keys(app(ListUserWeddings::class)($this->user)[0]->toArray()))
-            ->toBe(['slug', 'partnerOne', 'partnerTwo', 'date', 'pinRank', 'recentRank'])
+            ->toBe(['slug', 'partnerOne', 'partnerTwo', 'date', 'pinRank', 'recentRank', 'venue'])
             ->and(app(ListUserWeddings::class)($this->user)[0])->toBeInstanceOf(UserWeddingData::class);
     });
 });

@@ -106,10 +106,10 @@ export function formatWeddingDate(date: string | null): string | null {
     );
 }
 
-/** Texte cherché : prénoms, slug et année, sans accents ni casse. */
+/** Texte cherché : prénoms, slug, lieu et année, sans accents ni casse. */
 export function searchableText(wedding: ShellWedding): string {
     return normalizeText(
-        `${weddingNames(wedding)} ${wedding.slug} ${wedding.date?.slice(0, 4) ?? ''}`,
+        `${weddingNames(wedding)} ${wedding.slug} ${wedding.venue ?? ''} ${wedding.date?.slice(0, 4) ?? ''}`,
     );
 }
 

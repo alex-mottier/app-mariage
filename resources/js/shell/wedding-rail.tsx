@@ -9,21 +9,22 @@ import { t } from '@/i18n';
 import { cn } from '@/lib/utils';
 import { home } from '@/routes/wedding';
 import { index as weddingsIndex } from '@/routes/weddings';
+import { UserMenu } from '@/shell/user-menu';
 import { useShellWeddings } from '@/shell/use-shell-weddings';
 import { countdownLabel, weddingMeta } from '@/shell/wedding-labels';
 import { WeddingMonogram } from '@/shell/wedding-monogram';
 import { shortcutWeddings, weddingNames } from '@/shell/weddings';
 
-/** Seuil sous lequel le rail est inutile et masqué (design.md §11.2). */
-export const RAIL_MIN_WEDDINGS = 3;
+/** Seuil sous lequel le rail est inutile et masqué : un compte à plusieurs mariages a le rail (précision d'Alex, 2026-12-04). */
+export const RAIL_MIN_WEDDINGS = 2;
 
 /**
- * Rail de monogrammes à gauche (ordinateur, trois mariages ou plus) : le lanceur puis les mariages à un clic, dans
+ * Rail de monogrammes à gauche (ordinateur, plusieurs mariages) : le lanceur puis les mariages à un clic, dans
  * l'ordre de `G` puis 1 à 9 (`shortcutWeddings`). Chaque lien a son nom complet ; l'infobulle (survol et focus) double
  * l'étiquette, elle n'en est jamais la seule source.
  */
 export function WeddingRail() {
-    const { weddings, currentSlug, today } = useShellWeddings();
+    const { weddings, currentSlug, onLauncher, today } = useShellWeddings();
 
     if (weddings.length < RAIL_MIN_WEDDINGS) {
         return null;
@@ -43,9 +44,13 @@ export function WeddingRail() {
                     <Link
                         href={weddingsIndex()}
                         aria-label={t('shell.nav.weddings')}
+                        aria-current={onLauncher ? 'page' : undefined}
                         className={cn(
                             ring,
-                            'flex size-10 items-center justify-center text-sidebar-foreground/70 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground',
+                            'flex size-10 items-center justify-center hover:bg-sidebar-accent hover:text-sidebar-accent-foreground',
+                            onLauncher
+                                ? 'bg-sidebar-accent text-sidebar-accent-foreground'
+                                : 'text-sidebar-foreground/70',
                         )}
                     >
                         <LayoutGrid className="size-5" aria-hidden="true" />
@@ -79,7 +84,7 @@ export function WeddingRail() {
                                         'ring-2 ring-primary ring-offset-2 ring-offset-sidebar',
                                 )}
                             >
-                                <WeddingMonogram wedding={wedding} />
+                                <WeddingMonogram wedding={wedding} size="sm" />
                             </Link>
                         </TooltipTrigger>
                         <TooltipContent side="right">
@@ -91,6 +96,11 @@ export function WeddingRail() {
                     </Tooltip>
                 );
             })}
+            {onLauncher && (
+                <div className="mt-auto">
+                    <UserMenu side="right" compact />
+                </div>
+            )}
         </nav>
     );
 }
