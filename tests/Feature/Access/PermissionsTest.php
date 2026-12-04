@@ -231,6 +231,18 @@ describe('grants', function (): void {
             ->and(fn () => Grant::factory()->forPerson($person)->forGroup($group)->create())->toThrow(LogicException::class);
     });
 
+    it('refuses in the database a mass update to zero or two subjects', function (): void {
+        $person = Person::factory()->create();
+        $group = Group::factory()->create();
+        $grant = Grant::factory()->forPerson($person)->create();
+
+        foreach ([['person_id' => null, 'group_id' => null], ['person_id' => $person->id, 'group_id' => $group->id]] as $subjects) {
+            expect(fn () => Grant::query()->whereKey($grant->id)->update($subjects))->toThrow(QueryException::class);
+        }
+
+        expect($grant->fresh()->person_id)->toBe($person->id);
+    });
+
     it('stores one grant per subject and permission', function (): void {
         $person = Person::factory()->create();
         Grant::factory()->forPerson($person)->permission(Permission::BudgetView)->create();
