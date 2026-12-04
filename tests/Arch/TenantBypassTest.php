@@ -2,11 +2,14 @@
 
 declare(strict_types=1);
 
+use App\Domains\Access\Internal\MembershipIndex;
+use App\Domains\Access\Public\Queries\CanAccessWedding;
+use App\Domains\Access\Public\Queries\ListUserWeddings;
+use App\Support\Tenancy\RootQueryBuilder;
 use App\Support\Tenancy\WeddingBelongsToMany;
 use App\Support\Tenancy\WeddingBuilder;
 use App\Support\Tenancy\WeddingPivotQueryBuilder;
 use App\Support\Tenancy\WeddingQueryBuilder;
-use App\Support\Tenancy\WeddingRootQueryBuilder;
 use App\Support\Tenancy\WeddingScope;
 use App\Support\Tenancy\WeddingTables;
 use Tests\Support\TenantBypassRules;
@@ -59,7 +62,7 @@ const BYPASS_ALLOWLIST = [
         'wedding_id' => 'borne les écritures et les jointures sur la colonne',
         'dynamic' => 'nomme ses opérations dans ses messages d\'erreur',
     ],
-    'app/Support/Tenancy/WeddingRootQueryBuilder.php' => [
+    'app/Support/Tenancy/RootQueryBuilder.php' => [
         'subquery' => 'liste d\'autorisations de la requête de base de Wedding : refuse from/fromRaw',
         'db' => 'ConnectionInterface : constructeur de la requête de base de Wedding',
         'bulk' => 'surcharge les écritures de Wedding pour ne laisser passer que celle d\'une instance',
@@ -83,7 +86,7 @@ const BYPASS_ALLOWLIST = [
         'raw' => 'newBaseQueryBuilder() : la requête de base de Wedding refuse de lister les mariages',
     ],
     'app/Domains/Access/Internal/MembershipIndex.php' => [
-        'raw' => 'newBaseQueryBuilder() : l\'index des appartenances est en lecture seule et ne lit que « un compte » (WeddingRootQueryBuilder)',
+        'raw' => 'newBaseQueryBuilder() : l\'index des appartenances est en lecture seule et ne lit que « un compte » (RootQueryBuilder)',
     ],
     'app/Domains/Access/Public/Queries/CanAccessWedding.php' => [
         'wedding_id' => 'lit l\'index des appartenances (lecture seule, un compte) pour répondre à `access-wedding` avant tout contexte',
@@ -170,8 +173,13 @@ arch('the wedding scope and the wedding builders are only used by the tenancy su
     ->toOnlyBeUsedIn(['App\Support\Tenancy', 'App\Providers']);
 
 arch('the root query builder is only used by Wedding and by the read-only memberships index')
-    ->expect(WeddingRootQueryBuilder::class)
+    ->expect(RootQueryBuilder::class)
     ->toOnlyBeUsedIn(['App\Domains\Core\Internal\Wedding', 'App\Domains\Access\Internal\MembershipIndex', 'App\Support\Tenancy']);
+
+// m18 : l'index des appartenances traverse les mariages ; seules deux Queries publiques le lisent (un compte désigné).
+arch('the memberships index is only used by the Queries CanAccessWedding and ListUserWeddings')
+    ->expect(MembershipIndex::class)
+    ->toOnlyBeUsedIn([CanAccessWedding::class, ListUserWeddings::class]);
 
 /*
  * Auto-tests : chaque règle rejette toutes ses écritures (alias, variantes) et accepte ce qui n'en est pas (faux positifs).

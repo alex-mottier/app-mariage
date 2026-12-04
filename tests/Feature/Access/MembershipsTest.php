@@ -164,7 +164,18 @@ describe('memberships index (read-only, across weddings)', function (): void {
         'raw' => fn () => fn () => MembershipIndex::query()->whereRaw('1 = 1')->get(),
         'several accounts (whereIn)' => fn () => fn () => MembershipIndex::query()->whereIn('user_id', ['01900000-0000-7000-8000-000000000000'])->get(),
         'whereIn on the wedding' => fn () => fn (TenantAB $ab) => MembershipIndex::query()->where('user_id', '01900000-0000-7000-8000-000000000000')->whereIn('wedding_id', [$ab->b->id])->get(),
+        // m19 : un groupe imbriqué n'accepte ni SQL brut ni sous-requête à côté de la borne (oracle booléen).
+        'nested group with raw SQL' => fn () => fn () => MembershipIndex::query()->where('user_id', '01900000-0000-7000-8000-000000000000')->where(fn ($q) => $q->where('preset', 'couple')->whereRaw('1 = 1'))->get(),
+        'nested group with a sub-query' => fn () => fn () => MembershipIndex::query()->where('user_id', '01900000-0000-7000-8000-000000000000')->where(fn ($q) => $q->whereExists(fn ($s) => $s->from('weddings')->select('id')))->get(),
+        'nested group with an or' => fn () => fn () => MembershipIndex::query()->where('user_id', '01900000-0000-7000-8000-000000000000')->where(fn ($q) => $q->where('preset', 'couple')->orWhere('preset', 'x'))->get(),
+        'deeply nested raw SQL' => fn () => fn () => MembershipIndex::query()->where('user_id', '01900000-0000-7000-8000-000000000000')->where(fn ($q) => $q->where(fn ($r) => $r->whereRaw('1 = 1')))->get(),
     ]);
+
+    it('still accepts a simple nested group next to the account', function (): void {
+        $found = MembershipIndex::query()->where('user_id', $this->userA->id)->where(fn ($q) => $q->where('preset', 'couple')->whereNotNull('wedding_id'))->get();
+
+        expect($found)->toHaveCount(1);
+    });
 
     it('writes nothing', function (Closure $write): void {
         $this->ab->assertBlocked($write(), UnscopedWeddingQuery::class);
