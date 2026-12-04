@@ -8,3 +8,8 @@ strictDepBuilds: true
 # Liste blanche explicite, vide : aucune dépendance n'a de script preinstall/install/postinstall
 # (vérifié sur les 233 paquets du lockfile). Pour en autoriser un : `allowBuilds: { <paquet>: true }` + justification ici.
 allowBuilds: {}
+
+# S18 (ADR 005) : @puckeditor/core dépend de @puckeditor/cli en `latest` (aujourd'hui une version canary) pour sa seule CLI
+# d'aide aux agents ; le code de l'éditeur ne l'importe pas. On la retire ('-') : jamais de CLI Puck dans le dépôt.
+overrides:
+    '@puckeditor/cli': '-'
