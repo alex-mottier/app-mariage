@@ -9,6 +9,8 @@ slug: string,
 partnerOne: string | null,
 partnerTwo: string | null,
 date: string | null,
+pinRank: number | null,
+recentRank: number | null,
 };
 }
 }

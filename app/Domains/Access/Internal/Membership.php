@@ -28,6 +28,8 @@ use Illuminate\Support\Carbon;
  * @property string $user_id
  * @property string|null $person_id
  * @property MembershipPreset $preset
+ * @property Carbon|null $pinned_at Épinglé par ce compte (l'ordre des épinglés), null sinon
+ * @property Carbon|null $last_opened_at Dernière ouverture du mariage par ce compte (les récents)
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  */
@@ -43,7 +45,11 @@ final class Membership extends Model
      */
     protected function casts(): array
     {
-        return ['preset' => MembershipPreset::class];
+        return [
+            'preset' => MembershipPreset::class,
+            'pinned_at' => 'datetime:Y-m-d H:i:s.u',
+            'last_opened_at' => 'datetime:Y-m-d H:i:s.u',
+        ];
     }
 
     /**

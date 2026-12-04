@@ -7,6 +7,7 @@ use App\Http\Middleware\EnsureLocalEnvironment;
 use App\Http\Middleware\HandleAppearance;
 use App\Http\Middleware\HandleInertiaRequests;
 use App\Http\Middleware\NoStoreResponses;
+use App\Http\Middleware\RecordWeddingOpened;
 use App\Http\Middleware\ResolveBackOfficeWedding;
 use App\Http\Middleware\ResolveGuestWedding;
 use App\Http\Middleware\StartHostBoundSession;
@@ -57,6 +58,7 @@ return Application::configure(basePath: dirname(__DIR__))
         // `BelongsToWedding` sont résolus pendant cette étape et exigent un contexte (fail-closed).
         $middleware->alias([
             'wedding.context' => ResolveBackOfficeWedding::class,
+            'wedding.opened' => RecordWeddingOpened::class,
             'wedding.guest' => ResolveGuestWedding::class,
             'local' => EnsureLocalEnvironment::class,
         ]);

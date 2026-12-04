@@ -40,6 +40,6 @@ it('renders the launcher page with the account weddings only (A/B)', function ()
         ->get(launcherUrl())->assertOk()->json();
 
     expect($props['component'])->toBe('weddings/index')
-        ->and($props['props']['weddings'])->toBe([['slug' => 'alpha', 'partnerOne' => 'Alice', 'partnerTwo' => 'Anton', 'date' => '2027-06-13']])
+        ->and($props['props']['weddings'])->toBe([['slug' => 'alpha', 'partnerOne' => 'Alice', 'partnerTwo' => 'Anton', 'date' => '2027-06-13', 'pinRank' => null, 'recentRank' => null]])
         ->and($page->getContent())->not->toContain('Berthe')->not->toContain('bravo');
 });

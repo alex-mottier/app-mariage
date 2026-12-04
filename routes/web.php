@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Http\Controllers\BlocksSpikeController;
 use App\Http\Controllers\DesignReferenceController;
+use App\Http\Controllers\WeddingPinController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -32,10 +33,14 @@ Route::middleware(['local', 'auth', 'verified'])->get('design', DesignReferenceC
 // aux comptes qui ont une appartenance (ability `access-wedding`, tâche 18) ; un slug inconnu ou interdit répond 404. Toute route d'un mariage
 // vit dans ce groupe : un test vérifie que `w/{wedding}` n'existe nulle part ailleurs.
 Route::prefix('w/{wedding}')
-    ->middleware(['auth', 'verified', 'wedding.context'])
+    ->middleware(['auth', 'verified', 'wedding.context', 'wedding.opened'])
     ->group(function (): void {
         // Accueil d'un mariage : cible du sélecteur de mariage. Les autres routes d'un mariage : tâches suivantes.
         Route::inertia('/', 'dashboard')->name('wedding.home');
+
+        // Épinglés du compte (tâche 18e) : POST seulement ; le compte est celui de la session, le mariage celui du contexte.
+        Route::post('pin', [WeddingPinController::class, 'store'])->name('wedding.pin');
+        Route::post('unpin', [WeddingPinController::class, 'destroy'])->name('wedding.unpin');
     });
 
 // Routes Passkeys du paquet : désactivées globalement (AppServiceProvider), chargées ici sous l'hôte du back-office.

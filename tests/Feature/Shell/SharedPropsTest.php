@@ -71,8 +71,8 @@ it('shares the weddings of the account as identity DTOs (slug, names, date), and
     $none = inertiaProps('https://'.config('hosts.app').'/dashboard', $stranger);
 
     expect($both['weddings'])->toBe([
-        ['slug' => 'alpha', 'partnerOne' => null, 'partnerTwo' => null, 'date' => null],
-        ['slug' => 'bravo', 'partnerOne' => null, 'partnerTwo' => null, 'date' => null],
+        ['slug' => 'alpha', 'partnerOne' => null, 'partnerTwo' => null, 'date' => null, 'pinRank' => null, 'recentRank' => null],
+        ['slug' => 'bravo', 'partnerOne' => null, 'partnerTwo' => null, 'date' => null, 'pinRank' => null, 'recentRank' => null],
     ])
         ->and($none['weddings'])->toBe([]);
 });
@@ -98,7 +98,7 @@ it('shares nothing about a wedding the account does not belong to: names, date a
     $props = inertiaProps('https://'.config('hosts.app').'/dashboard', $memberOfA);
     $json = json_encode($props, JSON_THROW_ON_ERROR);
 
-    expect($props['weddings'])->toBe([['slug' => 'alpha', 'partnerOne' => 'Alice', 'partnerTwo' => 'Anton', 'date' => '2027-06-13']])
+    expect($props['weddings'])->toBe([['slug' => 'alpha', 'partnerOne' => 'Alice', 'partnerTwo' => 'Anton', 'date' => '2027-06-13', 'pinRank' => null, 'recentRank' => null]])
         ->and($json)->not->toContain('bravo')->not->toContain('Berthe')->not->toContain('Bruno')->not->toContain('2027-07-14');
 });
 

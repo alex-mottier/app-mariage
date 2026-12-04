@@ -23,6 +23,9 @@ use Illuminate\Support\Collection;
  * - **écriture** (`insert`, `update`, `delete`) : uniquement celle d'**une instance**, déclenchée par le modèle
  *   (`Wedding::performInsert()`, `setKeysForSaveQuery()`), jamais en masse : les événements du modèle (slug immuable et
  *   valide) s'appliquent alors ;
+ * - **lecture d'une liste nommée** (`weddings` seulement, jamais l'index des appartenances) : `whereIn('id', [...])` avec
+ *   au plus `MAX_IDS` identifiants, jamais `whereNotIn` ni une sous-requête : le shell lit ainsi les mariages d'un
+ *   compte en une requête (les identifiants viennent de `MembershipIndex`, lecture d'un compte désigné) ;
  * - la table ne change pas : `from('autre')`, `fromSub`, `fromRaw` sont refusés ;
  * - refusés sans condition : `upsert`, `insertOrIgnore*`, `insertUsing`, `insertOrIgnoreUsing`, `updateFrom`,
  *   `updateOrInsert`, `truncate`.
@@ -31,9 +34,15 @@ use Illuminate\Support\Collection;
  */
 final class WeddingRootQueryBuilder extends Builder
 {
+    /** Nombre maximal d'identifiants d'un `whereIn` (un compte n'a pas des centaines de mariages). */
+    public const int MAX_IDS = 200;
+
     /**
      * @param  list<string>  $pinColumns  colonnes dont une condition `=` désigne **une** racine (`slug`, `id` pour `weddings` ;
      *                                    `user_id` pour l'index des appartenances, en lecture seule)
+     * @param  list<string>  $inColumns  colonnes dont un `whereIn` sur une liste bornée de valeurs désigne des racines
+     *                                   (`id` pour `weddings` ; aucune pour l'index des appartenances : « les membres de
+     *                                   plusieurs comptes » n'existe pas)
      * @param  Closure(Builder): bool  $instanceIsWriting  vrai seulement pour **cette** requête, quand le modèle `Wedding` qui l'a
      *                                                     créée l'a reçue pour écrire sa propre ligne (`performInsert`,
      *                                                     `setKeysForSaveQuery`) ; une autre requête, même pendant
@@ -47,6 +56,7 @@ final class WeddingRootQueryBuilder extends Builder
         private readonly Closure $instanceIsWriting,
         private readonly string $rootTable = 'weddings',
         private readonly array $pinColumns = ['slug', 'id'],
+        private readonly array $inColumns = ['id'],
     ) {
         parent::__construct($connection, $grammar, $processor);
     }
@@ -54,7 +64,7 @@ final class WeddingRootQueryBuilder extends Builder
     /** Les groupes et sous-requêtes ne portent jamais l'autorisation d'écrire. */
     public function newQuery()
     {
-        return new self($this->connection, $this->grammar, $this->processor, static fn (Builder $query): bool => false, $this->rootTable, $this->pinColumns);
+        return new self($this->connection, $this->grammar, $this->processor, static fn (Builder $query): bool => false, $this->rootTable, $this->pinColumns, $this->inColumns);
     }
 
     public function from($table, $as = null)
@@ -268,6 +278,16 @@ final class WeddingRootQueryBuilder extends Builder
                 continue;
             }
 
+            if ($type === 'In') {
+                if (! $this->isNamedList($column, $where['values'] ?? null)) {
+                    return false;
+                }
+
+                $pinned = true;
+
+                continue;
+            }
+
             if (! in_array($type, ['Basic', 'Null', 'NotNull'], true) || ! is_string($column) || preg_match($this->columnPattern(), $column) !== 1) {
                 return false;
             }
@@ -286,5 +306,30 @@ final class WeddingRootQueryBuilder extends Builder
         }
 
         return $pinned;
+    }
+
+    /**
+     * Une liste nommée : colonne autorisée (`$inColumns`), de 1 à `MAX_IDS` chaînes (jamais d'expression ni de
+     * sous-requête : `values` ne contient alors que des valeurs liées).
+     */
+    private function isNamedList(mixed $column, mixed $values): bool
+    {
+        if (! is_string($column) || preg_match($this->columnPattern(), $column) !== 1) {
+            return false;
+        }
+
+        $allowed = [...$this->inColumns, ...array_map(fn (string $name): string => $this->rootTable.'.'.$name, $this->inColumns)];
+
+        if (! in_array($column, $allowed, true) || ! is_array($values) || $values === [] || count($values) > self::MAX_IDS) {
+            return false;
+        }
+
+        foreach ($values as $value) {
+            if (! is_string($value)) {
+                return false;
+            }
+        }
+
+        return true;
     }
 }

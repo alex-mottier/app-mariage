@@ -162,6 +162,8 @@ describe('memberships index (read-only, across weddings)', function (): void {
         'sub-query' => fn () => fn (TenantAB $ab) => MembershipIndex::query()->where('user_id', '01900000-0000-7000-8000-000000000000')->whereIn('wedding_id', fn ($q) => $q->from('weddings')->select('id'))->get(),
         'join' => fn () => fn (TenantAB $ab) => MembershipIndex::query()->where('user_id', '01900000-0000-7000-8000-000000000000')->join('users', 'users.id', '=', 'memberships.user_id')->get(),
         'raw' => fn () => fn () => MembershipIndex::query()->whereRaw('1 = 1')->get(),
+        'several accounts (whereIn)' => fn () => fn () => MembershipIndex::query()->whereIn('user_id', ['01900000-0000-7000-8000-000000000000'])->get(),
+        'whereIn on the wedding' => fn () => fn (TenantAB $ab) => MembershipIndex::query()->where('user_id', '01900000-0000-7000-8000-000000000000')->whereIn('wedding_id', [$ab->b->id])->get(),
     ]);
 
     it('writes nothing', function (Closure $write): void {
