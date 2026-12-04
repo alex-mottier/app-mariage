@@ -6,7 +6,9 @@ use App\Domains\Access\Internal\Membership;
 use App\Domains\Core\Internal\Wedding;
 use App\Models\User;
 use App\Support\Tenancy\WeddingContext;
+use Illuminate\Contracts\Debug\ExceptionHandler;
 use Illuminate\Routing\Route as LaravelRoute;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Testing\TestResponse;
 use Tests\Support\Tenancy\TenantAB;
@@ -122,8 +124,27 @@ describe('recents', function (): void {
         expect(openedAt($this->ab->a, $this->userA))->toBeNull();
     })->with([
         'prefetch' => [['Purpose' => 'prefetch']],
+        'Sec-Purpose prefetch' => [['Sec-Purpose' => 'prefetch']],
+        'Sec-Purpose with a prerender hint' => [['Sec-Purpose' => 'prefetch;anonymous-client-ip']],
         'partial reload' => [['X-Inertia' => 'true', 'X-Inertia-Partial-Data' => 'weddings', 'X-Inertia-Partial-Component' => 'dashboard']],
     ]);
+
+    it('still serves the page, and reports the error, when the recent cannot be written', function (): void {
+        $event = 'eloquent.updating: '.Membership::class;
+        Event::listen($event, fn () => throw new RuntimeException('db down'));
+        $reported = [];
+        $this->app->make(ExceptionHandler::class)->reportable(function (RuntimeException $e) use (&$reported): void {
+            $reported[] = $e->getMessage();
+        });
+
+        try {
+            inertiaGet('alpha')->assertOk();
+        } finally {
+            Event::forget($event);
+        }
+
+        expect($reported)->toBe(['db down']);
+    });
 
     it('does not record a POST on the wedding', function (): void {
         $this->actingAs($this->userA)->post(pinUrl('alpha'));

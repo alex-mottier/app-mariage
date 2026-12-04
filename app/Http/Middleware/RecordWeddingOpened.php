@@ -10,6 +10,7 @@ use App\Support\Tenancy\WeddingContext;
 use Closure;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
+use Throwable;
 
 /**
  * Retient l'ouverture d'un mariage par le compte (ses « récents », tâche 18e). À placer **après** `wedding.context` :
@@ -30,13 +31,30 @@ final readonly class RecordWeddingOpened
             $user instanceof User
             && $request->isMethod('GET')
             && $response->isSuccessful()
-            && $request->headers->get('Purpose') !== 'prefetch'
+            && ! $this->isPrefetch($request)
             && ! $request->headers->has('X-Inertia-Partial-Data')
             && $this->context->has()
         ) {
-            ($this->record)($this->context->wedding(), $user);
+            try {
+                ($this->record)($this->context->wedding(), $user);
+            } catch (Throwable $exception) {
+                // Une préférence personnelle ne doit jamais faire échouer la page : journalisée, la page est servie.
+                report($exception);
+            }
         }
 
         return $response;
+    }
+
+    /** `Purpose` ou `Sec-Purpose` contenant `prefetch` (survol, préchargement du navigateur ou d'Inertia). */
+    private function isPrefetch(Request $request): bool
+    {
+        foreach (['Purpose', 'Sec-Purpose'] as $header) {
+            if (str_contains(strtolower((string) $request->headers->get($header)), 'prefetch')) {
+                return true;
+            }
+        }
+
+        return false;
     }
 }
