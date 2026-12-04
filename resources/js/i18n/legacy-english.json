@@ -1,24 +1,4 @@
 {
-    "_comment": "Fichiers du kit Laravel encore en anglais (dette i18n). La règle react/jsx-no-literals et le test I18nTest les ignorent ; ils sortent de cette liste à mesure qu'ils sont traduits (tâches d'authentification et de réglages). Ne jamais y ajouter un fichier nouveau.",
-    "files": [
-        "resources/js/components/delete-user.tsx",
-        "resources/js/components/manage-passkeys.tsx",
-        "resources/js/components/manage-two-factor.tsx",
-        "resources/js/components/passkey-item.tsx",
-        "resources/js/components/passkey-register.tsx",
-        "resources/js/components/two-factor-recovery-codes.tsx",
-        "resources/js/components/two-factor-setup-modal.tsx",
-        "resources/js/layouts/settings/layout.tsx",
-        "resources/js/pages/auth/confirm-password.tsx",
-        "resources/js/pages/auth/forgot-password.tsx",
-        "resources/js/pages/auth/login.tsx",
-        "resources/js/pages/auth/register.tsx",
-        "resources/js/pages/auth/reset-password.tsx",
-        "resources/js/pages/auth/two-factor-challenge.tsx",
-        "resources/js/pages/auth/verify-email.tsx",
-        "resources/js/pages/settings/appearance.tsx",
-        "resources/js/pages/settings/profile.tsx",
-        "resources/js/pages/settings/security.tsx",
-        "resources/js/pages/welcome.tsx"
-    ]
+    "_comment": "Fichiers du kit Laravel encore en anglais (dette i18n). Vide depuis la tâche 18b : ne jamais y ajouter un fichier.",
+    "files": []
 }
