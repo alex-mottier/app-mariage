@@ -1,5 +1,5 @@
 import committedSchema from '../../blocks/site-document.schema.json?raw';
-import demoFixture from '../../blocks/fixtures/demo-site.json?raw';
+import demoFixture from '../../../tests/Fixtures/blocks/demo-site.json?raw';
 import { describe, expect, it } from 'vite-plus/test';
 import { z } from 'zod';
 import {
@@ -165,7 +165,7 @@ describe('Puck fields derived from the Zod schema', () => {
     });
 
     it('refuses what it cannot derive instead of producing a wrong field', () => {
-        expect(() => puckFieldsFor(z.strictObject({ n: z.number() }))).toThrow(
+        expect(() => puckFieldsFor(z.strictObject({ n: z.bigint() }))).toThrow(
             /unsupported/,
         );
         expect(() =>

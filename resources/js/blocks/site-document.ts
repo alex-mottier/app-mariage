@@ -7,7 +7,15 @@ import { z } from 'zod';
 import { SCHEMA_VERSION, type BlockDefinition } from './define-block.ts';
 import { blockDefinitions } from './registry.ts';
 
-export const DEFAULT_LOCALE = 'fr';
+/** Langues admises, liste FERMÉE : toute autre clé (`zz`, `__proto__`…) est refusée par le schéma, côté Zod comme côté PHP. */
+export const LOCALES = ['fr', 'en', 'de', 'it'] as const;
+export type Locale = (typeof LOCALES)[number];
+
+export const DEFAULT_LOCALE: Locale = 'fr';
+
+export function isLocale(value: string): value is Locale {
+    return (LOCALES as readonly string[]).includes(value);
+}
 
 function blockInstance(definition: BlockDefinition) {
     return z
@@ -50,9 +58,14 @@ export function puckDataSchema(
 export function siteDocumentSchema(
     definitions: readonly BlockDefinition[] = blockDefinitions,
 ) {
-    return z
-        .object({ [DEFAULT_LOCALE]: puckDataSchema(definitions) })
-        .catchall(puckDataSchema(definitions));
+    const puckData = puckDataSchema(definitions);
+
+    return z.strictObject({
+        fr: puckData,
+        en: puckData.optional(),
+        de: puckData.optional(),
+        it: puckData.optional(),
+    });
 }
 
 export type SiteDocument = z.output<ReturnType<typeof siteDocumentSchema>>;
@@ -71,6 +84,8 @@ export function generateSiteDocumentJsonSchema(
     });
 
     return {
+        // Liste fermée des langues, dite aussi par `propertyNames` (en plus de `additionalProperties: false`).
+        propertyNames: { enum: [...LOCALES] },
         $id: `https://app-mariage.invalid/schemas/site-document/v${SCHEMA_VERSION}.json`,
         'x-schemaVersion': SCHEMA_VERSION,
         ...schema,

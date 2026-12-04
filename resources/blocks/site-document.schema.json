@@ -1,4 +1,12 @@
 {
+    "propertyNames": {
+        "enum": [
+            "fr",
+            "en",
+            "de",
+            "it"
+        ]
+    },
     "$id": "https://app-mariage.invalid/schemas/site-document/v1.json",
     "x-schemaVersion": 1,
     "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -31,6 +39,97 @@
                     "type": "array",
                     "items": {
                         "oneOf": [
+                            {
+                                "type": "object",
+                                "properties": {
+                                    "type": {
+                                        "type": "string",
+                                        "const": "accueil"
+                                    },
+                                    "props": {
+                                        "type": "object",
+                                        "properties": {
+                                            "id": {
+                                                "type": "string",
+                                                "minLength": 1,
+                                                "maxLength": 64
+                                            },
+                                            "enabled": {
+                                                "type": "boolean",
+                                                "x-label": "blocks.enabled.label"
+                                            },
+                                            "audience": {
+                                                "type": "object",
+                                                "properties": {
+                                                    "kind": {
+                                                        "type": "string",
+                                                        "enum": [
+                                                            "public",
+                                                            "guests",
+                                                            "groups"
+                                                        ],
+                                                        "x-label": "blocks.audience.kind"
+                                                    },
+                                                    "groups": {
+                                                        "maxItems": 50,
+                                                        "type": "array",
+                                                        "items": {
+                                                            "type": "object",
+                                                            "properties": {
+                                                                "groupId": {
+                                                                    "type": "string",
+                                                                    "format": "uuid",
+                                                                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                                                                    "x-label": "blocks.audience.groupId"
+                                                                }
+                                                            },
+                                                            "required": [
+                                                                "groupId"
+                                                            ],
+                                                            "additionalProperties": false
+                                                        },
+                                                        "x-label": "blocks.audience.groups"
+                                                    }
+                                                },
+                                                "required": [
+                                                    "kind",
+                                                    "groups"
+                                                ],
+                                                "additionalProperties": false,
+                                                "x-label": "blocks.audience.label"
+                                            },
+                                            "title": {
+                                                "type": "string",
+                                                "minLength": 1,
+                                                "maxLength": 120,
+                                                "x-label": "blocks.common.title"
+                                            },
+                                            "subtitle": {
+                                                "type": "string",
+                                                "maxLength": 200,
+                                                "x-label": "blocks.accueil.subtitle"
+                                            }
+                                        },
+                                        "required": [
+                                            "id",
+                                            "enabled",
+                                            "audience",
+                                            "title",
+                                            "subtitle"
+                                        ],
+                                        "additionalProperties": false
+                                    }
+                                },
+                                "required": [
+                                    "type",
+                                    "props"
+                                ],
+                                "additionalProperties": false,
+                                "x-block": {
+                                    "type": "accueil",
+                                    "version": 1
+                                }
+                            },
                             {
                                 "type": "object",
                                 "properties": {
@@ -94,7 +193,7 @@
                                                 "type": "string",
                                                 "minLength": 1,
                                                 "maxLength": 120,
-                                                "x-label": "blocks.programme.title"
+                                                "x-label": "blocks.common.title"
                                             },
                                             "intro": {
                                                 "type": "string",
@@ -135,6 +234,2367 @@
                                     "version": 1,
                                     "dataProvider": "household_events"
                                 }
+                            },
+                            {
+                                "type": "object",
+                                "properties": {
+                                    "type": {
+                                        "type": "string",
+                                        "const": "infos"
+                                    },
+                                    "props": {
+                                        "type": "object",
+                                        "properties": {
+                                            "id": {
+                                                "type": "string",
+                                                "minLength": 1,
+                                                "maxLength": 64
+                                            },
+                                            "enabled": {
+                                                "type": "boolean",
+                                                "x-label": "blocks.enabled.label"
+                                            },
+                                            "audience": {
+                                                "type": "object",
+                                                "properties": {
+                                                    "kind": {
+                                                        "type": "string",
+                                                        "enum": [
+                                                            "public",
+                                                            "guests",
+                                                            "groups"
+                                                        ],
+                                                        "x-label": "blocks.audience.kind"
+                                                    },
+                                                    "groups": {
+                                                        "maxItems": 50,
+                                                        "type": "array",
+                                                        "items": {
+                                                            "type": "object",
+                                                            "properties": {
+                                                                "groupId": {
+                                                                    "type": "string",
+                                                                    "format": "uuid",
+                                                                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                                                                    "x-label": "blocks.audience.groupId"
+                                                                }
+                                                            },
+                                                            "required": [
+                                                                "groupId"
+                                                            ],
+                                                            "additionalProperties": false
+                                                        },
+                                                        "x-label": "blocks.audience.groups"
+                                                    }
+                                                },
+                                                "required": [
+                                                    "kind",
+                                                    "groups"
+                                                ],
+                                                "additionalProperties": false,
+                                                "x-label": "blocks.audience.label"
+                                            },
+                                            "title": {
+                                                "type": "string",
+                                                "minLength": 1,
+                                                "maxLength": 120,
+                                                "x-label": "blocks.common.title"
+                                            },
+                                            "items": {
+                                                "maxItems": 20,
+                                                "type": "array",
+                                                "items": {
+                                                    "type": "object",
+                                                    "properties": {
+                                                        "label": {
+                                                            "type": "string",
+                                                            "minLength": 1,
+                                                            "maxLength": 120,
+                                                            "x-label": "blocks.infos.itemLabel"
+                                                        },
+                                                        "text": {
+                                                            "type": "string",
+                                                            "maxLength": 2000,
+                                                            "x-label": "blocks.infos.itemText",
+                                                            "x-widget": "richtext"
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        "label",
+                                                        "text"
+                                                    ],
+                                                    "additionalProperties": false
+                                                },
+                                                "x-label": "blocks.infos.items"
+                                            }
+                                        },
+                                        "required": [
+                                            "id",
+                                            "enabled",
+                                            "audience",
+                                            "title",
+                                            "items"
+                                        ],
+                                        "additionalProperties": false
+                                    }
+                                },
+                                "required": [
+                                    "type",
+                                    "props"
+                                ],
+                                "additionalProperties": false,
+                                "x-block": {
+                                    "type": "infos",
+                                    "version": 1
+                                }
+                            },
+                            {
+                                "type": "object",
+                                "properties": {
+                                    "type": {
+                                        "type": "string",
+                                        "const": "histoire"
+                                    },
+                                    "props": {
+                                        "type": "object",
+                                        "properties": {
+                                            "id": {
+                                                "type": "string",
+                                                "minLength": 1,
+                                                "maxLength": 64
+                                            },
+                                            "enabled": {
+                                                "type": "boolean",
+                                                "x-label": "blocks.enabled.label"
+                                            },
+                                            "audience": {
+                                                "type": "object",
+                                                "properties": {
+                                                    "kind": {
+                                                        "type": "string",
+                                                        "enum": [
+                                                            "public",
+                                                            "guests",
+                                                            "groups"
+                                                        ],
+                                                        "x-label": "blocks.audience.kind"
+                                                    },
+                                                    "groups": {
+                                                        "maxItems": 50,
+                                                        "type": "array",
+                                                        "items": {
+                                                            "type": "object",
+                                                            "properties": {
+                                                                "groupId": {
+                                                                    "type": "string",
+                                                                    "format": "uuid",
+                                                                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                                                                    "x-label": "blocks.audience.groupId"
+                                                                }
+                                                            },
+                                                            "required": [
+                                                                "groupId"
+                                                            ],
+                                                            "additionalProperties": false
+                                                        },
+                                                        "x-label": "blocks.audience.groups"
+                                                    }
+                                                },
+                                                "required": [
+                                                    "kind",
+                                                    "groups"
+                                                ],
+                                                "additionalProperties": false,
+                                                "x-label": "blocks.audience.label"
+                                            },
+                                            "title": {
+                                                "type": "string",
+                                                "minLength": 1,
+                                                "maxLength": 120,
+                                                "x-label": "blocks.common.title"
+                                            },
+                                            "body": {
+                                                "type": "string",
+                                                "maxLength": 5000,
+                                                "x-label": "blocks.histoire.body",
+                                                "x-widget": "richtext"
+                                            }
+                                        },
+                                        "required": [
+                                            "id",
+                                            "enabled",
+                                            "audience",
+                                            "title",
+                                            "body"
+                                        ],
+                                        "additionalProperties": false
+                                    }
+                                },
+                                "required": [
+                                    "type",
+                                    "props"
+                                ],
+                                "additionalProperties": false,
+                                "x-block": {
+                                    "type": "histoire",
+                                    "version": 1
+                                }
+                            },
+                            {
+                                "type": "object",
+                                "properties": {
+                                    "type": {
+                                        "type": "string",
+                                        "const": "texte-image"
+                                    },
+                                    "props": {
+                                        "type": "object",
+                                        "properties": {
+                                            "id": {
+                                                "type": "string",
+                                                "minLength": 1,
+                                                "maxLength": 64
+                                            },
+                                            "enabled": {
+                                                "type": "boolean",
+                                                "x-label": "blocks.enabled.label"
+                                            },
+                                            "audience": {
+                                                "type": "object",
+                                                "properties": {
+                                                    "kind": {
+                                                        "type": "string",
+                                                        "enum": [
+                                                            "public",
+                                                            "guests",
+                                                            "groups"
+                                                        ],
+                                                        "x-label": "blocks.audience.kind"
+                                                    },
+                                                    "groups": {
+                                                        "maxItems": 50,
+                                                        "type": "array",
+                                                        "items": {
+                                                            "type": "object",
+                                                            "properties": {
+                                                                "groupId": {
+                                                                    "type": "string",
+                                                                    "format": "uuid",
+                                                                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                                                                    "x-label": "blocks.audience.groupId"
+                                                                }
+                                                            },
+                                                            "required": [
+                                                                "groupId"
+                                                            ],
+                                                            "additionalProperties": false
+                                                        },
+                                                        "x-label": "blocks.audience.groups"
+                                                    }
+                                                },
+                                                "required": [
+                                                    "kind",
+                                                    "groups"
+                                                ],
+                                                "additionalProperties": false,
+                                                "x-label": "blocks.audience.label"
+                                            },
+                                            "title": {
+                                                "type": "string",
+                                                "minLength": 1,
+                                                "maxLength": 120,
+                                                "x-label": "blocks.common.title"
+                                            },
+                                            "body": {
+                                                "type": "string",
+                                                "maxLength": 3000,
+                                                "x-label": "blocks.texte-image.body",
+                                                "x-widget": "richtext"
+                                            },
+                                            "mediaId": {
+                                                "x-label": "blocks.texte-image.mediaId",
+                                                "type": "string",
+                                                "format": "uuid",
+                                                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                                            },
+                                            "imageSide": {
+                                                "type": "string",
+                                                "enum": [
+                                                    "left",
+                                                    "right"
+                                                ],
+                                                "x-label": "blocks.texte-image.imageSide"
+                                            }
+                                        },
+                                        "required": [
+                                            "id",
+                                            "enabled",
+                                            "audience",
+                                            "title",
+                                            "body",
+                                            "imageSide"
+                                        ],
+                                        "additionalProperties": false
+                                    }
+                                },
+                                "required": [
+                                    "type",
+                                    "props"
+                                ],
+                                "additionalProperties": false,
+                                "x-block": {
+                                    "type": "texte-image",
+                                    "version": 1
+                                }
+                            },
+                            {
+                                "type": "object",
+                                "properties": {
+                                    "type": {
+                                        "type": "string",
+                                        "const": "repondre"
+                                    },
+                                    "props": {
+                                        "type": "object",
+                                        "properties": {
+                                            "id": {
+                                                "type": "string",
+                                                "minLength": 1,
+                                                "maxLength": 64
+                                            },
+                                            "enabled": {
+                                                "type": "boolean",
+                                                "x-label": "blocks.enabled.label"
+                                            },
+                                            "audience": {
+                                                "type": "object",
+                                                "properties": {
+                                                    "kind": {
+                                                        "type": "string",
+                                                        "enum": [
+                                                            "public",
+                                                            "guests",
+                                                            "groups"
+                                                        ],
+                                                        "x-label": "blocks.audience.kind"
+                                                    },
+                                                    "groups": {
+                                                        "maxItems": 50,
+                                                        "type": "array",
+                                                        "items": {
+                                                            "type": "object",
+                                                            "properties": {
+                                                                "groupId": {
+                                                                    "type": "string",
+                                                                    "format": "uuid",
+                                                                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                                                                    "x-label": "blocks.audience.groupId"
+                                                                }
+                                                            },
+                                                            "required": [
+                                                                "groupId"
+                                                            ],
+                                                            "additionalProperties": false
+                                                        },
+                                                        "x-label": "blocks.audience.groups"
+                                                    }
+                                                },
+                                                "required": [
+                                                    "kind",
+                                                    "groups"
+                                                ],
+                                                "additionalProperties": false,
+                                                "x-label": "blocks.audience.label"
+                                            },
+                                            "title": {
+                                                "type": "string",
+                                                "minLength": 1,
+                                                "maxLength": 120,
+                                                "x-label": "blocks.common.title"
+                                            },
+                                            "intro": {
+                                                "type": "string",
+                                                "maxLength": 500,
+                                                "x-label": "blocks.repondre.intro",
+                                                "x-widget": "textarea"
+                                            },
+                                            "buttonLabel": {
+                                                "type": "string",
+                                                "minLength": 1,
+                                                "maxLength": 60,
+                                                "x-label": "blocks.repondre.buttonLabel"
+                                            }
+                                        },
+                                        "required": [
+                                            "id",
+                                            "enabled",
+                                            "audience",
+                                            "title",
+                                            "intro",
+                                            "buttonLabel"
+                                        ],
+                                        "additionalProperties": false
+                                    }
+                                },
+                                "required": [
+                                    "type",
+                                    "props"
+                                ],
+                                "additionalProperties": false,
+                                "x-block": {
+                                    "type": "repondre",
+                                    "version": 1
+                                }
+                            }
+                        ]
+                    }
+                },
+                "zones": {
+                    "type": "object",
+                    "properties": {},
+                    "additionalProperties": false
+                }
+            },
+            "required": [
+                "root",
+                "content",
+                "zones"
+            ],
+            "additionalProperties": false
+        },
+        "en": {
+            "type": "object",
+            "properties": {
+                "root": {
+                    "type": "object",
+                    "properties": {
+                        "props": {
+                            "type": "object",
+                            "properties": {
+                                "title": {
+                                    "type": "string",
+                                    "maxLength": 200
+                                }
+                            },
+                            "additionalProperties": false
+                        }
+                    },
+                    "required": [
+                        "props"
+                    ],
+                    "additionalProperties": false
+                },
+                "content": {
+                    "maxItems": 100,
+                    "type": "array",
+                    "items": {
+                        "oneOf": [
+                            {
+                                "type": "object",
+                                "properties": {
+                                    "type": {
+                                        "type": "string",
+                                        "const": "accueil"
+                                    },
+                                    "props": {
+                                        "type": "object",
+                                        "properties": {
+                                            "id": {
+                                                "type": "string",
+                                                "minLength": 1,
+                                                "maxLength": 64
+                                            },
+                                            "enabled": {
+                                                "type": "boolean",
+                                                "x-label": "blocks.enabled.label"
+                                            },
+                                            "audience": {
+                                                "type": "object",
+                                                "properties": {
+                                                    "kind": {
+                                                        "type": "string",
+                                                        "enum": [
+                                                            "public",
+                                                            "guests",
+                                                            "groups"
+                                                        ],
+                                                        "x-label": "blocks.audience.kind"
+                                                    },
+                                                    "groups": {
+                                                        "maxItems": 50,
+                                                        "type": "array",
+                                                        "items": {
+                                                            "type": "object",
+                                                            "properties": {
+                                                                "groupId": {
+                                                                    "type": "string",
+                                                                    "format": "uuid",
+                                                                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                                                                    "x-label": "blocks.audience.groupId"
+                                                                }
+                                                            },
+                                                            "required": [
+                                                                "groupId"
+                                                            ],
+                                                            "additionalProperties": false
+                                                        },
+                                                        "x-label": "blocks.audience.groups"
+                                                    }
+                                                },
+                                                "required": [
+                                                    "kind",
+                                                    "groups"
+                                                ],
+                                                "additionalProperties": false,
+                                                "x-label": "blocks.audience.label"
+                                            },
+                                            "title": {
+                                                "type": "string",
+                                                "minLength": 1,
+                                                "maxLength": 120,
+                                                "x-label": "blocks.common.title"
+                                            },
+                                            "subtitle": {
+                                                "type": "string",
+                                                "maxLength": 200,
+                                                "x-label": "blocks.accueil.subtitle"
+                                            }
+                                        },
+                                        "required": [
+                                            "id",
+                                            "enabled",
+                                            "audience",
+                                            "title",
+                                            "subtitle"
+                                        ],
+                                        "additionalProperties": false
+                                    }
+                                },
+                                "required": [
+                                    "type",
+                                    "props"
+                                ],
+                                "additionalProperties": false,
+                                "x-block": {
+                                    "type": "accueil",
+                                    "version": 1
+                                }
+                            },
+                            {
+                                "type": "object",
+                                "properties": {
+                                    "type": {
+                                        "type": "string",
+                                        "const": "programme"
+                                    },
+                                    "props": {
+                                        "type": "object",
+                                        "properties": {
+                                            "id": {
+                                                "type": "string",
+                                                "minLength": 1,
+                                                "maxLength": 64
+                                            },
+                                            "enabled": {
+                                                "type": "boolean",
+                                                "x-label": "blocks.enabled.label"
+                                            },
+                                            "audience": {
+                                                "type": "object",
+                                                "properties": {
+                                                    "kind": {
+                                                        "type": "string",
+                                                        "enum": [
+                                                            "public",
+                                                            "guests",
+                                                            "groups"
+                                                        ],
+                                                        "x-label": "blocks.audience.kind"
+                                                    },
+                                                    "groups": {
+                                                        "maxItems": 50,
+                                                        "type": "array",
+                                                        "items": {
+                                                            "type": "object",
+                                                            "properties": {
+                                                                "groupId": {
+                                                                    "type": "string",
+                                                                    "format": "uuid",
+                                                                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                                                                    "x-label": "blocks.audience.groupId"
+                                                                }
+                                                            },
+                                                            "required": [
+                                                                "groupId"
+                                                            ],
+                                                            "additionalProperties": false
+                                                        },
+                                                        "x-label": "blocks.audience.groups"
+                                                    }
+                                                },
+                                                "required": [
+                                                    "kind",
+                                                    "groups"
+                                                ],
+                                                "additionalProperties": false,
+                                                "x-label": "blocks.audience.label"
+                                            },
+                                            "title": {
+                                                "type": "string",
+                                                "minLength": 1,
+                                                "maxLength": 120,
+                                                "x-label": "blocks.common.title"
+                                            },
+                                            "intro": {
+                                                "type": "string",
+                                                "maxLength": 500,
+                                                "x-label": "blocks.programme.intro",
+                                                "x-widget": "textarea"
+                                            },
+                                            "showVenues": {
+                                                "type": "boolean",
+                                                "x-label": "blocks.programme.showVenues"
+                                            },
+                                            "mapUrl": {
+                                                "type": "string",
+                                                "maxLength": 500,
+                                                "pattern": "^(https:\\/\\/\\S+|mailto:\\S+)?$",
+                                                "x-label": "blocks.programme.mapUrl"
+                                            }
+                                        },
+                                        "required": [
+                                            "id",
+                                            "enabled",
+                                            "audience",
+                                            "title",
+                                            "intro",
+                                            "showVenues",
+                                            "mapUrl"
+                                        ],
+                                        "additionalProperties": false
+                                    }
+                                },
+                                "required": [
+                                    "type",
+                                    "props"
+                                ],
+                                "additionalProperties": false,
+                                "x-block": {
+                                    "type": "programme",
+                                    "version": 1,
+                                    "dataProvider": "household_events"
+                                }
+                            },
+                            {
+                                "type": "object",
+                                "properties": {
+                                    "type": {
+                                        "type": "string",
+                                        "const": "infos"
+                                    },
+                                    "props": {
+                                        "type": "object",
+                                        "properties": {
+                                            "id": {
+                                                "type": "string",
+                                                "minLength": 1,
+                                                "maxLength": 64
+                                            },
+                                            "enabled": {
+                                                "type": "boolean",
+                                                "x-label": "blocks.enabled.label"
+                                            },
+                                            "audience": {
+                                                "type": "object",
+                                                "properties": {
+                                                    "kind": {
+                                                        "type": "string",
+                                                        "enum": [
+                                                            "public",
+                                                            "guests",
+                                                            "groups"
+                                                        ],
+                                                        "x-label": "blocks.audience.kind"
+                                                    },
+                                                    "groups": {
+                                                        "maxItems": 50,
+                                                        "type": "array",
+                                                        "items": {
+                                                            "type": "object",
+                                                            "properties": {
+                                                                "groupId": {
+                                                                    "type": "string",
+                                                                    "format": "uuid",
+                                                                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                                                                    "x-label": "blocks.audience.groupId"
+                                                                }
+                                                            },
+                                                            "required": [
+                                                                "groupId"
+                                                            ],
+                                                            "additionalProperties": false
+                                                        },
+                                                        "x-label": "blocks.audience.groups"
+                                                    }
+                                                },
+                                                "required": [
+                                                    "kind",
+                                                    "groups"
+                                                ],
+                                                "additionalProperties": false,
+                                                "x-label": "blocks.audience.label"
+                                            },
+                                            "title": {
+                                                "type": "string",
+                                                "minLength": 1,
+                                                "maxLength": 120,
+                                                "x-label": "blocks.common.title"
+                                            },
+                                            "items": {
+                                                "maxItems": 20,
+                                                "type": "array",
+                                                "items": {
+                                                    "type": "object",
+                                                    "properties": {
+                                                        "label": {
+                                                            "type": "string",
+                                                            "minLength": 1,
+                                                            "maxLength": 120,
+                                                            "x-label": "blocks.infos.itemLabel"
+                                                        },
+                                                        "text": {
+                                                            "type": "string",
+                                                            "maxLength": 2000,
+                                                            "x-label": "blocks.infos.itemText",
+                                                            "x-widget": "richtext"
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        "label",
+                                                        "text"
+                                                    ],
+                                                    "additionalProperties": false
+                                                },
+                                                "x-label": "blocks.infos.items"
+                                            }
+                                        },
+                                        "required": [
+                                            "id",
+                                            "enabled",
+                                            "audience",
+                                            "title",
+                                            "items"
+                                        ],
+                                        "additionalProperties": false
+                                    }
+                                },
+                                "required": [
+                                    "type",
+                                    "props"
+                                ],
+                                "additionalProperties": false,
+                                "x-block": {
+                                    "type": "infos",
+                                    "version": 1
+                                }
+                            },
+                            {
+                                "type": "object",
+                                "properties": {
+                                    "type": {
+                                        "type": "string",
+                                        "const": "histoire"
+                                    },
+                                    "props": {
+                                        "type": "object",
+                                        "properties": {
+                                            "id": {
+                                                "type": "string",
+                                                "minLength": 1,
+                                                "maxLength": 64
+                                            },
+                                            "enabled": {
+                                                "type": "boolean",
+                                                "x-label": "blocks.enabled.label"
+                                            },
+                                            "audience": {
+                                                "type": "object",
+                                                "properties": {
+                                                    "kind": {
+                                                        "type": "string",
+                                                        "enum": [
+                                                            "public",
+                                                            "guests",
+                                                            "groups"
+                                                        ],
+                                                        "x-label": "blocks.audience.kind"
+                                                    },
+                                                    "groups": {
+                                                        "maxItems": 50,
+                                                        "type": "array",
+                                                        "items": {
+                                                            "type": "object",
+                                                            "properties": {
+                                                                "groupId": {
+                                                                    "type": "string",
+                                                                    "format": "uuid",
+                                                                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                                                                    "x-label": "blocks.audience.groupId"
+                                                                }
+                                                            },
+                                                            "required": [
+                                                                "groupId"
+                                                            ],
+                                                            "additionalProperties": false
+                                                        },
+                                                        "x-label": "blocks.audience.groups"
+                                                    }
+                                                },
+                                                "required": [
+                                                    "kind",
+                                                    "groups"
+                                                ],
+                                                "additionalProperties": false,
+                                                "x-label": "blocks.audience.label"
+                                            },
+                                            "title": {
+                                                "type": "string",
+                                                "minLength": 1,
+                                                "maxLength": 120,
+                                                "x-label": "blocks.common.title"
+                                            },
+                                            "body": {
+                                                "type": "string",
+                                                "maxLength": 5000,
+                                                "x-label": "blocks.histoire.body",
+                                                "x-widget": "richtext"
+                                            }
+                                        },
+                                        "required": [
+                                            "id",
+                                            "enabled",
+                                            "audience",
+                                            "title",
+                                            "body"
+                                        ],
+                                        "additionalProperties": false
+                                    }
+                                },
+                                "required": [
+                                    "type",
+                                    "props"
+                                ],
+                                "additionalProperties": false,
+                                "x-block": {
+                                    "type": "histoire",
+                                    "version": 1
+                                }
+                            },
+                            {
+                                "type": "object",
+                                "properties": {
+                                    "type": {
+                                        "type": "string",
+                                        "const": "texte-image"
+                                    },
+                                    "props": {
+                                        "type": "object",
+                                        "properties": {
+                                            "id": {
+                                                "type": "string",
+                                                "minLength": 1,
+                                                "maxLength": 64
+                                            },
+                                            "enabled": {
+                                                "type": "boolean",
+                                                "x-label": "blocks.enabled.label"
+                                            },
+                                            "audience": {
+                                                "type": "object",
+                                                "properties": {
+                                                    "kind": {
+                                                        "type": "string",
+                                                        "enum": [
+                                                            "public",
+                                                            "guests",
+                                                            "groups"
+                                                        ],
+                                                        "x-label": "blocks.audience.kind"
+                                                    },
+                                                    "groups": {
+                                                        "maxItems": 50,
+                                                        "type": "array",
+                                                        "items": {
+                                                            "type": "object",
+                                                            "properties": {
+                                                                "groupId": {
+                                                                    "type": "string",
+                                                                    "format": "uuid",
+                                                                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                                                                    "x-label": "blocks.audience.groupId"
+                                                                }
+                                                            },
+                                                            "required": [
+                                                                "groupId"
+                                                            ],
+                                                            "additionalProperties": false
+                                                        },
+                                                        "x-label": "blocks.audience.groups"
+                                                    }
+                                                },
+                                                "required": [
+                                                    "kind",
+                                                    "groups"
+                                                ],
+                                                "additionalProperties": false,
+                                                "x-label": "blocks.audience.label"
+                                            },
+                                            "title": {
+                                                "type": "string",
+                                                "minLength": 1,
+                                                "maxLength": 120,
+                                                "x-label": "blocks.common.title"
+                                            },
+                                            "body": {
+                                                "type": "string",
+                                                "maxLength": 3000,
+                                                "x-label": "blocks.texte-image.body",
+                                                "x-widget": "richtext"
+                                            },
+                                            "mediaId": {
+                                                "x-label": "blocks.texte-image.mediaId",
+                                                "type": "string",
+                                                "format": "uuid",
+                                                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                                            },
+                                            "imageSide": {
+                                                "type": "string",
+                                                "enum": [
+                                                    "left",
+                                                    "right"
+                                                ],
+                                                "x-label": "blocks.texte-image.imageSide"
+                                            }
+                                        },
+                                        "required": [
+                                            "id",
+                                            "enabled",
+                                            "audience",
+                                            "title",
+                                            "body",
+                                            "imageSide"
+                                        ],
+                                        "additionalProperties": false
+                                    }
+                                },
+                                "required": [
+                                    "type",
+                                    "props"
+                                ],
+                                "additionalProperties": false,
+                                "x-block": {
+                                    "type": "texte-image",
+                                    "version": 1
+                                }
+                            },
+                            {
+                                "type": "object",
+                                "properties": {
+                                    "type": {
+                                        "type": "string",
+                                        "const": "repondre"
+                                    },
+                                    "props": {
+                                        "type": "object",
+                                        "properties": {
+                                            "id": {
+                                                "type": "string",
+                                                "minLength": 1,
+                                                "maxLength": 64
+                                            },
+                                            "enabled": {
+                                                "type": "boolean",
+                                                "x-label": "blocks.enabled.label"
+                                            },
+                                            "audience": {
+                                                "type": "object",
+                                                "properties": {
+                                                    "kind": {
+                                                        "type": "string",
+                                                        "enum": [
+                                                            "public",
+                                                            "guests",
+                                                            "groups"
+                                                        ],
+                                                        "x-label": "blocks.audience.kind"
+                                                    },
+                                                    "groups": {
+                                                        "maxItems": 50,
+                                                        "type": "array",
+                                                        "items": {
+                                                            "type": "object",
+                                                            "properties": {
+                                                                "groupId": {
+                                                                    "type": "string",
+                                                                    "format": "uuid",
+                                                                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                                                                    "x-label": "blocks.audience.groupId"
+                                                                }
+                                                            },
+                                                            "required": [
+                                                                "groupId"
+                                                            ],
+                                                            "additionalProperties": false
+                                                        },
+                                                        "x-label": "blocks.audience.groups"
+                                                    }
+                                                },
+                                                "required": [
+                                                    "kind",
+                                                    "groups"
+                                                ],
+                                                "additionalProperties": false,
+                                                "x-label": "blocks.audience.label"
+                                            },
+                                            "title": {
+                                                "type": "string",
+                                                "minLength": 1,
+                                                "maxLength": 120,
+                                                "x-label": "blocks.common.title"
+                                            },
+                                            "intro": {
+                                                "type": "string",
+                                                "maxLength": 500,
+                                                "x-label": "blocks.repondre.intro",
+                                                "x-widget": "textarea"
+                                            },
+                                            "buttonLabel": {
+                                                "type": "string",
+                                                "minLength": 1,
+                                                "maxLength": 60,
+                                                "x-label": "blocks.repondre.buttonLabel"
+                                            }
+                                        },
+                                        "required": [
+                                            "id",
+                                            "enabled",
+                                            "audience",
+                                            "title",
+                                            "intro",
+                                            "buttonLabel"
+                                        ],
+                                        "additionalProperties": false
+                                    }
+                                },
+                                "required": [
+                                    "type",
+                                    "props"
+                                ],
+                                "additionalProperties": false,
+                                "x-block": {
+                                    "type": "repondre",
+                                    "version": 1
+                                }
+                            }
+                        ]
+                    }
+                },
+                "zones": {
+                    "type": "object",
+                    "properties": {},
+                    "additionalProperties": false
+                }
+            },
+            "required": [
+                "root",
+                "content",
+                "zones"
+            ],
+            "additionalProperties": false
+        },
+        "de": {
+            "type": "object",
+            "properties": {
+                "root": {
+                    "type": "object",
+                    "properties": {
+                        "props": {
+                            "type": "object",
+                            "properties": {
+                                "title": {
+                                    "type": "string",
+                                    "maxLength": 200
+                                }
+                            },
+                            "additionalProperties": false
+                        }
+                    },
+                    "required": [
+                        "props"
+                    ],
+                    "additionalProperties": false
+                },
+                "content": {
+                    "maxItems": 100,
+                    "type": "array",
+                    "items": {
+                        "oneOf": [
+                            {
+                                "type": "object",
+                                "properties": {
+                                    "type": {
+                                        "type": "string",
+                                        "const": "accueil"
+                                    },
+                                    "props": {
+                                        "type": "object",
+                                        "properties": {
+                                            "id": {
+                                                "type": "string",
+                                                "minLength": 1,
+                                                "maxLength": 64
+                                            },
+                                            "enabled": {
+                                                "type": "boolean",
+                                                "x-label": "blocks.enabled.label"
+                                            },
+                                            "audience": {
+                                                "type": "object",
+                                                "properties": {
+                                                    "kind": {
+                                                        "type": "string",
+                                                        "enum": [
+                                                            "public",
+                                                            "guests",
+                                                            "groups"
+                                                        ],
+                                                        "x-label": "blocks.audience.kind"
+                                                    },
+                                                    "groups": {
+                                                        "maxItems": 50,
+                                                        "type": "array",
+                                                        "items": {
+                                                            "type": "object",
+                                                            "properties": {
+                                                                "groupId": {
+                                                                    "type": "string",
+                                                                    "format": "uuid",
+                                                                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                                                                    "x-label": "blocks.audience.groupId"
+                                                                }
+                                                            },
+                                                            "required": [
+                                                                "groupId"
+                                                            ],
+                                                            "additionalProperties": false
+                                                        },
+                                                        "x-label": "blocks.audience.groups"
+                                                    }
+                                                },
+                                                "required": [
+                                                    "kind",
+                                                    "groups"
+                                                ],
+                                                "additionalProperties": false,
+                                                "x-label": "blocks.audience.label"
+                                            },
+                                            "title": {
+                                                "type": "string",
+                                                "minLength": 1,
+                                                "maxLength": 120,
+                                                "x-label": "blocks.common.title"
+                                            },
+                                            "subtitle": {
+                                                "type": "string",
+                                                "maxLength": 200,
+                                                "x-label": "blocks.accueil.subtitle"
+                                            }
+                                        },
+                                        "required": [
+                                            "id",
+                                            "enabled",
+                                            "audience",
+                                            "title",
+                                            "subtitle"
+                                        ],
+                                        "additionalProperties": false
+                                    }
+                                },
+                                "required": [
+                                    "type",
+                                    "props"
+                                ],
+                                "additionalProperties": false,
+                                "x-block": {
+                                    "type": "accueil",
+                                    "version": 1
+                                }
+                            },
+                            {
+                                "type": "object",
+                                "properties": {
+                                    "type": {
+                                        "type": "string",
+                                        "const": "programme"
+                                    },
+                                    "props": {
+                                        "type": "object",
+                                        "properties": {
+                                            "id": {
+                                                "type": "string",
+                                                "minLength": 1,
+                                                "maxLength": 64
+                                            },
+                                            "enabled": {
+                                                "type": "boolean",
+                                                "x-label": "blocks.enabled.label"
+                                            },
+                                            "audience": {
+                                                "type": "object",
+                                                "properties": {
+                                                    "kind": {
+                                                        "type": "string",
+                                                        "enum": [
+                                                            "public",
+                                                            "guests",
+                                                            "groups"
+                                                        ],
+                                                        "x-label": "blocks.audience.kind"
+                                                    },
+                                                    "groups": {
+                                                        "maxItems": 50,
+                                                        "type": "array",
+                                                        "items": {
+                                                            "type": "object",
+                                                            "properties": {
+                                                                "groupId": {
+                                                                    "type": "string",
+                                                                    "format": "uuid",
+                                                                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                                                                    "x-label": "blocks.audience.groupId"
+                                                                }
+                                                            },
+                                                            "required": [
+                                                                "groupId"
+                                                            ],
+                                                            "additionalProperties": false
+                                                        },
+                                                        "x-label": "blocks.audience.groups"
+                                                    }
+                                                },
+                                                "required": [
+                                                    "kind",
+                                                    "groups"
+                                                ],
+                                                "additionalProperties": false,
+                                                "x-label": "blocks.audience.label"
+                                            },
+                                            "title": {
+                                                "type": "string",
+                                                "minLength": 1,
+                                                "maxLength": 120,
+                                                "x-label": "blocks.common.title"
+                                            },
+                                            "intro": {
+                                                "type": "string",
+                                                "maxLength": 500,
+                                                "x-label": "blocks.programme.intro",
+                                                "x-widget": "textarea"
+                                            },
+                                            "showVenues": {
+                                                "type": "boolean",
+                                                "x-label": "blocks.programme.showVenues"
+                                            },
+                                            "mapUrl": {
+                                                "type": "string",
+                                                "maxLength": 500,
+                                                "pattern": "^(https:\\/\\/\\S+|mailto:\\S+)?$",
+                                                "x-label": "blocks.programme.mapUrl"
+                                            }
+                                        },
+                                        "required": [
+                                            "id",
+                                            "enabled",
+                                            "audience",
+                                            "title",
+                                            "intro",
+                                            "showVenues",
+                                            "mapUrl"
+                                        ],
+                                        "additionalProperties": false
+                                    }
+                                },
+                                "required": [
+                                    "type",
+                                    "props"
+                                ],
+                                "additionalProperties": false,
+                                "x-block": {
+                                    "type": "programme",
+                                    "version": 1,
+                                    "dataProvider": "household_events"
+                                }
+                            },
+                            {
+                                "type": "object",
+                                "properties": {
+                                    "type": {
+                                        "type": "string",
+                                        "const": "infos"
+                                    },
+                                    "props": {
+                                        "type": "object",
+                                        "properties": {
+                                            "id": {
+                                                "type": "string",
+                                                "minLength": 1,
+                                                "maxLength": 64
+                                            },
+                                            "enabled": {
+                                                "type": "boolean",
+                                                "x-label": "blocks.enabled.label"
+                                            },
+                                            "audience": {
+                                                "type": "object",
+                                                "properties": {
+                                                    "kind": {
+                                                        "type": "string",
+                                                        "enum": [
+                                                            "public",
+                                                            "guests",
+                                                            "groups"
+                                                        ],
+                                                        "x-label": "blocks.audience.kind"
+                                                    },
+                                                    "groups": {
+                                                        "maxItems": 50,
+                                                        "type": "array",
+                                                        "items": {
+                                                            "type": "object",
+                                                            "properties": {
+                                                                "groupId": {
+                                                                    "type": "string",
+                                                                    "format": "uuid",
+                                                                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                                                                    "x-label": "blocks.audience.groupId"
+                                                                }
+                                                            },
+                                                            "required": [
+                                                                "groupId"
+                                                            ],
+                                                            "additionalProperties": false
+                                                        },
+                                                        "x-label": "blocks.audience.groups"
+                                                    }
+                                                },
+                                                "required": [
+                                                    "kind",
+                                                    "groups"
+                                                ],
+                                                "additionalProperties": false,
+                                                "x-label": "blocks.audience.label"
+                                            },
+                                            "title": {
+                                                "type": "string",
+                                                "minLength": 1,
+                                                "maxLength": 120,
+                                                "x-label": "blocks.common.title"
+                                            },
+                                            "items": {
+                                                "maxItems": 20,
+                                                "type": "array",
+                                                "items": {
+                                                    "type": "object",
+                                                    "properties": {
+                                                        "label": {
+                                                            "type": "string",
+                                                            "minLength": 1,
+                                                            "maxLength": 120,
+                                                            "x-label": "blocks.infos.itemLabel"
+                                                        },
+                                                        "text": {
+                                                            "type": "string",
+                                                            "maxLength": 2000,
+                                                            "x-label": "blocks.infos.itemText",
+                                                            "x-widget": "richtext"
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        "label",
+                                                        "text"
+                                                    ],
+                                                    "additionalProperties": false
+                                                },
+                                                "x-label": "blocks.infos.items"
+                                            }
+                                        },
+                                        "required": [
+                                            "id",
+                                            "enabled",
+                                            "audience",
+                                            "title",
+                                            "items"
+                                        ],
+                                        "additionalProperties": false
+                                    }
+                                },
+                                "required": [
+                                    "type",
+                                    "props"
+                                ],
+                                "additionalProperties": false,
+                                "x-block": {
+                                    "type": "infos",
+                                    "version": 1
+                                }
+                            },
+                            {
+                                "type": "object",
+                                "properties": {
+                                    "type": {
+                                        "type": "string",
+                                        "const": "histoire"
+                                    },
+                                    "props": {
+                                        "type": "object",
+                                        "properties": {
+                                            "id": {
+                                                "type": "string",
+                                                "minLength": 1,
+                                                "maxLength": 64
+                                            },
+                                            "enabled": {
+                                                "type": "boolean",
+                                                "x-label": "blocks.enabled.label"
+                                            },
+                                            "audience": {
+                                                "type": "object",
+                                                "properties": {
+                                                    "kind": {
+                                                        "type": "string",
+                                                        "enum": [
+                                                            "public",
+                                                            "guests",
+                                                            "groups"
+                                                        ],
+                                                        "x-label": "blocks.audience.kind"
+                                                    },
+                                                    "groups": {
+                                                        "maxItems": 50,
+                                                        "type": "array",
+                                                        "items": {
+                                                            "type": "object",
+                                                            "properties": {
+                                                                "groupId": {
+                                                                    "type": "string",
+                                                                    "format": "uuid",
+                                                                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                                                                    "x-label": "blocks.audience.groupId"
+                                                                }
+                                                            },
+                                                            "required": [
+                                                                "groupId"
+                                                            ],
+                                                            "additionalProperties": false
+                                                        },
+                                                        "x-label": "blocks.audience.groups"
+                                                    }
+                                                },
+                                                "required": [
+                                                    "kind",
+                                                    "groups"
+                                                ],
+                                                "additionalProperties": false,
+                                                "x-label": "blocks.audience.label"
+                                            },
+                                            "title": {
+                                                "type": "string",
+                                                "minLength": 1,
+                                                "maxLength": 120,
+                                                "x-label": "blocks.common.title"
+                                            },
+                                            "body": {
+                                                "type": "string",
+                                                "maxLength": 5000,
+                                                "x-label": "blocks.histoire.body",
+                                                "x-widget": "richtext"
+                                            }
+                                        },
+                                        "required": [
+                                            "id",
+                                            "enabled",
+                                            "audience",
+                                            "title",
+                                            "body"
+                                        ],
+                                        "additionalProperties": false
+                                    }
+                                },
+                                "required": [
+                                    "type",
+                                    "props"
+                                ],
+                                "additionalProperties": false,
+                                "x-block": {
+                                    "type": "histoire",
+                                    "version": 1
+                                }
+                            },
+                            {
+                                "type": "object",
+                                "properties": {
+                                    "type": {
+                                        "type": "string",
+                                        "const": "texte-image"
+                                    },
+                                    "props": {
+                                        "type": "object",
+                                        "properties": {
+                                            "id": {
+                                                "type": "string",
+                                                "minLength": 1,
+                                                "maxLength": 64
+                                            },
+                                            "enabled": {
+                                                "type": "boolean",
+                                                "x-label": "blocks.enabled.label"
+                                            },
+                                            "audience": {
+                                                "type": "object",
+                                                "properties": {
+                                                    "kind": {
+                                                        "type": "string",
+                                                        "enum": [
+                                                            "public",
+                                                            "guests",
+                                                            "groups"
+                                                        ],
+                                                        "x-label": "blocks.audience.kind"
+                                                    },
+                                                    "groups": {
+                                                        "maxItems": 50,
+                                                        "type": "array",
+                                                        "items": {
+                                                            "type": "object",
+                                                            "properties": {
+                                                                "groupId": {
+                                                                    "type": "string",
+                                                                    "format": "uuid",
+                                                                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                                                                    "x-label": "blocks.audience.groupId"
+                                                                }
+                                                            },
+                                                            "required": [
+                                                                "groupId"
+                                                            ],
+                                                            "additionalProperties": false
+                                                        },
+                                                        "x-label": "blocks.audience.groups"
+                                                    }
+                                                },
+                                                "required": [
+                                                    "kind",
+                                                    "groups"
+                                                ],
+                                                "additionalProperties": false,
+                                                "x-label": "blocks.audience.label"
+                                            },
+                                            "title": {
+                                                "type": "string",
+                                                "minLength": 1,
+                                                "maxLength": 120,
+                                                "x-label": "blocks.common.title"
+                                            },
+                                            "body": {
+                                                "type": "string",
+                                                "maxLength": 3000,
+                                                "x-label": "blocks.texte-image.body",
+                                                "x-widget": "richtext"
+                                            },
+                                            "mediaId": {
+                                                "x-label": "blocks.texte-image.mediaId",
+                                                "type": "string",
+                                                "format": "uuid",
+                                                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                                            },
+                                            "imageSide": {
+                                                "type": "string",
+                                                "enum": [
+                                                    "left",
+                                                    "right"
+                                                ],
+                                                "x-label": "blocks.texte-image.imageSide"
+                                            }
+                                        },
+                                        "required": [
+                                            "id",
+                                            "enabled",
+                                            "audience",
+                                            "title",
+                                            "body",
+                                            "imageSide"
+                                        ],
+                                        "additionalProperties": false
+                                    }
+                                },
+                                "required": [
+                                    "type",
+                                    "props"
+                                ],
+                                "additionalProperties": false,
+                                "x-block": {
+                                    "type": "texte-image",
+                                    "version": 1
+                                }
+                            },
+                            {
+                                "type": "object",
+                                "properties": {
+                                    "type": {
+                                        "type": "string",
+                                        "const": "repondre"
+                                    },
+                                    "props": {
+                                        "type": "object",
+                                        "properties": {
+                                            "id": {
+                                                "type": "string",
+                                                "minLength": 1,
+                                                "maxLength": 64
+                                            },
+                                            "enabled": {
+                                                "type": "boolean",
+                                                "x-label": "blocks.enabled.label"
+                                            },
+                                            "audience": {
+                                                "type": "object",
+                                                "properties": {
+                                                    "kind": {
+                                                        "type": "string",
+                                                        "enum": [
+                                                            "public",
+                                                            "guests",
+                                                            "groups"
+                                                        ],
+                                                        "x-label": "blocks.audience.kind"
+                                                    },
+                                                    "groups": {
+                                                        "maxItems": 50,
+                                                        "type": "array",
+                                                        "items": {
+                                                            "type": "object",
+                                                            "properties": {
+                                                                "groupId": {
+                                                                    "type": "string",
+                                                                    "format": "uuid",
+                                                                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                                                                    "x-label": "blocks.audience.groupId"
+                                                                }
+                                                            },
+                                                            "required": [
+                                                                "groupId"
+                                                            ],
+                                                            "additionalProperties": false
+                                                        },
+                                                        "x-label": "blocks.audience.groups"
+                                                    }
+                                                },
+                                                "required": [
+                                                    "kind",
+                                                    "groups"
+                                                ],
+                                                "additionalProperties": false,
+                                                "x-label": "blocks.audience.label"
+                                            },
+                                            "title": {
+                                                "type": "string",
+                                                "minLength": 1,
+                                                "maxLength": 120,
+                                                "x-label": "blocks.common.title"
+                                            },
+                                            "intro": {
+                                                "type": "string",
+                                                "maxLength": 500,
+                                                "x-label": "blocks.repondre.intro",
+                                                "x-widget": "textarea"
+                                            },
+                                            "buttonLabel": {
+                                                "type": "string",
+                                                "minLength": 1,
+                                                "maxLength": 60,
+                                                "x-label": "blocks.repondre.buttonLabel"
+                                            }
+                                        },
+                                        "required": [
+                                            "id",
+                                            "enabled",
+                                            "audience",
+                                            "title",
+                                            "intro",
+                                            "buttonLabel"
+                                        ],
+                                        "additionalProperties": false
+                                    }
+                                },
+                                "required": [
+                                    "type",
+                                    "props"
+                                ],
+                                "additionalProperties": false,
+                                "x-block": {
+                                    "type": "repondre",
+                                    "version": 1
+                                }
+                            }
+                        ]
+                    }
+                },
+                "zones": {
+                    "type": "object",
+                    "properties": {},
+                    "additionalProperties": false
+                }
+            },
+            "required": [
+                "root",
+                "content",
+                "zones"
+            ],
+            "additionalProperties": false
+        },
+        "it": {
+            "type": "object",
+            "properties": {
+                "root": {
+                    "type": "object",
+                    "properties": {
+                        "props": {
+                            "type": "object",
+                            "properties": {
+                                "title": {
+                                    "type": "string",
+                                    "maxLength": 200
+                                }
+                            },
+                            "additionalProperties": false
+                        }
+                    },
+                    "required": [
+                        "props"
+                    ],
+                    "additionalProperties": false
+                },
+                "content": {
+                    "maxItems": 100,
+                    "type": "array",
+                    "items": {
+                        "oneOf": [
+                            {
+                                "type": "object",
+                                "properties": {
+                                    "type": {
+                                        "type": "string",
+                                        "const": "accueil"
+                                    },
+                                    "props": {
+                                        "type": "object",
+                                        "properties": {
+                                            "id": {
+                                                "type": "string",
+                                                "minLength": 1,
+                                                "maxLength": 64
+                                            },
+                                            "enabled": {
+                                                "type": "boolean",
+                                                "x-label": "blocks.enabled.label"
+                                            },
+                                            "audience": {
+                                                "type": "object",
+                                                "properties": {
+                                                    "kind": {
+                                                        "type": "string",
+                                                        "enum": [
+                                                            "public",
+                                                            "guests",
+                                                            "groups"
+                                                        ],
+                                                        "x-label": "blocks.audience.kind"
+                                                    },
+                                                    "groups": {
+                                                        "maxItems": 50,
+                                                        "type": "array",
+                                                        "items": {
+                                                            "type": "object",
+                                                            "properties": {
+                                                                "groupId": {
+                                                                    "type": "string",
+                                                                    "format": "uuid",
+                                                                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                                                                    "x-label": "blocks.audience.groupId"
+                                                                }
+                                                            },
+                                                            "required": [
+                                                                "groupId"
+                                                            ],
+                                                            "additionalProperties": false
+                                                        },
+                                                        "x-label": "blocks.audience.groups"
+                                                    }
+                                                },
+                                                "required": [
+                                                    "kind",
+                                                    "groups"
+                                                ],
+                                                "additionalProperties": false,
+                                                "x-label": "blocks.audience.label"
+                                            },
+                                            "title": {
+                                                "type": "string",
+                                                "minLength": 1,
+                                                "maxLength": 120,
+                                                "x-label": "blocks.common.title"
+                                            },
+                                            "subtitle": {
+                                                "type": "string",
+                                                "maxLength": 200,
+                                                "x-label": "blocks.accueil.subtitle"
+                                            }
+                                        },
+                                        "required": [
+                                            "id",
+                                            "enabled",
+                                            "audience",
+                                            "title",
+                                            "subtitle"
+                                        ],
+                                        "additionalProperties": false
+                                    }
+                                },
+                                "required": [
+                                    "type",
+                                    "props"
+                                ],
+                                "additionalProperties": false,
+                                "x-block": {
+                                    "type": "accueil",
+                                    "version": 1
+                                }
+                            },
+                            {
+                                "type": "object",
+                                "properties": {
+                                    "type": {
+                                        "type": "string",
+                                        "const": "programme"
+                                    },
+                                    "props": {
+                                        "type": "object",
+                                        "properties": {
+                                            "id": {
+                                                "type": "string",
+                                                "minLength": 1,
+                                                "maxLength": 64
+                                            },
+                                            "enabled": {
+                                                "type": "boolean",
+                                                "x-label": "blocks.enabled.label"
+                                            },
+                                            "audience": {
+                                                "type": "object",
+                                                "properties": {
+                                                    "kind": {
+                                                        "type": "string",
+                                                        "enum": [
+                                                            "public",
+                                                            "guests",
+                                                            "groups"
+                                                        ],
+                                                        "x-label": "blocks.audience.kind"
+                                                    },
+                                                    "groups": {
+                                                        "maxItems": 50,
+                                                        "type": "array",
+                                                        "items": {
+                                                            "type": "object",
+                                                            "properties": {
+                                                                "groupId": {
+                                                                    "type": "string",
+                                                                    "format": "uuid",
+                                                                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                                                                    "x-label": "blocks.audience.groupId"
+                                                                }
+                                                            },
+                                                            "required": [
+                                                                "groupId"
+                                                            ],
+                                                            "additionalProperties": false
+                                                        },
+                                                        "x-label": "blocks.audience.groups"
+                                                    }
+                                                },
+                                                "required": [
+                                                    "kind",
+                                                    "groups"
+                                                ],
+                                                "additionalProperties": false,
+                                                "x-label": "blocks.audience.label"
+                                            },
+                                            "title": {
+                                                "type": "string",
+                                                "minLength": 1,
+                                                "maxLength": 120,
+                                                "x-label": "blocks.common.title"
+                                            },
+                                            "intro": {
+                                                "type": "string",
+                                                "maxLength": 500,
+                                                "x-label": "blocks.programme.intro",
+                                                "x-widget": "textarea"
+                                            },
+                                            "showVenues": {
+                                                "type": "boolean",
+                                                "x-label": "blocks.programme.showVenues"
+                                            },
+                                            "mapUrl": {
+                                                "type": "string",
+                                                "maxLength": 500,
+                                                "pattern": "^(https:\\/\\/\\S+|mailto:\\S+)?$",
+                                                "x-label": "blocks.programme.mapUrl"
+                                            }
+                                        },
+                                        "required": [
+                                            "id",
+                                            "enabled",
+                                            "audience",
+                                            "title",
+                                            "intro",
+                                            "showVenues",
+                                            "mapUrl"
+                                        ],
+                                        "additionalProperties": false
+                                    }
+                                },
+                                "required": [
+                                    "type",
+                                    "props"
+                                ],
+                                "additionalProperties": false,
+                                "x-block": {
+                                    "type": "programme",
+                                    "version": 1,
+                                    "dataProvider": "household_events"
+                                }
+                            },
+                            {
+                                "type": "object",
+                                "properties": {
+                                    "type": {
+                                        "type": "string",
+                                        "const": "infos"
+                                    },
+                                    "props": {
+                                        "type": "object",
+                                        "properties": {
+                                            "id": {
+                                                "type": "string",
+                                                "minLength": 1,
+                                                "maxLength": 64
+                                            },
+                                            "enabled": {
+                                                "type": "boolean",
+                                                "x-label": "blocks.enabled.label"
+                                            },
+                                            "audience": {
+                                                "type": "object",
+                                                "properties": {
+                                                    "kind": {
+                                                        "type": "string",
+                                                        "enum": [
+                                                            "public",
+                                                            "guests",
+                                                            "groups"
+                                                        ],
+                                                        "x-label": "blocks.audience.kind"
+                                                    },
+                                                    "groups": {
+                                                        "maxItems": 50,
+                                                        "type": "array",
+                                                        "items": {
+                                                            "type": "object",
+                                                            "properties": {
+                                                                "groupId": {
+                                                                    "type": "string",
+                                                                    "format": "uuid",
+                                                                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                                                                    "x-label": "blocks.audience.groupId"
+                                                                }
+                                                            },
+                                                            "required": [
+                                                                "groupId"
+                                                            ],
+                                                            "additionalProperties": false
+                                                        },
+                                                        "x-label": "blocks.audience.groups"
+                                                    }
+                                                },
+                                                "required": [
+                                                    "kind",
+                                                    "groups"
+                                                ],
+                                                "additionalProperties": false,
+                                                "x-label": "blocks.audience.label"
+                                            },
+                                            "title": {
+                                                "type": "string",
+                                                "minLength": 1,
+                                                "maxLength": 120,
+                                                "x-label": "blocks.common.title"
+                                            },
+                                            "items": {
+                                                "maxItems": 20,
+                                                "type": "array",
+                                                "items": {
+                                                    "type": "object",
+                                                    "properties": {
+                                                        "label": {
+                                                            "type": "string",
+                                                            "minLength": 1,
+                                                            "maxLength": 120,
+                                                            "x-label": "blocks.infos.itemLabel"
+                                                        },
+                                                        "text": {
+                                                            "type": "string",
+                                                            "maxLength": 2000,
+                                                            "x-label": "blocks.infos.itemText",
+                                                            "x-widget": "richtext"
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        "label",
+                                                        "text"
+                                                    ],
+                                                    "additionalProperties": false
+                                                },
+                                                "x-label": "blocks.infos.items"
+                                            }
+                                        },
+                                        "required": [
+                                            "id",
+                                            "enabled",
+                                            "audience",
+                                            "title",
+                                            "items"
+                                        ],
+                                        "additionalProperties": false
+                                    }
+                                },
+                                "required": [
+                                    "type",
+                                    "props"
+                                ],
+                                "additionalProperties": false,
+                                "x-block": {
+                                    "type": "infos",
+                                    "version": 1
+                                }
+                            },
+                            {
+                                "type": "object",
+                                "properties": {
+                                    "type": {
+                                        "type": "string",
+                                        "const": "histoire"
+                                    },
+                                    "props": {
+                                        "type": "object",
+                                        "properties": {
+                                            "id": {
+                                                "type": "string",
+                                                "minLength": 1,
+                                                "maxLength": 64
+                                            },
+                                            "enabled": {
+                                                "type": "boolean",
+                                                "x-label": "blocks.enabled.label"
+                                            },
+                                            "audience": {
+                                                "type": "object",
+                                                "properties": {
+                                                    "kind": {
+                                                        "type": "string",
+                                                        "enum": [
+                                                            "public",
+                                                            "guests",
+                                                            "groups"
+                                                        ],
+                                                        "x-label": "blocks.audience.kind"
+                                                    },
+                                                    "groups": {
+                                                        "maxItems": 50,
+                                                        "type": "array",
+                                                        "items": {
+                                                            "type": "object",
+                                                            "properties": {
+                                                                "groupId": {
+                                                                    "type": "string",
+                                                                    "format": "uuid",
+                                                                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                                                                    "x-label": "blocks.audience.groupId"
+                                                                }
+                                                            },
+                                                            "required": [
+                                                                "groupId"
+                                                            ],
+                                                            "additionalProperties": false
+                                                        },
+                                                        "x-label": "blocks.audience.groups"
+                                                    }
+                                                },
+                                                "required": [
+                                                    "kind",
+                                                    "groups"
+                                                ],
+                                                "additionalProperties": false,
+                                                "x-label": "blocks.audience.label"
+                                            },
+                                            "title": {
+                                                "type": "string",
+                                                "minLength": 1,
+                                                "maxLength": 120,
+                                                "x-label": "blocks.common.title"
+                                            },
+                                            "body": {
+                                                "type": "string",
+                                                "maxLength": 5000,
+                                                "x-label": "blocks.histoire.body",
+                                                "x-widget": "richtext"
+                                            }
+                                        },
+                                        "required": [
+                                            "id",
+                                            "enabled",
+                                            "audience",
+                                            "title",
+                                            "body"
+                                        ],
+                                        "additionalProperties": false
+                                    }
+                                },
+                                "required": [
+                                    "type",
+                                    "props"
+                                ],
+                                "additionalProperties": false,
+                                "x-block": {
+                                    "type": "histoire",
+                                    "version": 1
+                                }
+                            },
+                            {
+                                "type": "object",
+                                "properties": {
+                                    "type": {
+                                        "type": "string",
+                                        "const": "texte-image"
+                                    },
+                                    "props": {
+                                        "type": "object",
+                                        "properties": {
+                                            "id": {
+                                                "type": "string",
+                                                "minLength": 1,
+                                                "maxLength": 64
+                                            },
+                                            "enabled": {
+                                                "type": "boolean",
+                                                "x-label": "blocks.enabled.label"
+                                            },
+                                            "audience": {
+                                                "type": "object",
+                                                "properties": {
+                                                    "kind": {
+                                                        "type": "string",
+                                                        "enum": [
+                                                            "public",
+                                                            "guests",
+                                                            "groups"
+                                                        ],
+                                                        "x-label": "blocks.audience.kind"
+                                                    },
+                                                    "groups": {
+                                                        "maxItems": 50,
+                                                        "type": "array",
+                                                        "items": {
+                                                            "type": "object",
+                                                            "properties": {
+                                                                "groupId": {
+                                                                    "type": "string",
+                                                                    "format": "uuid",
+                                                                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                                                                    "x-label": "blocks.audience.groupId"
+                                                                }
+                                                            },
+                                                            "required": [
+                                                                "groupId"
+                                                            ],
+                                                            "additionalProperties": false
+                                                        },
+                                                        "x-label": "blocks.audience.groups"
+                                                    }
+                                                },
+                                                "required": [
+                                                    "kind",
+                                                    "groups"
+                                                ],
+                                                "additionalProperties": false,
+                                                "x-label": "blocks.audience.label"
+                                            },
+                                            "title": {
+                                                "type": "string",
+                                                "minLength": 1,
+                                                "maxLength": 120,
+                                                "x-label": "blocks.common.title"
+                                            },
+                                            "body": {
+                                                "type": "string",
+                                                "maxLength": 3000,
+                                                "x-label": "blocks.texte-image.body",
+                                                "x-widget": "richtext"
+                                            },
+                                            "mediaId": {
+                                                "x-label": "blocks.texte-image.mediaId",
+                                                "type": "string",
+                                                "format": "uuid",
+                                                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                                            },
+                                            "imageSide": {
+                                                "type": "string",
+                                                "enum": [
+                                                    "left",
+                                                    "right"
+                                                ],
+                                                "x-label": "blocks.texte-image.imageSide"
+                                            }
+                                        },
+                                        "required": [
+                                            "id",
+                                            "enabled",
+                                            "audience",
+                                            "title",
+                                            "body",
+                                            "imageSide"
+                                        ],
+                                        "additionalProperties": false
+                                    }
+                                },
+                                "required": [
+                                    "type",
+                                    "props"
+                                ],
+                                "additionalProperties": false,
+                                "x-block": {
+                                    "type": "texte-image",
+                                    "version": 1
+                                }
+                            },
+                            {
+                                "type": "object",
+                                "properties": {
+                                    "type": {
+                                        "type": "string",
+                                        "const": "repondre"
+                                    },
+                                    "props": {
+                                        "type": "object",
+                                        "properties": {
+                                            "id": {
+                                                "type": "string",
+                                                "minLength": 1,
+                                                "maxLength": 64
+                                            },
+                                            "enabled": {
+                                                "type": "boolean",
+                                                "x-label": "blocks.enabled.label"
+                                            },
+                                            "audience": {
+                                                "type": "object",
+                                                "properties": {
+                                                    "kind": {
+                                                        "type": "string",
+                                                        "enum": [
+                                                            "public",
+                                                            "guests",
+                                                            "groups"
+                                                        ],
+                                                        "x-label": "blocks.audience.kind"
+                                                    },
+                                                    "groups": {
+                                                        "maxItems": 50,
+                                                        "type": "array",
+                                                        "items": {
+                                                            "type": "object",
+                                                            "properties": {
+                                                                "groupId": {
+                                                                    "type": "string",
+                                                                    "format": "uuid",
+                                                                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                                                                    "x-label": "blocks.audience.groupId"
+                                                                }
+                                                            },
+                                                            "required": [
+                                                                "groupId"
+                                                            ],
+                                                            "additionalProperties": false
+                                                        },
+                                                        "x-label": "blocks.audience.groups"
+                                                    }
+                                                },
+                                                "required": [
+                                                    "kind",
+                                                    "groups"
+                                                ],
+                                                "additionalProperties": false,
+                                                "x-label": "blocks.audience.label"
+                                            },
+                                            "title": {
+                                                "type": "string",
+                                                "minLength": 1,
+                                                "maxLength": 120,
+                                                "x-label": "blocks.common.title"
+                                            },
+                                            "intro": {
+                                                "type": "string",
+                                                "maxLength": 500,
+                                                "x-label": "blocks.repondre.intro",
+                                                "x-widget": "textarea"
+                                            },
+                                            "buttonLabel": {
+                                                "type": "string",
+                                                "minLength": 1,
+                                                "maxLength": 60,
+                                                "x-label": "blocks.repondre.buttonLabel"
+                                            }
+                                        },
+                                        "required": [
+                                            "id",
+                                            "enabled",
+                                            "audience",
+                                            "title",
+                                            "intro",
+                                            "buttonLabel"
+                                        ],
+                                        "additionalProperties": false
+                                    }
+                                },
+                                "required": [
+                                    "type",
+                                    "props"
+                                ],
+                                "additionalProperties": false,
+                                "x-block": {
+                                    "type": "repondre",
+                                    "version": 1
+                                }
                             }
                         ]
                     }
@@ -156,152 +2616,5 @@
     "required": [
         "fr"
     ],
-    "additionalProperties": {
-        "type": "object",
-        "properties": {
-            "root": {
-                "type": "object",
-                "properties": {
-                    "props": {
-                        "type": "object",
-                        "properties": {
-                            "title": {
-                                "type": "string",
-                                "maxLength": 200
-                            }
-                        },
-                        "additionalProperties": false
-                    }
-                },
-                "required": [
-                    "props"
-                ],
-                "additionalProperties": false
-            },
-            "content": {
-                "maxItems": 100,
-                "type": "array",
-                "items": {
-                    "oneOf": [
-                        {
-                            "type": "object",
-                            "properties": {
-                                "type": {
-                                    "type": "string",
-                                    "const": "programme"
-                                },
-                                "props": {
-                                    "type": "object",
-                                    "properties": {
-                                        "id": {
-                                            "type": "string",
-                                            "minLength": 1,
-                                            "maxLength": 64
-                                        },
-                                        "enabled": {
-                                            "type": "boolean",
-                                            "x-label": "blocks.enabled.label"
-                                        },
-                                        "audience": {
-                                            "type": "object",
-                                            "properties": {
-                                                "kind": {
-                                                    "type": "string",
-                                                    "enum": [
-                                                        "public",
-                                                        "guests",
-                                                        "groups"
-                                                    ],
-                                                    "x-label": "blocks.audience.kind"
-                                                },
-                                                "groups": {
-                                                    "maxItems": 50,
-                                                    "type": "array",
-                                                    "items": {
-                                                        "type": "object",
-                                                        "properties": {
-                                                            "groupId": {
-                                                                "type": "string",
-                                                                "format": "uuid",
-                                                                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
-                                                                "x-label": "blocks.audience.groupId"
-                                                            }
-                                                        },
-                                                        "required": [
-                                                            "groupId"
-                                                        ],
-                                                        "additionalProperties": false
-                                                    },
-                                                    "x-label": "blocks.audience.groups"
-                                                }
-                                            },
-                                            "required": [
-                                                "kind",
-                                                "groups"
-                                            ],
-                                            "additionalProperties": false,
-                                            "x-label": "blocks.audience.label"
-                                        },
-                                        "title": {
-                                            "type": "string",
-                                            "minLength": 1,
-                                            "maxLength": 120,
-                                            "x-label": "blocks.programme.title"
-                                        },
-                                        "intro": {
-                                            "type": "string",
-                                            "maxLength": 500,
-                                            "x-label": "blocks.programme.intro",
-                                            "x-widget": "textarea"
-                                        },
-                                        "showVenues": {
-                                            "type": "boolean",
-                                            "x-label": "blocks.programme.showVenues"
-                                        },
-                                        "mapUrl": {
-                                            "type": "string",
-                                            "maxLength": 500,
-                                            "pattern": "^(https:\\/\\/\\S+|mailto:\\S+)?$",
-                                            "x-label": "blocks.programme.mapUrl"
-                                        }
-                                    },
-                                    "required": [
-                                        "id",
-                                        "enabled",
-                                        "audience",
-                                        "title",
-                                        "intro",
-                                        "showVenues",
-                                        "mapUrl"
-                                    ],
-                                    "additionalProperties": false
-                                }
-                            },
-                            "required": [
-                                "type",
-                                "props"
-                            ],
-                            "additionalProperties": false,
-                            "x-block": {
-                                "type": "programme",
-                                "version": 1,
-                                "dataProvider": "household_events"
-                            }
-                        }
-                    ]
-                }
-            },
-            "zones": {
-                "type": "object",
-                "properties": {},
-                "additionalProperties": false
-            }
-        },
-        "required": [
-            "root",
-            "content",
-            "zones"
-        ],
-        "additionalProperties": false
-    }
+    "additionalProperties": false
 }

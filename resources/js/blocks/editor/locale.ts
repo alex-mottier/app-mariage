@@ -5,6 +5,7 @@
 import type { Data } from '@puckeditor/core';
 import {
     DEFAULT_LOCALE,
+    isLocale,
     siteDocumentSchema,
     type PuckData,
     type SiteDocument,
@@ -22,6 +23,10 @@ export function loadLocale(
     document: SiteDocument,
     locale: string = DEFAULT_LOCALE,
 ): PuckData {
+    if (!isLocale(locale)) {
+        throw new LocaleMissing(`Unknown locale "${locale}".`);
+    }
+
     const data = document[locale];
 
     if (data === undefined) {
@@ -41,6 +46,10 @@ export function saveLocale(
     locale: string,
     data: Data,
 ): SiteDocument {
+    if (!isLocale(locale)) {
+        throw new LocaleMissing(`Unknown locale "${locale}".`);
+    }
+
     const schema = siteDocumentSchema();
     const next = { ...document, [locale]: data };
 

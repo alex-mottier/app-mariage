@@ -9,7 +9,7 @@ import {
     it,
     vi,
 } from 'vite-plus/test';
-import demoFixture from '../../../blocks/fixtures/demo-site.json?raw';
+import demoFixture from '../../../../tests/Fixtures/blocks/demo-site.json?raw';
 import SiteEditor from './editor.tsx';
 import { parseDocument } from './locale.ts';
 import { siteDocumentSchema, type SiteDocument } from '../site-document.ts';

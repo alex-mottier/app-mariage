@@ -15,8 +15,8 @@ export const SCHEMA_VERSION = 1;
 export type FieldMeta = {
     /** Clé de traduction du libellé dans l'éditeur (back-office, français). */
     'x-label': string;
-    /** Widget de l'éditeur ; `text` par défaut pour une chaîne. */
-    'x-widget'?: 'text' | 'textarea';
+    /** Widget de l'éditeur ; `text` par défaut pour une chaîne. `richtext` : texte à paragraphes (voir `richText`). */
+    'x-widget'?: 'text' | 'textarea' | 'richtext';
 };
 
 /**
@@ -25,6 +25,17 @@ export type FieldMeta = {
  */
 export const safeUrl = (): z.ZodString =>
     z.string().max(500).regex(SAFE_URL_PATTERN);
+
+/**
+ * Texte riche d'un bloc : du TEXTE, des paragraphes séparés par une ligne vide, jamais de balisage (S4 : aucun HTML dans le
+ * document, donc rien à injecter ; le rendu crée un `<p>` par paragraphe). Le vrai texte riche assaini côté serveur
+ * (tâche 37) remplacera ce helper à un seul endroit. L'éditeur le montre comme une zone de texte.
+ */
+export const richText = (max: number, label: string): z.ZodString =>
+    z
+        .string()
+        .max(max)
+        .meta({ 'x-label': label, 'x-widget': 'richtext' } satisfies FieldMeta);
 
 /** Audience commune à tous les blocs : qui voit le bloc. Le filtre est côté serveur, avant les props (S8). */
 export const audienceSchema = z

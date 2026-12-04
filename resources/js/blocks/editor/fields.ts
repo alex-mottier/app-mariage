@@ -7,6 +7,7 @@
 import type { Field } from '@puckeditor/core';
 import type { z } from 'zod';
 import { t } from '@/i18n';
+import type { FieldMeta } from '../define-block.ts';
 import { app } from '@/i18n/fr/app';
 
 const dictionary: Readonly<Record<string, string>> = app;
@@ -16,18 +17,52 @@ export function labelFor(key: string): string {
     return dictionary[key] ?? key;
 }
 
-type FieldMeta = { 'x-label'?: string; 'x-widget'?: string };
+/** Métadonnées d'un champ : celles de l'enveloppe `optional` priment sur celles du schéma enveloppé. */
+function metaOf(schema: z.ZodType): Partial<FieldMeta> {
+    const own = (schema.meta() ?? {}) as Partial<FieldMeta>;
+
+    return schema.def.type === 'optional'
+        ? { ...metaOf((schema as z.ZodOptional).unwrap() as z.ZodType), ...own }
+        : own;
+}
 
 export function fieldFromSchema(name: string, schema: z.ZodType): Field {
-    const meta = (schema.meta() ?? {}) as FieldMeta;
+    const meta = metaOf(schema);
     const label = labelFor(meta['x-label'] ?? name);
 
     switch (schema.def.type) {
+        case 'optional': {
+            // Absent du document = champ vide dans l'éditeur ; le schéma ne l'exige pas.
+            const inner = fieldFromSchema(
+                name,
+                (schema as z.ZodOptional).unwrap() as z.ZodType,
+            );
+
+            return { ...inner, label };
+        }
         case 'string':
             return {
-                type: meta['x-widget'] === 'textarea' ? 'textarea' : 'text',
+                type:
+                    meta['x-widget'] === 'textarea' ||
+                    meta['x-widget'] === 'richtext'
+                        ? 'textarea'
+                        : 'text',
                 label,
             };
+        case 'number': {
+            const { minValue, maxValue } = schema as z.ZodNumber;
+
+            return {
+                type: 'number',
+                label,
+                ...(Number.isFinite(minValue) && minValue !== null
+                    ? { min: minValue }
+                    : {}),
+                ...(Number.isFinite(maxValue) && maxValue !== null
+                    ? { max: maxValue }
+                    : {}),
+            };
+        }
         case 'boolean':
             return {
                 type: 'radio',
