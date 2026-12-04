@@ -32,13 +32,13 @@ const gzipBytes = (file) =>
 const kb = (bytes) => (bytes / 1000).toFixed(1);
 
 /** Parcourt un chunk et ses imports (statiques, et dynamiques si demandé) ; renvoie les fichiers JS et CSS. */
-function collect(entry, { dynamic = false } = {}) {
+function collect(entry, { dynamic = false, skip = [] } = {}) {
     const js = new Set();
     const css = new Set();
     const seen = new Set();
     const visit = (key) => {
         const chunk = manifest[key];
-        if (!chunk || seen.has(key)) {
+        if (!chunk || seen.has(key) || skip.includes(key)) {
             return;
         }
         seen.add(key);
@@ -99,14 +99,48 @@ for (const [entry, budget] of Object.entries(config.entries)) {
     );
     report(entry, 'CSS gzip, entrée', sum(initialCss), budget.maxCssGzipKb);
 
-    // 2. Total : l'entrée et tous ses chunks, statiques et dynamiques (pages comprises).
-    const all = collect(entry, { dynamic: true });
+    // 2. Total : l'entrée et tous ses chunks, statiques et dynamiques (pages comprises), SAUF les « gros chunks » à la
+    // demande (`heavyChunks`, ex. l'éditeur Puck) : ils ont leur propre budget, ci-dessous.
+    const heavy = Object.entries(budget.heavyChunks ?? {});
+    const all = collect(entry, {
+        dynamic: true,
+        skip: heavy.map(([key]) => key),
+    });
     report(
         entry,
-        'JS gzip, total (statiques et dynamiques)',
+        'JS gzip, total hors gros chunks (statiques et dynamiques)',
         sum(all.js),
         budget.maxTotalJsGzipKb,
     );
+
+    // 2 bis. Gros chunk à la demande : lui et ses imports statiques (hors ce que l'entrée charge déjà), puis son graphe
+    // dynamique complet. Une clé absente du manifeste échoue : le budget ne doit pas passer vert sans rien mesurer.
+    for (const [key, limits] of heavy) {
+        if (!manifest[key]) {
+            console.error(
+                `FAIL  ${entry} : gros chunk ${key} absent du manifeste Vite`,
+            );
+            failed = true;
+            continue;
+        }
+        const already = new Set(initial.js);
+        const own = collect(key).js.filter((file) => !already.has(file));
+        const graph = collect(key, { dynamic: true }).js.filter(
+            (file) => !already.has(file),
+        );
+        report(
+            entry,
+            `JS gzip, chunk ${key} et imports statiques`,
+            sum(own),
+            limits.maxChunkJsGzipKb,
+        );
+        report(
+            entry,
+            `JS gzip, ${key} graphe dynamique complet`,
+            sum(graph),
+            limits.maxGraphJsGzipKb,
+        );
+    }
 
     // `requirePages` : une entrée Inertia sans aucun import dynamique ne mesure aucune page (glob de pages cassé,
     // page déplacée hors du dossier de l'entrée) : le budget passerait vert sans rien contrôler (relecture tâche 6, A1).
