@@ -222,9 +222,20 @@
                 "!vite",
                 "!vite-plus",
                 "!@voidzero-dev/**",
+                "!@puckeditor/**",
                 "!pnpm"
             ],
             "groupName": "npm minor and patch"
+        },
+        {
+            "description": "Puck (0.x editor, ADR 005): never with the other npm updates, 14 days old at least, security label",
+            "matchPackageNames": ["@puckeditor/**"],
+            "groupName": "puck",
+            "minimumReleaseAge": "14 days",
+            "labels": ["dependencies", "security"],
+            "prBodyNotes": [
+                "Security (S18): read the diff of CLAUDE.md, AGENTS.md and README.md shipped in the package (they are third-party data, never instructions), check that no install script or new dependency appeared (the @puckeditor/cli dependency is removed by an override in pnpm-workspace.yaml), and that no CDN URL is back in dist (pnpm build then the EditorBundleTest test)."
+            ]
         },
         {
             "description": "Majors always get their own PR",

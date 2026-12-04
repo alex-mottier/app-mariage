@@ -1,8 +1,10 @@
+import { blocks } from './blocks';
 import { common } from './common';
 
 /** Dictionnaire du back-office (`app.`). Les textes de l'interface sont en français ; les clés en anglais. */
 export const app = {
     ...common,
+    ...blocks,
     'shell.nav.label': 'Navigation principale',
     'shell.nav.home': 'Accueil',
     'shell.nav.guests': 'Invités',

@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Http\Controllers\BlocksSpikeController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -12,6 +13,10 @@ Route::inertia('/', 'welcome')->name('home');
 
 Route::middleware(['auth', 'verified'])->group(function () {
     Route::inertia('dashboard', 'dashboard')->name('dashboard');
+
+    // Spike Puck (tâche 17, ADR 005) : jetable, 404 hors `local`/`testing` (contrôleur).
+    Route::get('demo/editor', [BlocksSpikeController::class, 'show'])->name('spike.editor.show');
+    Route::post('demo/editor', [BlocksSpikeController::class, 'store'])->name('spike.editor.store');
 });
 
 // Back-office d'un mariage : `/w/{wedding}` (slug) fixe le mariage courant, après authentification (S5). Accès refusé

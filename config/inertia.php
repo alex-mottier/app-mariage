@@ -22,6 +22,11 @@ return [
         'url' => env('INERTIA_SSR_URL', 'http://127.0.0.1:13714'),
         // 'bundle' => base_path('bootstrap/ssr/ssr.mjs'),
 
+        // Site invité (ADR 005) : son propre bundle (`pnpm build:ssr:guest`) et son propre serveur Node, port 13715. Le
+        // serveur du back-office ne rend jamais une page invité (HostBoundSsrGateway).
+        'guest_url' => env('INERTIA_SSR_GUEST_URL', 'http://127.0.0.1:13715'),
+        'guest_bundle' => env('INERTIA_SSR_GUEST_BUNDLE', base_path('bootstrap/ssr-guest/guest.js')),
+
     ],
 
     /*

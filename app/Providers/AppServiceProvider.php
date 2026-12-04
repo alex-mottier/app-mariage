@@ -6,6 +6,7 @@ namespace App\Providers;
 
 use App\Domains\Core\Internal\Wedding;
 use App\Models\User;
+use App\Support\Hosts\HostBoundSsrGateway;
 use App\Support\Hosts\HostGroup;
 use App\Support\Tenancy\WeddingContext;
 use App\Support\Tenancy\WeddingTables;
@@ -17,6 +18,7 @@ use Illuminate\Support\Facades\Vite;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Validation\Rules\Password;
 use Inertia\Inertia;
+use Inertia\Ssr\HttpGateway;
 use Laravel\Passkeys\Passkeys;
 
 class AppServiceProvider extends ServiceProvider
@@ -34,6 +36,9 @@ class AppServiceProvider extends ServiceProvider
         // Quelles tables portent `wedding_id` : lu une fois par requête ou par job (`scoped`), jamais gardé au-delà : un changement
         // de schéma (migration) ne doit pas rester invisible dans un worker qui tourne.
         $this->app->scoped(WeddingTables::class);
+
+        // SSR : un serveur et un bundle par groupe d'hôtes (ADR 005).
+        $this->app->singleton(HttpGateway::class, HostBoundSsrGateway::class);
     }
 
     /**
@@ -95,16 +100,15 @@ class AppServiceProvider extends ServiceProvider
     }
 
     /**
-     * SSR réservé au back-office (S4, S8). Le bundle SSR est construit depuis `app.tsx` : lui envoyer une page du
-     * site invité ou de la console la rendrait avec un composant du back-office dès qu'un nom de page coïncide.
-     * Le SSR par entrée viendra avec les tâches 17 et 30. La condition est une closure relue à chaque requête
-     * (aucun état partagé en mode worker) ; elle respecte aussi `inertia.ssr.enabled`.
+     * SSR par entrée (S4, S8) : le back-office et le site invité ont chacun leur bundle et leur serveur (voir
+     * `HostBoundSsrGateway`) ; la console admin n'en a pas. Un hôte inconnu non plus. La condition est une closure
+     * relue à chaque requête (aucun état partagé en mode worker) ; elle respecte aussi `inertia.ssr.enabled`.
      */
     private function configureSsr(): void
     {
         Inertia::disableSsr(
             fn (): bool => ! config('inertia.ssr.enabled', true)
-                || HostGroup::fromHost(request()->getHost()) !== HostGroup::BackOffice,
+                || ! in_array(HostGroup::fromHost(request()->getHost()), [HostGroup::BackOffice, HostGroup::Guest], true),
         );
     }
 }

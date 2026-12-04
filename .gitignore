@@ -2,6 +2,7 @@
 /.env.docker
 /docker/.local
 /bootstrap/ssr
+/bootstrap/ssr-guest
 /node_modules
 /public/build
 /public/fonts-manifest.dev.json
@@ -55,3 +56,4 @@ frankenphp-worker.php
 
 # Caddyfile versionné de l'environnement Docker (le motif **/caddy ci-dessus vise le binaire d'Octane)
 !/docker/caddy/
+/bootstrap/ssr-test-*
