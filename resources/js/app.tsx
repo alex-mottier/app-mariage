@@ -25,7 +25,7 @@ void createInertiaApp({
     strictMode: true,
     withApp(app) {
         return (
-            <TooltipProvider delayDuration={0}>
+            <TooltipProvider delayDuration={400}>
                 {app}
                 <Toaster />
             </TooltipProvider>
