@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Domains\Core\Internal\Wedding;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Vite;
 
 /*
  * Chaque entrée Vite a son bundle SSR et son serveur (ADR 005) : le back-office (`app.tsx`, `inertia.ssr.url`) et le
@@ -71,4 +72,21 @@ it('sends the page of the host that asked, with the matching component name', fu
     $this->get('https://demo.'.config('hosts.guest_domain').'/')->assertOk();
 
     Http::assertSent(fn (Request $request): bool => $request->url() === GUEST_SSR.'/render' && $request['component'] === 'home');
+});
+
+it('does not render guest or admin pages through the hot SSR endpoint of the back-office entry', function (): void {
+    $hot = tempnam(sys_get_temp_dir(), 'hot');
+    file_put_contents($hot, 'http://hot-vite.test:5173');
+    Vite::useHotFile($hot);
+
+    try {
+        // Preuve que le mode hot est bien actif : le back-office passe par le point d'accès de Vite.
+        $this->get('https://'.config('hosts.app').'/')->assertOk();
+        $this->get('https://demo.'.config('hosts.guest_domain').'/')->assertOk();
+        $this->get('https://'.config('hosts.admin').'/')->assertOk();
+
+        expect(ssrUrls())->toBe(['http://hot-vite.test:5173/__inertia_ssr']);
+    } finally {
+        @unlink($hot);
+    }
 });
