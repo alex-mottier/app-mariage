@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Domains\Access\Internal\MembershipIndex;
 use App\Models\User;
 use Database\Factories\WeddingFactory;
 use Database\Seeders\DatabaseSeeder;
@@ -15,7 +16,9 @@ use Tests\Support\WeddingModelCoverage;
  * Liste blanche explicite : classe => raison. Le schéma est celui des migrations (RefreshDatabase) et des tables de test.
  */
 
-const COVERAGE_ALLOWLIST = [];
+const COVERAGE_ALLOWLIST = [
+    MembershipIndex::class => 'index des appartenances d\'un compte, en lecture seule (requête de base WeddingRootQueryBuilder : un compte désigné, aucune écriture) ; Membership porte le trait',
+];
 
 it('has no model of app/ on a wedding table without BelongsToWedding', function (): void {
     expect(WeddingModelCoverage::violations(WeddingModelCoverage::appClasses(base_path()), COVERAGE_ALLOWLIST))->toBe([]);

@@ -31,31 +31,35 @@ use Illuminate\Support\Collection;
  */
 final class WeddingRootQueryBuilder extends Builder
 {
-    private const array PIN_COLUMNS = ['slug', 'id', 'weddings.slug', 'weddings.id'];
-
-    private const string COLUMN = '/\A(weddings\.)?([a-z_]+|\*)\z/';
-
     /**
+     * @param  list<string>  $pinColumns  colonnes dont une condition `=` désigne **une** racine (`slug`, `id` pour `weddings` ;
+     *                                    `user_id` pour l'index des appartenances, en lecture seule)
      * @param  Closure(Builder): bool  $instanceIsWriting  vrai seulement pour **cette** requête, quand le modèle `Wedding` qui l'a
      *                                                     créée l'a reçue pour écrire sa propre ligne (`performInsert`,
      *                                                     `setKeysForSaveQuery`) ; une autre requête, même pendant
      *                                                     l'écriture (événement `creating`, `updating`), est refusée. Donné au constructeur : aucune méthode
      *                                                     (donc rien qu'un transfert d'appel puisse joindre) ne l'accorde.
      */
-    public function __construct(ConnectionInterface $connection, Grammar $grammar, Processor $processor, private readonly Closure $instanceIsWriting)
-    {
+    public function __construct(
+        ConnectionInterface $connection,
+        Grammar $grammar,
+        Processor $processor,
+        private readonly Closure $instanceIsWriting,
+        private readonly string $rootTable = 'weddings',
+        private readonly array $pinColumns = ['slug', 'id'],
+    ) {
         parent::__construct($connection, $grammar, $processor);
     }
 
     /** Les groupes et sous-requêtes ne portent jamais l'autorisation d'écrire. */
     public function newQuery()
     {
-        return new self($this->connection, $this->grammar, $this->processor, static fn (Builder $query): bool => false);
+        return new self($this->connection, $this->grammar, $this->processor, static fn (Builder $query): bool => false, $this->rootTable, $this->pinColumns);
     }
 
     public function from($table, $as = null)
     {
-        if ($table !== 'weddings' || $as !== null) {
+        if ($table !== $this->rootTable || $as !== null) {
             throw UnscopedWeddingQuery::forFrom('the weddings table cannot be replaced');
         }
 
@@ -195,6 +199,19 @@ final class WeddingRootQueryBuilder extends Builder
         throw UnscopedWeddingQuery::forWeddingListing('truncate');
     }
 
+    private function columnPattern(): string
+    {
+        return '/\A('.preg_quote($this->rootTable, '/').'\.)?([a-z_]+|\*)\z/';
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function pins(): array
+    {
+        return [...$this->pinColumns, ...array_map(fn (string $column): string => $this->rootTable.'.'.$column, $this->pinColumns)];
+    }
+
     private function consumeInstanceWrite(string $operation): void
     {
         if (! ($this->instanceIsWriting)($this)) {
@@ -207,18 +224,18 @@ final class WeddingRootQueryBuilder extends Builder
         $columns = array_merge($this->columns ?? [], $this->aggregate['columns'] ?? []);
 
         foreach ($columns as $column) {
-            if (! is_string($column) || preg_match(self::COLUMN, $column) !== 1) {
+            if (! is_string($column) || preg_match($this->columnPattern(), $column) !== 1) {
                 throw UnscopedWeddingQuery::forWeddingListing($operation);
             }
         }
 
         foreach ($this->orders ?? [] as $order) {
-            if (! is_string($order['column'] ?? null) || preg_match(self::COLUMN, $order['column']) !== 1) {
+            if (! is_string($order['column'] ?? null) || preg_match($this->columnPattern(), $order['column']) !== 1) {
                 throw UnscopedWeddingQuery::forWeddingListing($operation);
             }
         }
 
-        if (($this->unions ?? []) !== [] || ($this->joins ?? []) !== [] || ($this->groups ?? []) !== [] || ($this->havings ?? []) !== [] || ! self::pinsOneWedding($this->wheres)) {
+        if (($this->unions ?? []) !== [] || ($this->joins ?? []) !== [] || ($this->groups ?? []) !== [] || ($this->havings ?? []) !== [] || ! $this->pinsOneRoot($this->wheres)) {
             throw UnscopedWeddingQuery::forWeddingListing($operation);
         }
     }
@@ -226,7 +243,7 @@ final class WeddingRootQueryBuilder extends Builder
     /**
      * @param  array<int, array<string, mixed>>  $wheres
      */
-    private static function pinsOneWedding(array $wheres): bool
+    private function pinsOneRoot(array $wheres): bool
     {
         $pinned = false;
 
@@ -246,12 +263,12 @@ final class WeddingRootQueryBuilder extends Builder
                 }
 
                 // Un groupe désigne un mariage seulement s'il est en `and` partout et simple partout.
-                $pinned = self::pinsOneWedding($nested->wheres) || $pinned;
+                $pinned = $this->pinsOneRoot($nested->wheres) || $pinned;
 
                 continue;
             }
 
-            if (! in_array($type, ['Basic', 'Null', 'NotNull'], true) || ! is_string($column) || preg_match(self::COLUMN, $column) !== 1) {
+            if (! in_array($type, ['Basic', 'Null', 'NotNull'], true) || ! is_string($column) || preg_match($this->columnPattern(), $column) !== 1) {
                 return false;
             }
 
@@ -262,7 +279,7 @@ final class WeddingRootQueryBuilder extends Builder
                     return false;
                 }
 
-                if (($where['operator'] ?? null) === '=' && in_array($column, self::PIN_COLUMNS, true) && is_string($value)) {
+                if (($where['operator'] ?? null) === '=' && in_array($column, $this->pins(), true) && (is_string($value) || is_int($value))) {
                     $pinned = true;
                 }
             }
