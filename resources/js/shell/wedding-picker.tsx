@@ -1,8 +1,9 @@
-import { Check, Search } from 'lucide-react';
+import { Check, Pin, Search } from 'lucide-react';
 import { useEffect, useId, useState } from 'react';
 import type { KeyboardEvent } from 'react';
 import { t } from '@/i18n';
 import { cn } from '@/lib/utils';
+import { togglePin } from '@/shell/pin-wedding';
 import { countdownLabel } from '@/shell/wedding-labels';
 import { WeddingMonogram } from '@/shell/wedding-monogram';
 import {
@@ -29,10 +30,16 @@ export function WeddingPicker({ weddings, currentSlug, today, onPick }: Props) {
     const id = useId();
     const listId = `${id}-list`;
     const [query, setQuery] = useState('');
-    const [active, setActive] = useState(0);
+    // L'option active est suivie par son slug : épingler déplace un mariage d'un groupe à l'autre, l'option reste la sienne.
+    const [activeSlug, setActiveSlug] = useState<string | null>(null);
     const groups = groupWeddings(filterWeddings(weddings, query), today);
     const flat = groups.flatMap((group) => group.items);
-    const activeIndex = Math.min(active, Math.max(flat.length - 1, 0));
+    const activeIndex = Math.max(
+        flat.findIndex((wedding) => wedding.slug === activeSlug),
+        0,
+    );
+    const setActive = (index: number) =>
+        setActiveSlug(flat.at(index)?.slug ?? null);
     const optionId = (wedding: ShellWedding) => `${id}-${wedding.slug}`;
     const activeWedding = flat.at(activeIndex);
 
@@ -59,7 +66,12 @@ export function WeddingPicker({ weddings, currentSlug, today, onPick }: Props) {
             setActive(flat.length - 1);
         } else if (event.key === 'Enter' && activeWedding !== undefined) {
             event.preventDefault();
-            onPick(activeWedding);
+
+            if (event.shiftKey) {
+                togglePin(activeWedding);
+            } else {
+                onPick(activeWedding);
+            }
         }
     };
 
@@ -127,7 +139,7 @@ export function WeddingPicker({ weddings, currentSlug, today, onPick }: Props) {
                                     onMouseMove={() =>
                                         isActive
                                             ? undefined
-                                            : setActive(flat.indexOf(wedding))
+                                            : setActiveSlug(wedding.slug)
                                     }
                                     className={cn(
                                         'flex min-h-11 cursor-pointer items-center gap-3 rounded-md px-2 py-1.5',
@@ -149,6 +161,17 @@ export function WeddingPicker({ weddings, currentSlug, today, onPick }: Props) {
                                             </span>
                                         )}
                                     </span>
+                                    {wedding.pinRank !== null && (
+                                        <>
+                                            <Pin
+                                                className="size-3.5 shrink-0 text-muted-foreground"
+                                                aria-hidden="true"
+                                            />
+                                            <span className="sr-only">
+                                                {t('shell.weddings.pinned')}
+                                            </span>
+                                        </>
+                                    )}
                                     {isCurrent ? (
                                         <>
                                             <Check
@@ -180,6 +203,11 @@ export function WeddingPicker({ weddings, currentSlug, today, onPick }: Props) {
                     </p>
                 )}
             </div>
+            {flat.length > 0 && (
+                <p className="border-t border-border px-3 py-2 text-xs text-muted-foreground">
+                    {t('shell.weddings.pinHint')}
+                </p>
+            )}
         </div>
     );
 }

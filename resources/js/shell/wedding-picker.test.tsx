@@ -1,10 +1,12 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
 import { WeddingPicker } from './wedding-picker';
+import type { ShellWedding } from './weddings';
 import {
     byRole,
     camille,
     lea,
+    visit,
     mount,
     press,
     sarah,
@@ -13,15 +15,23 @@ import {
     unmount,
 } from './test-support';
 
+vi.mock('@inertiajs/react', () =>
+    import('./test-support').then((m) => m.inertiaMock),
+);
+
 const today = new Date(2026, 11, 4);
 const weddings = [sofia, camille, lea, sarah];
 
-afterEach(unmount);
+afterEach(() => {
+    visit.mockClear();
 
-function setup(onPick = vi.fn()) {
+    return unmount();
+});
+
+function setup(onPick = vi.fn(), list: ShellWedding[] = weddings) {
     mount(
         <WeddingPicker
-            weddings={weddings}
+            weddings={list}
             currentSlug="lea-marc"
             today={today}
             onPick={onPick}
@@ -115,5 +125,77 @@ describe('WeddingPicker (keyboard)', () => {
         expect(first.textContent).toContain('J−141');
         expect(third.textContent).toContain('Mariage actuel');
         expect(third.textContent).not.toContain('J−');
+    });
+});
+
+describe('WeddingPicker (pins and recents)', () => {
+    const pinned = { ...camille, pinRank: 1 };
+    const recent = { ...lea, recentRank: 1 };
+
+    it('lists the pinned, then the recents, then the rest, each wedding once, and says which are pinned', () => {
+        setup(vi.fn(), [sofia, pinned, recent, sarah]);
+
+        expect(
+            byRole('group').map((g) => g.getAttribute('aria-label')),
+        ).toEqual(['Épinglés', 'Récents', 'À venir', 'Célébrés']);
+        expect(byRole('option').map((o) => o.textContent)).toEqual([
+            expect.stringContaining('Camille & Jonas'),
+            expect.stringContaining('Léa & Marc'),
+            expect.stringContaining('Sofia & Nathan'),
+            expect.stringContaining('Sarah & David'),
+        ]);
+        expect(byRole('option')[0].textContent).toContain('Épinglé');
+        expect(byRole('option')[1].textContent).not.toContain('Épinglé');
+    });
+
+    it('pins the active wedding with Shift+Enter, without picking it', () => {
+        const { input, onPick } = setup();
+
+        press(input, 'ArrowDown');
+        press(input, 'Enter', { shiftKey: true });
+
+        expect(visit).toHaveBeenCalledWith(
+            { url: '/w/camille-jonas/pin', method: 'post' },
+            expect.objectContaining({ only: ['weddings'] }),
+        );
+        expect(onPick).not.toHaveBeenCalled();
+    });
+
+    it('unpins an already pinned wedding with Shift+Enter', () => {
+        const { input } = setup(vi.fn(), [sofia, pinned, lea, sarah]);
+
+        press(input, 'Enter', { shiftKey: true });
+
+        expect(visit).toHaveBeenCalledWith(
+            { url: '/w/camille-jonas/unpin', method: 'post' },
+            expect.anything(),
+        );
+    });
+
+    it('keeps the active option on the same wedding when the list is reordered', () => {
+        const element = (list: ShellWedding[]) => (
+            <WeddingPicker
+                weddings={list}
+                currentSlug={null}
+                today={today}
+                onPick={vi.fn()}
+            />
+        );
+        const { rerender } = mount(element([sofia, camille, lea]));
+        const input =
+            document.querySelector<HTMLInputElement>('[role="combobox"]')!;
+        const active = () =>
+            document.getElementById(
+                input.getAttribute('aria-activedescendant') ?? '',
+            )?.textContent;
+
+        press(input, 'ArrowDown');
+        press(input, 'ArrowDown');
+        expect(active()).toContain('Léa & Marc');
+
+        // Léa vient d'être épinglée : elle passe en tête de liste, l'option active reste la sienne.
+        rerender(element([sofia, camille, { ...lea, pinRank: 1 }]));
+
+        expect(active()).toContain('Léa & Marc');
     });
 });

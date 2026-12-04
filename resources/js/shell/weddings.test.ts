@@ -4,8 +4,10 @@ import {
     filterWeddings,
     groupWeddings,
     isCelebrated,
+    pinnedWeddings,
     searchableText,
     shortcutWeddings,
+    recentWeddings,
     weddingInitials,
     weddingNames,
     weddingTint,
@@ -17,7 +19,16 @@ const wedding = (
     partnerOne: string | null = null,
     partnerTwo: string | null = null,
     date: string | null = null,
-): ShellWedding => ({ slug, partnerOne, partnerTwo, date });
+    pinRank: number | null = null,
+    recentRank: number | null = null,
+): ShellWedding => ({
+    slug,
+    partnerOne,
+    partnerTwo,
+    date,
+    pinRank,
+    recentRank,
+});
 
 const today = new Date(2026, 11, 4);
 
@@ -128,10 +139,63 @@ describe('groupWeddings', () => {
     it('omits empty groups', () => {
         expect(groupWeddings([], today)).toEqual([]);
     });
+
+    it('puts the pinned first in pin order, then the three latest opened, then the rest, each wedding once', () => {
+        const list = [
+            wedding('a', null, null, '2027-01-01', null, 2),
+            wedding('b', null, null, '2027-02-01', 2, null),
+            wedding('c', null, null, '2027-03-01', null, 1),
+            wedding('d', null, null, '2027-04-01', 1, 3),
+            wedding('e', null, null, '2027-05-01', null, 4),
+            wedding('f', null, null, '2027-06-01', null, 3),
+            wedding('past', null, null, '2026-01-01', null, 5),
+        ];
+
+        const groups = groupWeddings(list, today);
+
+        expect(groups.map((g) => [g.key, g.items.map((w) => w.slug)])).toEqual([
+            ['pinned', ['d', 'b']],
+            ['recent', ['c', 'a', 'f']],
+            ['upcoming', ['e']],
+            ['celebrated', ['past']],
+        ]);
+    });
+});
+
+describe('pinnedWeddings and recentWeddings', () => {
+    it('order the pinned by pin rank, and the recents by recency without the pinned', () => {
+        const list = [
+            wedding('p2', null, null, null, 2, 1),
+            wedding('p1', null, null, null, 1),
+            wedding('r2', null, null, null, null, 3),
+            wedding('r1', null, null, null, null, 2),
+            wedding('never'),
+        ];
+
+        expect(pinnedWeddings(list).map((w) => w.slug)).toEqual(['p1', 'p2']);
+        expect(recentWeddings(list).map((w) => w.slug)).toEqual(['r1', 'r2']);
+    });
 });
 
 describe('shortcutWeddings', () => {
-    it('keeps the first nine weddings not yet celebrated, in order', () => {
+    it('uses the pinned weddings in pin order, up to nine, even celebrated ones', () => {
+        const list = [
+            wedding('free', null, null, '2027-01-01'),
+            wedding('second', null, null, '2027-02-01', 2),
+            wedding('celebrated', null, null, '2026-01-01', 1),
+            ...Array.from({ length: 9 }, (_, i) =>
+                wedding(`x${i}`, null, null, '2027-05-01', i + 3),
+            ),
+        ];
+
+        const slugs = shortcutWeddings(list, today).map((w) => w.slug);
+
+        expect(slugs).toHaveLength(9);
+        expect(slugs.slice(0, 3)).toEqual(['celebrated', 'second', 'x0']);
+        expect(slugs).not.toContain('free');
+    });
+
+    it('falls back to the first nine weddings not yet celebrated, in order, while nothing is pinned', () => {
         const list = [
             wedding('past', null, null, '2026-01-01'),
             ...Array.from({ length: 11 }, (_, i) =>

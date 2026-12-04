@@ -98,7 +98,8 @@ it('shares nothing about a wedding the account does not belong to: names, date a
     $props = inertiaProps('https://'.config('hosts.app').'/dashboard', $memberOfA);
     $json = json_encode($props, JSON_THROW_ON_ERROR);
 
-    expect($props['weddings'])->toBe([['slug' => 'alpha', 'partnerOne' => 'Alice', 'partnerTwo' => 'Anton', 'date' => '2027-06-13', 'pinRank' => null, 'recentRank' => null]])
+    // `recentRank` 1 : le compte vient d'ouvrir `/w/alpha` ci-dessus (ses récents, tâche 18e).
+    expect($props['weddings'])->toBe([['slug' => 'alpha', 'partnerOne' => 'Alice', 'partnerTwo' => 'Anton', 'date' => '2027-06-13', 'pinRank' => null, 'recentRank' => 1]])
         ->and($json)->not->toContain('bravo')->not->toContain('Berthe')->not->toContain('Bruno')->not->toContain('2027-07-14');
 });
 

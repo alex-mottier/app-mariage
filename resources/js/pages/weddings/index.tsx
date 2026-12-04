@@ -1,9 +1,10 @@
 import { Head, Link, usePage } from '@inertiajs/react';
-import { Search } from 'lucide-react';
+import { Pin, PinOff, Search } from 'lucide-react';
 import { useState } from 'react';
 import { t } from '@/i18n';
 import { cn } from '@/lib/utils';
 import { home } from '@/routes/wedding';
+import { togglePin } from '@/shell/pin-wedding';
 import { countdownLabel } from '@/shell/wedding-labels';
 import { WeddingMonogram } from '@/shell/wedding-monogram';
 import {
@@ -37,8 +38,9 @@ function matchesFilter(wedding: ShellWedding, filter: Filter, today: Date) {
 }
 
 /**
- * Lanceur « Mes mariages » (concept B, design.md §11.2) : une carte par mariage du compte, du plus proche au plus lointain,
- * avec filtres et recherche. La liste vient de `ListUserWeddings` (prop partagée) : jamais un mariage sans appartenance.
+ * Lanceur « Mes mariages » (concept B, design.md §11.2) : une carte par mariage du compte, les épinglés d'abord (dans
+ * l'ordre où le compte les a épinglés, bouton sur chaque carte), puis du plus proche au plus lointain, avec filtres et
+ * recherche. La liste vient de `ListUserWeddings` (prop partagée) : jamais un mariage sans appartenance.
  * Les indicateurs de retard et de nouvelles réponses arrivent avec leurs modules ; aucun faux chiffre en attendant.
  */
 export default function WeddingsIndex() {
@@ -50,6 +52,7 @@ export default function WeddingsIndex() {
         .filter((wedding) => matchesFilter(wedding, filter, today))
         .sort(
             (a, b) =>
+                (a.pinRank ?? Infinity) - (b.pinRank ?? Infinity) ||
                 Number(isCelebrated(a, today)) - Number(isCelebrated(b, today)),
         );
     const count = (candidate: Filter) =>
@@ -178,6 +181,38 @@ export default function WeddingsIndex() {
                                                         )}
                                                 </p>
                                             </div>
+                                            <button
+                                                type="button"
+                                                aria-pressed={
+                                                    wedding.pinRank !== null
+                                                }
+                                                aria-label={t(
+                                                    wedding.pinRank === null
+                                                        ? 'shell.launcher.pin'
+                                                        : 'shell.launcher.unpin',
+                                                    {
+                                                        names: weddingNames(
+                                                            wedding,
+                                                        ),
+                                                    },
+                                                )}
+                                                onClick={() =>
+                                                    togglePin(wedding)
+                                                }
+                                                className="relative z-10 -mt-1 -mr-1 flex size-11 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors duration-[120ms] hover:bg-accent hover:text-accent-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background focus-visible:outline-none md:size-9"
+                                            >
+                                                {wedding.pinRank === null ? (
+                                                    <Pin
+                                                        className="size-4"
+                                                        aria-hidden="true"
+                                                    />
+                                                ) : (
+                                                    <PinOff
+                                                        className="size-4"
+                                                        aria-hidden="true"
+                                                    />
+                                                )}
+                                            </button>
                                         </div>
                                         <p className="mt-auto text-right font-display text-lg font-bold tabular-nums">
                                             {countdownLabel(wedding, today)}
