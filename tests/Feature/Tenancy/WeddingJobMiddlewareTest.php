@@ -84,7 +84,8 @@ it('fails a job without a wedding_id, and never runs it', function (): void {
 
 it('fails a job whose wedding no longer exists', function (): void {
     $job = jobFor($this->a);
-    $this->a->delete();
+    // Un mariage ne se supprime que depuis son propre contexte.
+    $this->context->run($this->a, fn () => $this->a->delete());
 
     expect(fn () => $this->middleware->handle($job, fn () => 'ran'))->toThrow(JobWithoutWedding::class);
 });

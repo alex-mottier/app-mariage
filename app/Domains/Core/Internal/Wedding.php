@@ -8,12 +8,17 @@ use App\Domains\Core\Public\Exceptions\InvalidWeddingSlug;
 use App\Domains\Core\Public\Exceptions\WeddingSlugImmutable;
 use App\Support\Hosts\Slug;
 use App\Support\Tenancy\WeddingContext;
+use App\Support\Tenancy\WeddingContextMismatch;
+use App\Support\Tenancy\WeddingRootQueryBuilder;
+use Closure;
 use Database\Factories\WeddingFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\UseFactory;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Support\Carbon;
 
 /**
@@ -25,9 +30,11 @@ use Illuminate\Support\Carbon;
  * création : des QR imprimés pointent vers `<slug>.<domaine invités>`, et un slug libéré pourrait être repris par un
  * autre mariage.
  *
- * Limite : seuls `create`/`save`/`update` d'une instance déclenchent ces gardes. Les mises à jour de masse
- * (`Wedding::query()->update()`), `insert`/`upsert` et `saveQuietly()` les contournent ; en base, la contrainte
- * CHECK `weddings_slug_shape` (PostgreSQL) garde au moins la forme. Leur interdiction : tâche 16.
+ * La requête de base (`WeddingRootQueryBuilder`) est une liste d'autorisations : lecture d'un mariage désigné par slug ou id,
+ * écriture d'une instance par le modèle ; `Wedding::query()->update()`, `insert`, `upsert`, `from('autre')`, une
+ * sous-requête dans `select` sont refusés à l'exécution. `saveQuietly()` contourne encore les gardes du modèle ; en base,
+ * la contrainte CHECK `weddings_slug_shape` (PostgreSQL) garde au moins la forme. Toute requête directe sur `Wedding`
+ * est interdite hors liste blanche (tests/Arch/TenantBypassTest.php, règle `wedding-query`).
  *
  * @property string $id UUIDv7
  * @property string $slug
@@ -56,6 +63,86 @@ class Wedding extends Model
                 throw InvalidWeddingSlug::for($wedding->slug);
             }
         });
+    }
+
+    /**
+     * La requête de base **précise** que le modèle a reçue pour écrire sa propre ligne (`performInsert()`,
+     * `setKeysForSaveQuery()`), jamais une autre : une requête construite pendant un événement (`creating`, `updating`,
+     * `deleting`), même sur cette instance, n'est pas celle-là et reste refusée. Vide hors d'une écriture.
+     */
+    private ?QueryBuilder $authorizedQuery = null;
+
+    /**
+     * Requête de base qui refuse de lister les mariages (S5, A1, A6) : voir `WeddingRootQueryBuilder`. Elle écrit
+     * seulement si c'est **la requête autorisée par ce modèle** : l'autorisation n'est pas une méthode du builder (qu'un
+     * transfert d'appel atteindrait) mais cet état privé, comparé par identité d'objet.
+     */
+    protected function newBaseQueryBuilder(): QueryBuilder
+    {
+        $connection = $this->getConnection();
+
+        return new WeddingRootQueryBuilder($connection, $connection->getQueryGrammar(), $connection->getPostProcessor(), fn (QueryBuilder $query): bool => $query === $this->authorizedQuery);
+    }
+
+    /**
+     * @param  Builder<static>  $query
+     */
+    protected function performInsert($query)
+    {
+        $this->authorizedQuery = $query->getQuery();
+
+        return $this->writing(fn (): bool => parent::performInsert($query));
+    }
+
+    /**
+     * @param  Builder<static>  $query
+     */
+    protected function performUpdate($query)
+    {
+        return $this->writing(fn (): bool => parent::performUpdate($query));
+    }
+
+    protected function performDeleteOnModel()
+    {
+        $this->writing(function (): void {
+            parent::performDeleteOnModel();
+        });
+    }
+
+    /**
+     * Une instance ne s'écrit que si c'est **le mariage du contexte** : une instance forgée avec l'id d'un autre mariage
+     * (`setRawAttributes`, `exists = true`) est refusée, et sans contexte la lecture de l'id lève `MissingWeddingContext`.
+     * Appelée juste avant l'`update`/`delete` (donc après les événements `updating`/`deleting`) : c'est la requête reçue
+     * ici qui est autorisée à écrire.
+     */
+    protected function setKeysForSaveQuery($query)
+    {
+        $expected = app(WeddingContext::class)->id();
+        $actual = $this->getKeyForSaveQuery();
+
+        if ($actual !== $expected) {
+            throw WeddingContextMismatch::forForeignRow($expected, is_string($actual) ? $actual : get_debug_type($actual), 'write');
+        }
+
+        $query->where($this->getKeyName(), '=', $actual);
+        $this->authorizedQuery = $query->getQuery();
+
+        return $query;
+    }
+
+    /**
+     * @template TResult
+     *
+     * @param  Closure(): TResult  $write
+     * @return TResult
+     */
+    private function writing(Closure $write): mixed
+    {
+        try {
+            return $write();
+        } finally {
+            $this->authorizedQuery = null;
+        }
     }
 
     /**

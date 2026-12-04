@@ -9,7 +9,7 @@ use Tests\Support\RuntimeRules;
 
 /*
  * Isolation à l'exécution (S6, tâche 15). Complète tests/Arch/DomainBoundariesTest.php (frontières) ; les contournements
- * du scope Eloquent (`DB::table`, `withoutGlobalScopes`…) sont la tâche 16.
+ * du scope Eloquent (`DB::table`, `withoutGlobalScopes`…) sont dans tests/Arch/TenantBypassTest.php.
  *
  * - Pest Arch : classes (use, noms qualifiés) ; lecture des jetons PHP : alias, appels de fonctions, identifiants de
  *   conteneur (voir RuntimeRules). Les dossiers lus sont ceux de la règle.
