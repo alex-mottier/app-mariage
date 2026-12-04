@@ -3,7 +3,9 @@
 declare(strict_types=1);
 
 use App\Domains\Access\Public\Queries\ListUserWeddings;
+use App\Domains\Core\Internal\Wedding;
 use App\Models\User;
+use App\Support\Tenancy\WeddingContext;
 use Database\Seeders\DatabaseSeeder;
 use Tests\Support\Tenancy\WeddingRows;
 
@@ -24,6 +26,22 @@ it('makes test@example.com a member of both demo weddings, so the wedding select
 
     expect(array_map(fn ($wedding) => $wedding->slug, app(ListUserWeddings::class)($user)))->toBe(['autre', 'demo'])
         ->and(app(ListUserWeddings::class)($stranger))->toBe([]);
+});
+
+it('gives the demo weddings couple names and a date, and fills them on an already seeded database', function (): void {
+    $this->seed(DatabaseSeeder::class);
+    $user = User::query()->where('email', 'test@example.com')->firstOrFail();
+    $demo = Wedding::query()->where('slug', 'demo')->firstOrFail();
+    app(WeddingContext::class)->run($demo, fn () => $demo->forceFill(['partner_one' => null, 'partner_two' => null, 'wedding_date' => null])->save());
+
+    $this->seed(DatabaseSeeder::class);
+
+    $weddings = app(ListUserWeddings::class)($user);
+
+    expect(array_map(fn ($wedding) => [$wedding->slug, $wedding->partnerOne, $wedding->partnerTwo, $wedding->date], $weddings))->toBe([
+        ['autre', 'Sofia', 'Nathan', '2027-04-24'],
+        ['demo', 'Léa', 'Marc', '2027-06-13'],
+    ]);
 });
 
 it('only seeds fictitious data in local and testing', function (string $environment, bool $allowed): void {

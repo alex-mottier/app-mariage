@@ -39,15 +39,26 @@ use Illuminate\Support\Str;
  *
  * @property string $id UUIDv7
  * @property string $slug
+ * @property string|null $partner_one
+ * @property string|null $partner_two
+ * @property Carbon|null $wedding_date
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  */
-#[Fillable(['slug'])]
+#[Fillable(['slug', 'partner_one', 'partner_two', 'wedding_date'])]
 #[UseFactory(WeddingFactory::class)]
 final class Wedding extends Model
 {
     /** @use HasFactory<WeddingFactory> */
     use HasFactory, HasUuids;
+
+    /**
+     * @return array<string, string>
+     */
+    protected function casts(): array
+    {
+        return ['wedding_date' => 'date'];
+    }
 
     protected static function booted(): void
     {

@@ -59,7 +59,7 @@ it('shares the user as a DTO with whitelisted fields only on the back-office', f
         ->and(json_encode($props))->not->toContain('password')->not->toContain('remember_token');
 });
 
-it('shares the weddings of the account as slug-only DTOs, and nothing of the others', function (): void {
+it('shares the weddings of the account as identity DTOs (slug, names, date), and nothing of the others', function (): void {
     $ab = TenantAB::fresh();
     $ab->seed(fn (string $label) => Membership::factory()->create());
     $member = User::factory()->create();
@@ -70,8 +70,36 @@ it('shares the weddings of the account as slug-only DTOs, and nothing of the oth
     $both = inertiaProps('https://'.config('hosts.app').'/dashboard', $member);
     $none = inertiaProps('https://'.config('hosts.app').'/dashboard', $stranger);
 
-    expect($both['weddings'])->toBe([['slug' => 'alpha'], ['slug' => 'bravo']])
+    expect($both['weddings'])->toBe([
+        ['slug' => 'alpha', 'partnerOne' => null, 'partnerTwo' => null, 'date' => null],
+        ['slug' => 'bravo', 'partnerOne' => null, 'partnerTwo' => null, 'date' => null],
+    ])
         ->and($none['weddings'])->toBe([]);
+});
+
+it('shares nothing about a wedding the account does not belong to: names, date and slug (A/B)', function (): void {
+    $ab = TenantAB::fresh();
+    $ab->seed(fn (string $label) => Membership::factory()->create());
+    $ab->inA(function () use ($ab): void {
+        $ab->a->forceFill(['partner_one' => 'Alice', 'partner_two' => 'Anton', 'wedding_date' => '2027-06-13'])->save();
+    });
+    $ab->inB(function () use ($ab): void {
+        $ab->b->forceFill(['partner_one' => 'Berthe', 'partner_two' => 'Bruno', 'wedding_date' => '2027-07-14'])->save();
+    });
+    $memberOfA = $ab->inA(fn () => Membership::query()->firstOrFail()->user);
+
+    $ab->attackFromA(function () use ($memberOfA): array {
+        return [
+            inertiaProps('https://'.config('hosts.app').'/dashboard', $memberOfA),
+            inertiaProps('https://'.config('hosts.app').'/w/alpha', $memberOfA),
+        ];
+    });
+
+    $props = inertiaProps('https://'.config('hosts.app').'/dashboard', $memberOfA);
+    $json = json_encode($props, JSON_THROW_ON_ERROR);
+
+    expect($props['weddings'])->toBe([['slug' => 'alpha', 'partnerOne' => 'Alice', 'partnerTwo' => 'Anton', 'date' => '2027-06-13']])
+        ->and($json)->not->toContain('bravo')->not->toContain('Berthe')->not->toContain('Bruno')->not->toContain('2027-07-14');
 });
 
 it('shares only the app name and errors on a guest site', function (): void {

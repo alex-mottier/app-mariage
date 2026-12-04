@@ -8,6 +8,7 @@ use App\Domains\Access\Public\Actions\EnsureMembership;
 use App\Domains\Access\Public\MembershipPreset;
 use App\Domains\Core\Internal\Wedding;
 use App\Models\User;
+use App\Support\Tenancy\WeddingContext;
 use Illuminate\Database\Seeder;
 use RuntimeException;
 
@@ -24,8 +25,8 @@ class DatabaseSeeder extends Seeder
 
         // Sites invités de la pile locale : https://demo.<GUEST_DOMAIN> et https://autre.<GUEST_DOMAIN> (deux sites
         // pour `make check-cookies`). Sans mariage, un site invité répond 404.
-        $demo = Wedding::query()->firstOrCreate(['slug' => 'demo']);
-        $autre = Wedding::query()->firstOrCreate(['slug' => 'autre']);
+        $demo = $this->identified('demo', 'Léa', 'Marc', '2027-06-13');
+        $autre = $this->identified('autre', 'Sofia', 'Nathan', '2027-04-24');
 
         $user = User::query()->firstOrCreate(
             ['email' => 'test@example.com'],
@@ -36,5 +37,28 @@ class DatabaseSeeder extends Seeder
         foreach ([$demo, $autre] as $wedding) {
             app(EnsureMembership::class)($wedding, $user, MembershipPreset::Couple);
         }
+    }
+
+    /**
+     * Crée le mariage fictif s'il manque, et renseigne ses prénoms et sa date s'ils sont vides (une base déjà semée
+     * avant la tâche 18d les reçoit sans `migrate:fresh`) ; un mariage déjà renseigné n'est pas modifié.
+     */
+    private function identified(string $slug, string $partnerOne, string $partnerTwo, string $date): Wedding
+    {
+        $wedding = Wedding::query()->firstOrCreate(['slug' => $slug], [
+            'partner_one' => $partnerOne,
+            'partner_two' => $partnerTwo,
+            'wedding_date' => $date,
+        ]);
+
+        if ($wedding->partner_one === null && $wedding->partner_two === null && $wedding->wedding_date === null) {
+            app(WeddingContext::class)->run($wedding, fn (): bool => $wedding->forceFill([
+                'partner_one' => $partnerOne,
+                'partner_two' => $partnerTwo,
+                'wedding_date' => $date,
+            ])->save());
+        }
+
+        return $wedding;
     }
 }

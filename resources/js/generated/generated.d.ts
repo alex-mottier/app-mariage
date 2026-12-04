@@ -6,6 +6,9 @@ export type MembershipPreset = 'couple' | 'co_organizer';
 namespace Data {
 export type UserWeddingData = {
 slug: string,
+partnerOne: string | null,
+partnerTwo: string | null,
+date: string | null,
 };
 }
 }
