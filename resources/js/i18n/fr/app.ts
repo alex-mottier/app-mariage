@@ -29,7 +29,7 @@ export const app = {
     'shell.panel.close': 'Fermer le panneau',
     'shell.panel.unknown': 'Ce panneau n’existe pas.',
     'shell.user.menu': 'Menu du compte',
-    'shell.user.settings': 'Paramètres',
+    'shell.user.settings': 'Réglages',
     'shell.user.logout': 'Se déconnecter',
     'shell.breadcrumbs.label': 'Fil d’Ariane',
     'welcome.head': 'Bienvenue',
@@ -37,7 +37,7 @@ export const app = {
     'welcome.text':
         'Invitations, réponses des invités, site du mariage et planning : tout se prépare ici.',
     'welcome.login': 'Connexion',
-    'welcome.register': 'Inscription',
+    'welcome.register': 'Créer un compte',
     'welcome.dashboard': 'Ouvrir mon espace',
     'dashboard.title': 'Accueil',
     'dashboard.welcome': 'Bienvenue sur votre espace.',

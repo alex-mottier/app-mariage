@@ -31,7 +31,7 @@ export const auth = {
     'auth.register.head': 'Création de compte',
     'auth.register.title': 'Créez votre compte',
     'auth.register.description': 'Renseignez vos informations ci-dessous.',
-    'auth.register.submit': 'Créer mon compte',
+    'auth.register.submit': 'Créer un compte',
     'auth.register.hasAccount': 'Vous avez déjà un compte ?',
     'auth.register.login': 'Se connecter',
 
