@@ -287,7 +287,7 @@ export default function DesignReference() {
                             {t('design.badge.outline')}
                         </Badge>
                     </div>
-                    <div className="grid gap-3 md:grid-cols-2">
+                    <div className="grid items-start gap-3 md:grid-cols-2">
                         <Alert variant="warning">
                             <AlertTriangle aria-hidden="true" />
                             <AlertTitle>{t('design.alert.warning')}</AlertTitle>
@@ -305,7 +305,7 @@ export default function DesignReference() {
                             </AlertDescription>
                         </Alert>
                     </div>
-                    <div className="grid gap-3 md:grid-cols-3">
+                    <div className="grid items-start gap-3 md:grid-cols-3">
                         <Alert variant="warning">
                             <AlertTriangle aria-hidden="true" />
                             <AlertTitle>
