@@ -33,7 +33,7 @@ export type WeddingHomeData = {
 partnerOne: string | null,
 partnerTwo: string | null,
 date: string | null,
-createdOn: string,
+createdOn: string | null,
 nextActions: App.Domains.Home.Public.Data.NextActionKey[],
 };
 }

@@ -45,7 +45,7 @@ final readonly class GetWeddingHome
             $partnerOne,
             $partnerTwo,
             $wedding->wedding_date?->format('Y-m-d'),
-            ($wedding->created_at ?? now())->format('Y-m-d'),
+            $wedding->created_at?->format('Y-m-d'),
             $actions,
         );
     }

@@ -99,7 +99,8 @@ it('serves the home of the wedding of the member only, never cached (A/B)', func
         ->and($props['props']['home']['partnerOne'])->toBe('Alice')
         ->and(array_keys($props['props']['home']))->toBe(['partnerOne', 'partnerTwo', 'date', 'createdOn', 'nextActions'])
         ->and($page->headers->get('Cache-Control'))->toContain('no-store')
-        ->and($page->getContent())->not->toContain('Berthe');
+        ->and($page->getContent())->not->toContain('Berthe')->not->toContain('Bruno')->not->toContain('bravo')->not->toContain('2027-07-14')
+        ->and(json_encode($props['props'], JSON_THROW_ON_ERROR))->not->toContain('Berthe')->not->toContain('Bruno')->not->toContain('bravo')->not->toContain('2027-07-14');
 });
 
 it('redirects a visitor and hides the home from an account without membership', function (): void {
