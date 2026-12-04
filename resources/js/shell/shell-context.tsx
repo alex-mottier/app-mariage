@@ -4,6 +4,7 @@ import {
     useContext,
     useEffect,
     useMemo,
+    useRef,
     useState,
 } from 'react';
 import type { ReactNode } from 'react';
@@ -15,6 +16,8 @@ type ShellState = {
     paletteScope: PaletteScope;
     openPalette: (scope?: PaletteScope) => void;
     setPaletteOpen: (open: boolean) => void;
+    /** Rend le focus à l'élément d'où la palette a été ouverte (Échap : « Échap rend le focus »). */
+    restorePaletteFocus: () => void;
 };
 
 const ShellContext = createContext<ShellState | null>(null);
@@ -36,9 +39,20 @@ export function isPaletteShortcut(event: KeyboardEvent): boolean {
 export function ShellProvider({ children }: { children: ReactNode }) {
     const [paletteOpen, setPaletteOpen] = useState(false);
     const [paletteScope, setPaletteScope] = useState<PaletteScope>(null);
+    const origin = useRef<Element | null>(null);
     const openPalette = useCallback((scope: PaletteScope = null) => {
+        origin.current = document.activeElement;
         setPaletteScope(scope);
         setPaletteOpen(true);
+    }, []);
+    const restorePaletteFocus = useCallback(() => {
+        const target = origin.current;
+
+        origin.current = null;
+
+        if (target instanceof HTMLElement && target.isConnected) {
+            target.focus();
+        }
     }, []);
 
     useEffect(() => {
@@ -46,7 +60,13 @@ export function ShellProvider({ children }: { children: ReactNode }) {
             if (isPaletteShortcut(event)) {
                 event.preventDefault();
                 setPaletteScope(null);
-                setPaletteOpen((open) => !open);
+                setPaletteOpen((open) => {
+                    if (!open) {
+                        origin.current = document.activeElement;
+                    }
+
+                    return !open;
+                });
             }
         };
 
@@ -56,8 +76,14 @@ export function ShellProvider({ children }: { children: ReactNode }) {
     }, []);
 
     const value = useMemo(
-        () => ({ paletteOpen, paletteScope, openPalette, setPaletteOpen }),
-        [paletteOpen, paletteScope, openPalette],
+        () => ({
+            paletteOpen,
+            paletteScope,
+            openPalette,
+            setPaletteOpen,
+            restorePaletteFocus,
+        }),
+        [paletteOpen, paletteScope, openPalette, restorePaletteFocus],
     );
 
     return <ShellContext value={value}>{children}</ShellContext>;

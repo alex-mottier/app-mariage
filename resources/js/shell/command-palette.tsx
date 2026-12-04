@@ -36,13 +36,17 @@ const SCOPE_PREFIX = '@';
  * l'ouverture : saisie, filtre et sélection repartent de zéro à chaque fois.
  */
 export function CommandPalette() {
-    const { paletteOpen, setPaletteOpen } = useShell();
+    const { paletteOpen, setPaletteOpen, restorePaletteFocus } = useShell();
 
     return (
         <Dialog open={paletteOpen} onOpenChange={setPaletteOpen}>
             <DialogContent
                 className="top-[12%] block max-h-[80svh] translate-y-0 gap-0 overflow-hidden p-0 sm:max-w-xl"
                 onOpenAutoFocus={(event) => event.preventDefault()}
+                onCloseAutoFocus={(event) => {
+                    event.preventDefault();
+                    restorePaletteFocus();
+                }}
             >
                 <DialogTitle className="sr-only">
                     {t('shell.search.title')}
