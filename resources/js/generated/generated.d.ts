@@ -43,7 +43,6 @@ locale: string,
 saveUrl: string,
 };
 export type UserData = {
-id: number,
 name: string,
 email: string,
 emailVerified: boolean,

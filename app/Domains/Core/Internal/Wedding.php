@@ -20,6 +20,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Str;
 
 /**
  * Un mariage = un locataire (S5). Racine du multi-mariages : non scopé (c'est lui qui définit le contexte).
@@ -204,7 +205,7 @@ final class Wedding extends Model
         }
 
         foreach (array_keys($columns) as $column) {
-            if (is_string($column) && strtolower(substr(strrchr('.'.$column, '.'), 1)) === 'slug') {
+            if (is_string($column) && strtolower(Str::afterLast($column, '.')) === 'slug') {
                 throw WeddingSlugImmutable::for($this->getOriginal('slug'));
             }
         }

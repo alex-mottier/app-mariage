@@ -55,7 +55,7 @@ it('shares the user as a DTO with whitelisted fields only on the back-office', f
     $props = inertiaProps('https://'.config('hosts.app').'/dashboard', $user);
 
     expect(shellKeys($props))->toBe(['auth', 'errors', 'name', 'weddings'])
-        ->and(array_keys($props['auth']['user']))->toBe(['id', 'name', 'email', 'emailVerified'])
+        ->and(array_keys($props['auth']['user']))->toBe(['name', 'email', 'emailVerified'])
         ->and(json_encode($props))->not->toContain('password')->not->toContain('remember_token');
 });
 

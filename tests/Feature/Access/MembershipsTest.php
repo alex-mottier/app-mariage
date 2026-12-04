@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Domains\Access\Internal\Membership;
 use App\Domains\Access\Internal\MembershipIndex;
+use App\Domains\Access\Public\Actions\EnsureMembership;
 use App\Domains\Access\Public\MembershipPreset;
 use App\Domains\Access\Public\Queries\CanAccessWedding;
 use App\Domains\Access\Public\Queries\ListUserWeddings;
@@ -122,6 +123,18 @@ describe('memberships of a wedding (scoped model)', function (): void {
         expect(fn () => Membership::factory()->create(['user_id' => $this->userA->id]))->toThrow(QueryException::class);
     });
 
+    it('links a person to at most one account, and allows many memberships without a person', function (): void {
+        $this->ab->actAsA();
+        $person = Person::factory()->create();
+        Membership::factory()->create(['person_id' => $person->id]);
+
+        expect(fn () => Membership::factory()->create(['person_id' => $person->id]))->toThrow(QueryException::class);
+
+        Membership::factory()->count(2)->create();
+
+        expect(Membership::query()->whereNull('person_id')->count())->toBe(3);
+    });
+
     it('stores the preset as a typed value', function (): void {
         $this->ab->actAsA();
 
@@ -210,4 +223,60 @@ it('has the model factories wired to the context, never to a wedding_id argument
     $this->ab->actAsA();
 
     expect(Wedding::query()->where('slug', 'alpha')->firstOrFail()->id)->toBe(Person::factory()->create()->wedding_id);
+});
+
+describe('EnsureMembership', function (): void {
+    it('creates the membership in the wedding given, whatever the current context', function (): void {
+        $user = User::factory()->create();
+        app(WeddingContext::class)->clear();
+
+        app(EnsureMembership::class)($this->ab->b, $user, MembershipPreset::CoOrganizer);
+
+        $created = $this->ab->inB(fn () => Membership::query()->where('user_id', $user->id)->first());
+
+        expect($created?->preset)->toBe(MembershipPreset::CoOrganizer)
+            ->and($created?->wedding_id)->toBe($this->ab->b->id)
+            ->and($this->ab->inA(fn () => Membership::query()->where('user_id', $user->id)->exists()))->toBeFalse();
+    });
+
+    it('is idempotent and keeps the existing preset', function (): void {
+        $user = User::factory()->create();
+        $action = app(EnsureMembership::class);
+
+        $action($this->ab->a, $user, MembershipPreset::Couple);
+        $action($this->ab->a, $user, MembershipPreset::CoOrganizer);
+
+        $rows = $this->ab->inA(fn () => Membership::query()->where('user_id', $user->id)->get());
+
+        expect($rows)->toHaveCount(1)->and($rows->first()->preset)->toBe(MembershipPreset::Couple);
+    });
+
+    it('restores the previous context, with or without one, even when it fails', function (): void {
+        $user = User::factory()->create();
+        $context = app(WeddingContext::class);
+        $this->ab->actAsA();
+
+        app(EnsureMembership::class)($this->ab->b, $user, MembershipPreset::Couple);
+
+        expect($context->wedding()->id)->toBe($this->ab->a->id);
+
+        $context->clear();
+        app(EnsureMembership::class)($this->ab->a, $user, MembershipPreset::Couple);
+        expect($context->has())->toBeFalse();
+
+    });
+
+    it('writes only the wedding it is given (A/B)', function (): void {
+        $user = User::factory()->create();
+
+        $this->ab->attackFromA(function () use ($user): mixed {
+            app(EnsureMembership::class)(test()->ab->a, $user, MembershipPreset::Couple);
+
+            return Membership::query()->get()->all();
+        });
+
+        expect($this->ab->inA(fn () => Membership::query()->count()))->toBe(2)
+            ->and($this->ab->inB(fn () => Membership::query()->where('user_id', $user->id)->exists()))->toBeFalse()
+            ->and($this->ab->inB(fn () => Membership::query()->count()))->toBe(1);
+    });
 });

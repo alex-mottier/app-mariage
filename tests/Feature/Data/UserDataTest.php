@@ -11,7 +11,6 @@ it('exposes only the whitelisted user fields', function () {
     $data = UserData::fromModel($user)->toArray();
 
     expect($data)->toBe([
-        'id' => $user->id,
         'name' => $user->name,
         'email' => $user->email,
         'emailVerified' => false,

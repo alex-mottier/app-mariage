@@ -24,6 +24,8 @@ return new class extends Migration
             $table->timestamps();
 
             $table->unique(['wedding_id', 'user_id']);
+            // Une personne = au plus un compte (les NULL ne se comparent pas : plusieurs appartenances sans fiche).
+            $table->unique(['wedding_id', 'person_id']);
             $table->index('user_id');
             $table->foreign(['wedding_id', 'person_id'])->references(['wedding_id', 'id'])->on('people');
         });
