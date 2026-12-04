@@ -1,6 +1,5 @@
-import { Link, router } from '@inertiajs/react';
+import { Link } from '@inertiajs/react';
 import { lazy, Suspense, useState } from 'react';
-import { toast } from 'sonner';
 import {
     Popover,
     PopoverContent,
@@ -17,11 +16,11 @@ import {
 import { t } from '@/i18n';
 import { cn } from '@/lib/utils';
 import { index as weddingsIndex } from '@/routes/weddings';
-import { home } from '@/routes/wedding';
 import { switcherLabel } from '@/shell/wedding-labels';
 import { WeddingIdentityContent } from '@/shell/wedding-identity';
 import { useShellWeddings } from '@/shell/use-shell-weddings';
-import { weddingNames, type ShellWedding } from '@/shell/weddings';
+import { switchToWedding } from '@/shell/switch-wedding';
+import type { ShellWedding } from '@/shell/weddings';
 
 /** La liste n'est chargée qu'à la première ouverture du sélecteur (poids de l'entrée). */
 const WeddingPicker = lazy(() =>
@@ -51,10 +50,7 @@ export function WeddingSwitcher({
         setOpen(false);
 
         if (picked.slug !== currentSlug) {
-            router.visit(home(picked.slug));
-            toast.message(
-                t('shell.weddings.switched', { names: weddingNames(picked) }),
-            );
+            switchToWedding(picked);
         }
     };
     const picker = (
