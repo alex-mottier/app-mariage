@@ -13,6 +13,31 @@ const ssrPort = process.env.INERTIA_SSR_PORT
     : undefined;
 const ssrHost = process.env.INERTIA_SSR_HOST || undefined;
 
+/**
+ * Puck charge sa police Inter depuis un CDN tiers (`cdn.puck.run`) : une feuille de style injectée à l'exécution, sauf si
+ * `no-external.css` est déjà chargé (détection par variable CSS, invérifiable sans navigateur). On retire l'`@import` à la
+ * compilation : aucun bundle ne contient plus l'URL, donc aucune requête tierce possible (conformité C, ADR 005).
+ */
+const puckWithoutCdn = {
+    name: 'puck-without-cdn',
+    transform(code: string, id: string) {
+        if (
+            !id.includes('@puckeditor/core') ||
+            !code.includes('cdn.puck.run')
+        ) {
+            return null;
+        }
+
+        return {
+            code: code.replace(
+                /@import\s+"https:\/\/cdn\.puck\.run\/[^"]*";/g,
+                '',
+            ),
+            map: null,
+        };
+    },
+};
+
 export default defineConfig({
     // Vitest (tests JS purs, `vp test run`) n'a besoin d'aucun plugin ; laravel-vite-plugin refuse de se charger en CI.
     plugins: lazyPlugins(() =>
@@ -31,6 +56,7 @@ export default defineConfig({
                       refresh: true,
                   }),
                   inertia({ ssr: { port: ssrPort, host: ssrHost } }),
+                  puckWithoutCdn,
                   react({ compiler: true }),
                   tailwindcss(),
                   wayfinder({

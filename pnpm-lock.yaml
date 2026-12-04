@@ -291,6 +291,9 @@ importers:
       concurrently:
         specifier: 10.1.0
         version: 10.1.0
+      happy-dom:
+        specifier: 21.0.4
+        version: 21.0.4
       laravel-vite-plugin:
         specifier: 3.2.1
         version: 3.2.1(@voidzero-dev/vite-plus-core@8.3.8001(@types/node@26.6.11)(jiti@2.7.0)(typescript@7.0.2)(yaml@2.9.1))

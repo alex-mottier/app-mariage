@@ -1,12 +1,12 @@
 {
-    "description": "Budgets de poids gzip (en kB, 1 kB = 1000 octets) des trois entrées Vite, contrôlés par scripts/check-bundle-budget.mjs après pnpm build : entrée seule (imports statiques), total (statiques et dynamiques, pages comprises), page la plus lourde (entrée + page + ses imports statiques), CSS de l'entrée. Aucune entrée n'est optionnelle (tâche 12) : une entrée renommée ou absente du manifeste fait échouer le contrôle, et `requirePages` fait échouer une entrée dont aucune page n'est mesurée. Seuils mesurés le 2026-12-04 avec environ 10 % de marge : app entrée 177,1 / CSS 13,6 / total 223,7 / page la plus lourde 201,1 ; guest 112,5 / 3,0 / 112,9 / 112,9 ; admin 112,3 / 2,9 / 112,7 / 112,7. Le plancher des entrées légères (React 19 + Inertia, chunk partagé) est d'environ 112 kB : un dépassement se justifie dans la PR qui relève le seuil.",
+    "description": "Budgets de poids gzip (en kB, 1 kB = 1000 octets) des trois entrées Vite, contrôlés par scripts/check-bundle-budget.mjs après pnpm build : entrée seule (imports statiques), total (statiques et dynamiques, pages comprises), page la plus lourde (entrée + page + ses imports statiques), CSS de l'entrée. Aucune entrée n'est optionnelle (tâche 12) : une entrée renommée ou absente du manifeste fait échouer le contrôle, et `requirePages` fait échouer une entrée dont aucune page n'est mesurée. Seuils mesurés le 2026-12-04 avec environ 10 % de marge : app entrée 177,1 / CSS 13,6 / total 223,7 / page la plus lourde 201,1 ; guest 112,5 / 3,0 / 112,9 / 112,9 ; admin 112,3 / 2,9 / 112,7 / 112,7. Tâche 17 (ADR 005) : le total du back-office passe de 246 à 585 kB parce que l'éditeur Puck (chargé à la demande par import dynamique, jamais par l'entrée ni par les autres pages ; 533,1 kB mesurés le 2026-12-04) compte dans le total ; l'entrée seule et la page la plus lourde ne bougent pas, et les entrées invité et admin n'embarquent ni Puck ni Zod. Le plancher des entrées légères (React 19 + Inertia, chunk partagé) est d'environ 112 kB : un dépassement se justifie dans la PR qui relève le seuil.",
     "entries": {
         "resources/js/app.tsx": {
             "requirePages": true,
             "maxJsGzipKb": 195,
             "maxCssGzipKb": 15,
             "cssEntries": ["resources/css/app.css"],
-            "maxTotalJsGzipKb": 246,
+            "maxTotalJsGzipKb": 585,
             "maxPageJsGzipKb": 221
         },
         "resources/js/guest.tsx": {

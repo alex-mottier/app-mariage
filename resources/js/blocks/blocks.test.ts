@@ -1,4 +1,5 @@
-import { readFileSync } from 'node:fs';
+import committedSchema from '../../blocks/site-document.schema.json?raw';
+import demoFixture from '../../blocks/fixtures/demo-site.json?raw';
 import { describe, expect, it } from 'vite-plus/test';
 import { z } from 'zod';
 import {
@@ -16,14 +17,11 @@ import {
     siteDocumentSchema,
 } from './site-document.ts';
 
-const fixture = () =>
-    readFileSync('resources/blocks/fixtures/demo-site.json', 'utf8');
+const fixture = () => demoFixture;
 
 describe('generated JSON Schema', () => {
     it('is exactly the committed file (CI: run "pnpm blocks:schemas" when this fails)', () => {
-        expect(
-            readFileSync('resources/blocks/site-document.schema.json', 'utf8'),
-        ).toBe(renderSiteDocumentSchema());
+        expect(committedSchema).toBe(renderSiteDocumentSchema());
     });
 
     it('is deterministic and carries the schema version and the block metadata PHP reads', () => {
