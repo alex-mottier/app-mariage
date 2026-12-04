@@ -2,7 +2,9 @@ declare namespace App {
 namespace Domains {
 namespace Access {
 namespace Public {
-export type MembershipPreset = 'couple' | 'co_organizer';
+export type GrantSource = 'manual' | 'invitation';
+export type MembershipPreset = 'couple' | 'co_organizer' | 'co_organizer_budget';
+export type Permission = 'guests.view' | 'guests.edit' | 'guests.health.view' | 'rsvp.manage' | 'events.manage' | 'site.edit' | 'site.publish' | 'media.manage' | 'planning.view' | 'planning.edit' | 'budget.view' | 'budget.edit' | 'team.manage' | 'wedding.export' | 'wedding.settings';
 namespace Data {
 export type UserWeddingData = {
 slug: string,

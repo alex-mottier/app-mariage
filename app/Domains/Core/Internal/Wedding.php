@@ -7,9 +7,9 @@ namespace App\Domains\Core\Internal;
 use App\Domains\Core\Public\Exceptions\InvalidWeddingSlug;
 use App\Domains\Core\Public\Exceptions\WeddingSlugImmutable;
 use App\Support\Hosts\Slug;
+use App\Support\Tenancy\RootQueryBuilder;
 use App\Support\Tenancy\WeddingContext;
 use App\Support\Tenancy\WeddingContextMismatch;
-use App\Support\Tenancy\WeddingRootQueryBuilder;
 use Closure;
 use Database\Factories\WeddingFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -31,7 +31,7 @@ use Illuminate\Support\Str;
  * création : des QR imprimés pointent vers `<slug>.<domaine invités>`, et un slug libéré pourrait être repris par un
  * autre mariage.
  *
- * La requête de base (`WeddingRootQueryBuilder`) est une liste d'autorisations : lecture d'un mariage désigné par slug ou id,
+ * La requête de base (`RootQueryBuilder`) est une liste d'autorisations : lecture d'un mariage désigné par slug ou id,
  * écriture d'une instance par le modèle ; `Wedding::query()->update()`, `insert`, `upsert`, `from('autre')`, une
  * sous-requête dans `select` sont refusés à l'exécution. `saveQuietly()` contourne encore les gardes du modèle ; en base,
  * la contrainte CHECK `weddings_slug_shape` (PostgreSQL) garde au moins la forme. Toute requête directe sur `Wedding`
@@ -89,7 +89,7 @@ final class Wedding extends Model
     private ?QueryBuilder $insertQuery = null;
 
     /**
-     * Requête de base qui refuse de lister les mariages (S5, A1, A6) : voir `WeddingRootQueryBuilder`. Elle écrit
+     * Requête de base qui refuse de lister les mariages (S5, A1, A6) : voir `RootQueryBuilder`. Elle écrit
      * seulement si c'est **la requête autorisée par ce modèle** : l'autorisation n'est pas une méthode du builder (qu'un
      * transfert d'appel atteindrait) mais cet état privé, comparé par identité d'objet. L'autorisation est **à usage
      * unique** (m15) : elle est consommée par la première écriture, donc un listener `created`/`updated` ne la retrouve pas.
@@ -98,7 +98,7 @@ final class Wedding extends Model
     {
         $connection = $this->getConnection();
 
-        return new WeddingRootQueryBuilder($connection, $connection->getQueryGrammar(), $connection->getPostProcessor(), $this->consumeAuthorization(...));
+        return new RootQueryBuilder($connection, $connection->getQueryGrammar(), $connection->getPostProcessor(), $this->consumeAuthorization(...));
     }
 
     /**

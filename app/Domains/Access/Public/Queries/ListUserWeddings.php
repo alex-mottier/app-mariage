@@ -18,7 +18,7 @@ use Illuminate\Support\Collection;
  */
 final readonly class ListUserWeddings
 {
-    /** Identifiants par requête (la liste nommée d'un mariage est bornée, `WeddingRootQueryBuilder`). */
+    /** Identifiants par requête (la liste nommée d'un mariage est bornée, `RootQueryBuilder`). */
     private const int CHUNK = 100;
 
     /**

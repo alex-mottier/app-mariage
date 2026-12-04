@@ -17,7 +17,7 @@ use Tests\Support\WeddingModelCoverage;
  */
 
 const COVERAGE_ALLOWLIST = [
-    MembershipIndex::class => 'index des appartenances d\'un compte, en lecture seule (requête de base WeddingRootQueryBuilder : un compte désigné, aucune écriture) ; Membership porte le trait',
+    MembershipIndex::class => 'index des appartenances d\'un compte, en lecture seule (requête de base RootQueryBuilder : un compte désigné, aucune écriture) ; Membership porte le trait',
 ];
 
 it('has no model of app/ on a wedding table without BelongsToWedding', function (): void {

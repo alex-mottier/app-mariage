@@ -7,7 +7,7 @@ Un domaine n'a de dossier que lorsqu'il reçoit son premier code (pas de dossier
 | Domaine      | Rôle                                                                        | Dossier                                    |
 | ------------ | --------------------------------------------------------------------------- | ------------------------------------------ |
 | `Core`       | noyau : Weddings, People, Events ; ouvert à tous, ne dépend d'aucun domaine | présent (`Wedding`, `Person`, `Household`) |
-| `Access`     | comptes, groupes, permissions, jetons d'invitation                          | présent (appartenances)                    |
+| `Access`     | comptes, groupes, permissions, jetons d'invitation                          | présent (appartenances, permissions)       |
 | `Guests`     | invités, foyers, RSVP (sous-ensemble `Rsvp`)                                | à venir                                    |
 | `Site`       | site invité, blocs, publication                                             | présent (brouillon des pages, tâche 36)    |
 | `Planning`   | tâches, budget, prestataires                                                | à venir                                    |
