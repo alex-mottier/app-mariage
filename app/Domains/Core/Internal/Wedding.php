@@ -42,10 +42,11 @@ use Illuminate\Support\Str;
  * @property string|null $partner_one
  * @property string|null $partner_two
  * @property Carbon|null $wedding_date
+ * @property string|null $venue
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  */
-#[Fillable(['slug', 'partner_one', 'partner_two', 'wedding_date'])]
+#[Fillable(['slug', 'partner_one', 'partner_two', 'wedding_date', 'venue'])]
 #[UseFactory(WeddingFactory::class)]
 final class Wedding extends Model
 {

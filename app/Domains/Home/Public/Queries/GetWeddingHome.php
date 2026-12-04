@@ -46,6 +46,7 @@ final readonly class GetWeddingHome
             $partnerTwo,
             $wedding->wedding_date?->format('Y-m-d'),
             $wedding->created_at?->format('Y-m-d'),
+            $this->filled($wedding->venue),
             $actions,
         );
     }

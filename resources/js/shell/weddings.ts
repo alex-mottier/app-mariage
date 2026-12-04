@@ -1,17 +1,21 @@
 /**
  * Logique pure du shell autour des mariages du compte (tâche 18d) : nom affiché, monogramme, teinte, J−x, filtre,
  * groupes, raccourcis. Elle ne lit que le DTO `UserWeddingData` de la prop partagée `weddings` (`ListUserWeddings`) : ni
- * requête, ni stockage. L'ordre reçu est celui du serveur (date, puis slug) ; la tâche 18e le remplacera par celui
- * des épinglés dans `shortcutWeddings` seulement.
+ * requête, ni stockage. L'ordre reçu est celui du serveur (date, puis slug) ; les épinglés (`pinRank`) et les récents
+ * (`recentRank`) sont ceux **du compte** (tâche 18e, portés par son appartenance) : le rail, `G` puis un chiffre, la
+ * palette et le sélecteur en tirent leur ordre.
  */
 export type ShellWedding = App.Domains.Access.Public.Data.UserWeddingData;
 
-export type WeddingGroupKey = 'upcoming' | 'celebrated';
+export type WeddingGroupKey = 'pinned' | 'recent' | 'upcoming' | 'celebrated';
 
 export type WeddingGroup = { key: WeddingGroupKey; items: ShellWedding[] };
 
 /** Nombre de mariages atteignables par `G` puis un chiffre, et affichés dans le rail. */
 export const SHORTCUT_COUNT = 9;
+
+/** Nombre de mariages du groupe « Récents ». */
+export const RECENT_COUNT = 3;
 
 /** Teintes disponibles (`wedding-tint-1` à `wedding-tint-5`, jetons `--chart-n`). */
 const TINT_COUNT = 5;
@@ -102,10 +106,10 @@ export function formatWeddingDate(date: string | null): string | null {
     );
 }
 
-/** Texte cherché : prénoms, slug et année, sans accents ni casse. */
+/** Texte cherché : prénoms, slug, lieu et année, sans accents ni casse. */
 export function searchableText(wedding: ShellWedding): string {
     return normalizeText(
-        `${weddingNames(wedding)} ${wedding.slug} ${wedding.date?.slice(0, 4) ?? ''}`,
+        `${weddingNames(wedding)} ${wedding.slug} ${wedding.venue ?? ''} ${wedding.date?.slice(0, 4) ?? ''}`,
     );
 }
 
@@ -122,19 +126,50 @@ export function filterWeddings(
           );
 }
 
-/** « À venir » (sans date comprise) puis « Célébrés », chaque groupe dans l'ordre reçu ; groupes vides omis. */
+/** Les épinglés du compte, dans l'ordre où il les a épinglés. */
+export function pinnedWeddings(
+    weddings: readonly ShellWedding[],
+): ShellWedding[] {
+    return weddings
+        .filter((wedding) => wedding.pinRank !== null)
+        .sort((a, b) => (a.pinRank ?? 0) - (b.pinRank ?? 0));
+}
+
+/** Les derniers mariages ouverts (non épinglés), le plus récent d'abord. */
+export function recentWeddings(
+    weddings: readonly ShellWedding[],
+): ShellWedding[] {
+    return weddings
+        .filter(
+            (wedding) =>
+                wedding.pinRank === null && wedding.recentRank !== null,
+        )
+        .sort((a, b) => (a.recentRank ?? 0) - (b.recentRank ?? 0))
+        .slice(0, RECENT_COUNT);
+}
+
+/**
+ * « Épinglés » (dans l'ordre d'épinglage), « Récents » (les trois derniers ouverts), puis « À venir » (sans date comprise)
+ * et « Célébrés » avec le reste, dans l'ordre reçu ; un mariage n'est que dans un groupe ; groupes vides omis.
+ */
 export function groupWeddings(
     weddings: readonly ShellWedding[],
     today: Date,
 ): WeddingGroup[] {
+    const pinned = pinnedWeddings(weddings);
+    const recent = recentWeddings(weddings);
+    const placed = new Set([...pinned, ...recent]);
+    const rest = weddings.filter((wedding) => !placed.has(wedding));
     const groups: WeddingGroup[] = [
+        { key: 'pinned', items: pinned },
+        { key: 'recent', items: recent },
         {
             key: 'upcoming',
-            items: weddings.filter((wedding) => !isCelebrated(wedding, today)),
+            items: rest.filter((wedding) => !isCelebrated(wedding, today)),
         },
         {
             key: 'celebrated',
-            items: weddings.filter((wedding) => isCelebrated(wedding, today)),
+            items: rest.filter((wedding) => isCelebrated(wedding, today)),
         },
     ];
 
@@ -142,14 +177,19 @@ export function groupWeddings(
 }
 
 /**
- * Les mariages du rail et de `G` puis `1`…`9`. Aujourd'hui : les neuf premiers non célébrés, par date. La tâche 18e les
- * remplace par les épinglés du compte, à cet endroit seulement.
+ * Les mariages du rail et de `G` puis `1`…`9` : les épinglés du compte, dans l'ordre où il les a épinglés (même un mariage
+ * célébré). Tant que rien n'est épinglé, les neuf premiers non célébrés, par date : le rail et les raccourcis servent dès
+ * le premier jour.
  */
 export function shortcutWeddings(
     weddings: readonly ShellWedding[],
     today: Date,
 ): ShellWedding[] {
-    return weddings
-        .filter((wedding) => !isCelebrated(wedding, today))
-        .slice(0, SHORTCUT_COUNT);
+    const pinned = pinnedWeddings(weddings);
+
+    return (
+        pinned.length > 0
+            ? pinned
+            : weddings.filter((wedding) => !isCelebrated(wedding, today))
+    ).slice(0, SHORTCUT_COUNT);
 }

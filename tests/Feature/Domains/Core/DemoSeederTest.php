@@ -28,19 +28,19 @@ it('makes test@example.com a member of both demo weddings, so the wedding select
         ->and(app(ListUserWeddings::class)($stranger))->toBe([]);
 });
 
-it('gives the demo weddings couple names and a date, and fills them on an already seeded database', function (): void {
+it('gives the demo weddings couple names, a date and a venue, and fills them on an already seeded database', function (): void {
     $this->seed(DatabaseSeeder::class);
     $user = User::query()->where('email', 'test@example.com')->firstOrFail();
     $demo = Wedding::query()->where('slug', 'demo')->firstOrFail();
-    app(WeddingContext::class)->run($demo, fn () => $demo->forceFill(['partner_one' => null, 'partner_two' => null, 'wedding_date' => null])->save());
+    app(WeddingContext::class)->run($demo, fn () => $demo->forceFill(['partner_one' => null, 'partner_two' => null, 'wedding_date' => null, 'venue' => null])->save());
 
     $this->seed(DatabaseSeeder::class);
 
     $weddings = app(ListUserWeddings::class)($user);
 
-    expect(array_map(fn ($wedding) => [$wedding->slug, $wedding->partnerOne, $wedding->partnerTwo, $wedding->date], $weddings))->toBe([
-        ['autre', 'Sofia', 'Nathan', '2027-04-24'],
-        ['demo', 'Léa', 'Marc', '2027-06-13'],
+    expect(array_map(fn ($wedding) => [$wedding->slug, $wedding->partnerOne, $wedding->partnerTwo, $wedding->date, $wedding->venue], $weddings))->toBe([
+        ['autre', 'Sofia', 'Nathan', '2027-04-24', 'Gruyères'],
+        ['demo', 'Léa', 'Marc', '2027-06-13', 'Cully, Lavaux'],
     ]);
 });
 

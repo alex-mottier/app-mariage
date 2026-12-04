@@ -24,7 +24,7 @@ function memberOf(User $user, array $attributes): Wedding
 
 it('exposes the couple names and the date of each wedding as a DTO', function (): void {
     $user = User::factory()->create();
-    memberOf($user, ['slug' => 'lea-marc', 'partner_one' => 'Léa', 'partner_two' => 'Marc', 'wedding_date' => '2027-06-13']);
+    memberOf($user, ['slug' => 'lea-marc', 'partner_one' => 'Léa', 'partner_two' => 'Marc', 'wedding_date' => '2027-06-13', 'venue' => 'Cully, Lavaux']);
 
     $weddings = app(ListUserWeddings::class)($user);
 
@@ -35,6 +35,8 @@ it('exposes the couple names and the date of each wedding as a DTO', function ()
             'partnerOne' => 'Léa',
             'partnerTwo' => 'Marc',
             'date' => '2027-06-13',
+            'pinRank' => null,
+            'recentRank' => null, 'venue' => 'Cully, Lavaux',
         ]);
 });
 
@@ -47,6 +49,8 @@ it('leaves names and date null while they are not set', function (): void {
         'partnerOne' => null,
         'partnerTwo' => null,
         'date' => null,
+        'pinRank' => null,
+        'recentRank' => null, 'venue' => null,
     ]);
 });
 
@@ -61,4 +65,18 @@ it('sorts by date, weddings without a date last, then by slug', function (): voi
     $slugs = array_map(fn (UserWeddingData $wedding): string => $wedding->slug, app(ListUserWeddings::class)($user));
 
     expect($slugs)->toBe(['omega', 'zeta', 'alpha', 'aaa', 'beta']);
+});
+
+it('lists only the weddings of the given account, and nothing for a foreign account', function (): void {
+    $mine = User::factory()->create();
+    $foreign = User::factory()->create();
+    memberOf($mine, ['slug' => 'mien', 'partner_one' => 'Léa']);
+    memberOf($foreign, ['slug' => 'etranger', 'partner_one' => 'Zoé']);
+
+    $slugs = fn (User $user): array => array_map(fn (UserWeddingData $wedding): string => $wedding->slug, app(ListUserWeddings::class)($user));
+
+    expect($slugs($mine))->toBe(['mien'])
+        ->and($slugs($foreign))->toBe(['etranger'])
+        ->and($slugs(User::factory()->create()))->toBe([])
+        ->and($slugs(User::factory()->platformAdmin()->create()))->toBe([]);
 });

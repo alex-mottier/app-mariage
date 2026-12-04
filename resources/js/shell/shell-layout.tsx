@@ -17,9 +17,9 @@ import {
 import { WeddingIdentityContent } from '@/shell/wedding-identity';
 import { WeddingRail } from '@/shell/wedding-rail';
 import { WeddingSwitcher } from '@/shell/wedding-switcher-popover';
-import { shortcutWeddings } from '@/shell/weddings';
+import { shortcutWeddings, weddingNames } from '@/shell/weddings';
+import { useCurrentUrl } from '@/hooks/use-current-url';
 import { router } from '@inertiajs/react';
-import AppLogo from '@/components/app-logo';
 import { home } from '@/routes/wedding';
 import { index as weddingsIndex } from '@/routes/weddings';
 import type { BreadcrumbItem } from '@/types';
@@ -81,17 +81,42 @@ export function ShellLayout({
  * Ordinateur : le fil d'Ariane de la page, et rien si la page n'en déclare pas.
  */
 function HeaderBand({ breadcrumbs }: { breadcrumbs: BreadcrumbItem[] }) {
-    const { current, multi, today } = useShellWeddings();
+    const { weddings, current, multi, onLauncher, today } = useShellWeddings();
     const { openPalette } = useShell();
+    const { isCurrentUrl } = useCurrentUrl();
+    // Le fil d'Ariane est celui de la coquille : « Organisation / Mes mariages » ou « Léa & Marc / Accueil » ; les pages
+    // hors mariage (réglages) déclarent le leur. « Voir le site » viendra avec la page du site (aucune cible aujourd'hui).
+    const entry =
+        current === null
+            ? undefined
+            : pagesFor(current.slug, weddings.length).find((item) =>
+                  isCurrentUrl(item.href),
+              );
+    const crumbs: BreadcrumbItem[] = onLauncher
+        ? [
+              { title: t('shell.crumb.organisation'), href: weddingsIndex() },
+              { title: t('shell.nav.weddings'), href: weddingsIndex() },
+          ]
+        : current !== null && entry !== undefined
+          ? [
+                { title: weddingNames(current), href: home(current.slug) },
+                { title: t(`shell.nav.${entry.key}`), href: entry.href },
+            ]
+          : breadcrumbs;
 
     return (
         <>
             <header className="flex h-14 shrink-0 items-center gap-1 border-b border-border px-3 md:hidden">
                 <div className="flex min-w-0 flex-1 items-center">
                     {current === null ? (
-                        <div className="flex items-center gap-2 px-1">
-                            <AppLogo />
-                        </div>
+                        onLauncher && (
+                            <p
+                                aria-hidden="true"
+                                className="px-2 font-display text-lg font-bold"
+                            >
+                                {t('shell.launcher.title')}
+                            </p>
+                        )
                     ) : multi ? (
                         <WeddingSwitcher variant="mobile" wedding={current} />
                     ) : (
@@ -114,9 +139,9 @@ function HeaderBand({ breadcrumbs }: { breadcrumbs: BreadcrumbItem[] }) {
                 </button>
                 <AddSheet />
             </header>
-            {breadcrumbs.length > 0 && (
+            {crumbs.length > 0 && (
                 <header className="hidden h-14 shrink-0 items-center border-b border-border px-4 md:flex">
-                    <Breadcrumbs breadcrumbs={breadcrumbs} />
+                    <Breadcrumbs breadcrumbs={crumbs} />
                 </header>
             )}
         </>

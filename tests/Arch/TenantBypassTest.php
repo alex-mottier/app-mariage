@@ -90,7 +90,7 @@ const BYPASS_ALLOWLIST = [
     ],
     'app/Domains/Access/Public/Queries/ListUserWeddings.php' => [
         'wedding_id' => 'lit l\'index des appartenances (lecture seule, un compte) pour lister les mariages du sélecteur',
-        'wedding-query' => 'retrouve chaque mariage de l\'index par son id (lecture d\'un seul mariage, désigné)',
+        'wedding-query' => 'lit les mariages du compte par une liste nommée d\'ids (1 à 200, `whereIn(\'id\')`), ids issus de `MembershipIndex` (un compte désigné)',
     ],
     'app/Support/Tenancy/WeddingRule.php' => [
         'validation' => 'c\'est le helper : il construit Rule::exists/unique borné au mariage',

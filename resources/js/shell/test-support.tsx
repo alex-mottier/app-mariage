@@ -60,24 +60,36 @@ export const lea: ShellWedding = {
     partnerOne: 'Léa',
     partnerTwo: 'Marc',
     date: '2027-06-13',
+    pinRank: null,
+    recentRank: null,
+    venue: null,
 };
 export const sofia: ShellWedding = {
     slug: 'sofia-nathan',
     partnerOne: 'Sofia',
     partnerTwo: 'Nathan',
     date: '2027-04-24',
+    pinRank: null,
+    recentRank: null,
+    venue: null,
 };
 export const camille: ShellWedding = {
     slug: 'camille-jonas',
     partnerOne: 'Camille',
     partnerTwo: 'Jonas',
     date: '2027-05-08',
+    pinRank: null,
+    recentRank: null,
+    venue: null,
 };
 export const sarah: ShellWedding = {
     slug: 'sarah-david',
     partnerOne: 'Sarah',
     partnerTwo: 'David',
     date: '2020-09-12',
+    pinRank: null,
+    recentRank: null,
+    venue: null,
 };
 
 export function setPage(

@@ -52,7 +52,7 @@ it('shares exactly the whitelisted props on the back-office, signed out', functi
 it('shares the user as a DTO with whitelisted fields only on the back-office', function (): void {
     $user = User::factory()->create();
 
-    $props = inertiaProps('https://'.config('hosts.app').'/dashboard', $user);
+    $props = inertiaProps('https://'.config('hosts.app').'/settings/appearance', $user);
 
     expect(shellKeys($props))->toBe(['auth', 'errors', 'name', 'weddings'])
         ->and(array_keys($props['auth']['user']))->toBe(['name', 'email', 'emailVerified'])
@@ -67,12 +67,12 @@ it('shares the weddings of the account as identity DTOs (slug, names, date), and
     $ab->inA(fn () => Membership::factory()->create(['user_id' => $member->id]));
     $stranger = User::factory()->create();
 
-    $both = inertiaProps('https://'.config('hosts.app').'/dashboard', $member);
-    $none = inertiaProps('https://'.config('hosts.app').'/dashboard', $stranger);
+    $both = inertiaProps('https://'.config('hosts.app').'/settings/appearance', $member);
+    $none = inertiaProps('https://'.config('hosts.app').'/settings/appearance', $stranger);
 
     expect($both['weddings'])->toBe([
-        ['slug' => 'alpha', 'partnerOne' => null, 'partnerTwo' => null, 'date' => null],
-        ['slug' => 'bravo', 'partnerOne' => null, 'partnerTwo' => null, 'date' => null],
+        ['slug' => 'alpha', 'partnerOne' => null, 'partnerTwo' => null, 'date' => null, 'pinRank' => null, 'recentRank' => null, 'venue' => null],
+        ['slug' => 'bravo', 'partnerOne' => null, 'partnerTwo' => null, 'date' => null, 'pinRank' => null, 'recentRank' => null, 'venue' => null],
     ])
         ->and($none['weddings'])->toBe([]);
 });
@@ -90,15 +90,16 @@ it('shares nothing about a wedding the account does not belong to: names, date a
 
     $ab->attackFromA(function () use ($memberOfA): array {
         return [
-            inertiaProps('https://'.config('hosts.app').'/dashboard', $memberOfA),
+            inertiaProps('https://'.config('hosts.app').'/settings/appearance', $memberOfA),
             inertiaProps('https://'.config('hosts.app').'/w/alpha', $memberOfA),
         ];
     });
 
-    $props = inertiaProps('https://'.config('hosts.app').'/dashboard', $memberOfA);
+    $props = inertiaProps('https://'.config('hosts.app').'/settings/appearance', $memberOfA);
     $json = json_encode($props, JSON_THROW_ON_ERROR);
 
-    expect($props['weddings'])->toBe([['slug' => 'alpha', 'partnerOne' => 'Alice', 'partnerTwo' => 'Anton', 'date' => '2027-06-13']])
+    // `recentRank` 1 : le compte vient d'ouvrir `/w/alpha` ci-dessus (ses récents, tâche 18e).
+    expect($props['weddings'])->toBe([['slug' => 'alpha', 'partnerOne' => 'Alice', 'partnerTwo' => 'Anton', 'date' => '2027-06-13', 'pinRank' => null, 'recentRank' => 1, 'venue' => null]])
         ->and($json)->not->toContain('bravo')->not->toContain('Berthe')->not->toContain('Bruno')->not->toContain('2027-07-14');
 });
 

@@ -14,6 +14,9 @@ const wedding = (
     partnerOne: one,
     partnerTwo: two,
     date,
+    pinRank: null,
+    recentRank: null,
+    venue: null,
 });
 
 const lea = wedding('lea-marc', 'Léa', 'Marc', '2027-06-13');

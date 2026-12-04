@@ -8,6 +8,7 @@ use App\Domains\Access\Public\MembershipPreset;
 use App\Support\Tenancy\WeddingRootQueryBuilder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Query\Builder as QueryBuilder;
+use Illuminate\Support\Carbon;
 
 /**
  * Index des appartenances **d'un compte**, en lecture seule, à travers les mariages (S5, S9) : c'est la seule façon de
@@ -26,6 +27,8 @@ use Illuminate\Database\Query\Builder as QueryBuilder;
  * @property string $wedding_id
  * @property string $user_id
  * @property MembershipPreset $preset
+ * @property Carbon|null $pinned_at
+ * @property Carbon|null $last_opened_at
  */
 final class MembershipIndex extends Model
 {
@@ -36,7 +39,11 @@ final class MembershipIndex extends Model
      */
     protected function casts(): array
     {
-        return ['preset' => MembershipPreset::class];
+        return [
+            'preset' => MembershipPreset::class,
+            'pinned_at' => 'datetime:Y-m-d H:i:s.u',
+            'last_opened_at' => 'datetime:Y-m-d H:i:s.u',
+        ];
     }
 
     protected function newBaseQueryBuilder(): QueryBuilder
@@ -50,6 +57,7 @@ final class MembershipIndex extends Model
             static fn (QueryBuilder $query): bool => false,
             'memberships',
             ['user_id'],
+            [],
         );
     }
 }

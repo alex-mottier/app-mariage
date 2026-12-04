@@ -1,5 +1,4 @@
 import { Head, Link, usePage } from '@inertiajs/react';
-import AppLogoIcon from '@/components/app-logo-icon';
 import { Button } from '@/components/ui/button';
 import { t } from '@/i18n';
 import { dashboard, login, register } from '@/routes';
@@ -11,10 +10,6 @@ export default function Welcome() {
         <>
             <Head title={t('welcome.head')} />
             <main className="flex min-h-svh flex-col items-center justify-center gap-6 bg-background p-6 text-center md:p-10">
-                <AppLogoIcon
-                    className="size-10 fill-current text-foreground"
-                    aria-hidden="true"
-                />
                 <div className="flex max-w-prose flex-col gap-3">
                     <h1 className="font-display text-[1.75rem]/[2.125rem] font-bold tracking-[-0.02em] max-md:text-2xl/[1.875rem]">
                         {t('welcome.title')}

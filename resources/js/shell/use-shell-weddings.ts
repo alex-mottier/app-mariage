@@ -1,6 +1,8 @@
 import { usePage } from '@inertiajs/react';
 import { useEffect, useState } from 'react';
 import { readPrevious, recordVisit } from '@/shell/previous-wedding';
+import { useCurrentUrl } from '@/hooks/use-current-url';
+import { index as weddingsIndex } from '@/routes/weddings';
 import { currentWeddingSlug } from '@/shell/wedding-switcher';
 import type { ShellWedding } from '@/shell/weddings';
 
@@ -28,12 +30,15 @@ export function useShellWeddings() {
         weddings.find((wedding) => wedding.slug === urlSlug) ??
         (urlSlug === null && weddings.length === 1 ? weddings[0] : null);
     const [today] = useState(() => new Date());
+    const { isCurrentUrl } = useCurrentUrl();
 
     return {
         weddings,
         current,
         currentSlug: current?.slug ?? null,
         multi: weddings.length > 1,
+        /** Sur « Mes mariages » : la page de choix, sans barre latérale (le rail la remplace). */
+        onLauncher: isCurrentUrl(weddingsIndex()),
         today,
     };
 }

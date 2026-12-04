@@ -49,7 +49,23 @@ it('refuses these attacks on the weddings table', function (Closure $attack): vo
     'mass delete of one wedding' => fn () => Wedding::query()->where('slug', 'bravo')->delete(),
     'updateOrInsert' => fn () => Wedding::query()->updateOrInsert(['slug' => 'bravo'], ['slug' => 'pwned']),
     'truncate' => fn () => Wedding::query()->truncate(),
+    'whereNotIn on the id' => fn () => Wedding::query()->whereNotIn('id', [test()->ab->a->id])->get(),
+    'whereIn on the slug' => fn () => Wedding::query()->whereIn('slug', ['alpha', 'bravo'])->get(),
+    'whereIn with a sub-query' => fn () => Wedding::query()->whereIn('id', fn ($q) => $q->from('weddings')->select('id'))->get(),
+    'whereIn with a raw value' => fn () => Wedding::query()->whereIn('id', [DB::raw('id')])->get(),
+    'whereIn with a non-string value' => fn () => Wedding::query()->whereIn('id', [1])->get(),
+    'whereIn with an empty list' => fn () => Wedding::query()->whereIn('id', [])->get(),
+    'whereIn with too many ids' => fn () => Wedding::query()->whereIn('id', array_map(fn (int $n): string => "id-{$n}", range(1, 201)))->get(),
+    'whereIn combined with an or' => fn () => Wedding::query()->whereIn('id', [test()->ab->a->id])->orWhere('slug', '!=', 'x')->get(),
+    'mass update of a named list' => fn () => Wedding::query()->whereIn('id', [test()->ab->b->id])->update(['slug' => 'pwned']),
+    'mass delete of a named list' => fn () => Wedding::query()->whereIn('id', [test()->ab->b->id])->delete(),
 ]);
+
+it('reads a named list of weddings by id (the shell reads the weddings of an account in one query)', function (): void {
+    $found = Wedding::query()->whereIn('id', [test()->ab->a->id, test()->ab->b->id])->orderBy('slug')->get();
+
+    expect($found->pluck('slug')->all())->toBe(['alpha', 'bravo']);
+});
 
 it('still reads, creates, updates and deletes one wedding through the model', function (): void {
     $wedding = Wedding::query()->where('slug', 'alpha')->firstOrFail();

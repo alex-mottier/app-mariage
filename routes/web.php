@@ -2,9 +2,11 @@
 
 declare(strict_types=1);
 
+use App\Http\Controllers\AccountHomeController;
 use App\Http\Controllers\BlocksSpikeController;
 use App\Http\Controllers\DesignReferenceController;
 use App\Http\Controllers\WeddingHomeController;
+use App\Http\Controllers\WeddingPinController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -14,11 +16,12 @@ use Illuminate\Support\Facades\Route;
 Route::inertia('/', 'welcome')->name('home');
 
 Route::middleware(['auth', 'verified'])->group(function () {
-    Route::inertia('dashboard', 'dashboard')->name('dashboard');
+    // Arrivée d'un compte (tâche 18e) : un mariage, son back-office ; plusieurs, « Mes mariages » ; aucun, un état vide.
+    Route::get('dashboard', [AccountHomeController::class, 'dashboard'])->name('dashboard');
 
     // Lanceur « Mes mariages » (tâche 18d) : la liste vient de la prop partagée `weddings` (`ListUserWeddings`), donc
     // seulement les mariages du compte ; aucune donnée d'un mariage n'est lue ici, d'où pas de `wedding.context`.
-    Route::inertia('weddings', 'weddings/index')->name('weddings.index');
+    Route::get('weddings', [AccountHomeController::class, 'weddings'])->name('weddings.index');
 
     // Spike Puck (tâche 17, ADR 005) : jetable, 404 hors `local`/`testing` (contrôleur).
     Route::get('demo/editor', [BlocksSpikeController::class, 'show'])->name('spike.editor.show');
@@ -33,10 +36,14 @@ Route::middleware(['local', 'auth', 'verified'])->get('design', DesignReferenceC
 // aux comptes qui ont une appartenance (ability `access-wedding`, tâche 18) ; un slug inconnu ou interdit répond 404. Toute route d'un mariage
 // vit dans ce groupe : un test vérifie que `w/{wedding}` n'existe nulle part ailleurs.
 Route::prefix('w/{wedding}')
-    ->middleware(['auth', 'verified', 'wedding.context'])
+    ->middleware(['auth', 'verified', 'wedding.context', 'wedding.opened'])
     ->group(function (): void {
         // Accueil d'un mariage (tâche 18f) : cible du sélecteur de mariage. Les autres routes d'un mariage : tâches suivantes.
         Route::get('/', WeddingHomeController::class)->name('wedding.home');
+
+        // Épinglés du compte (tâche 18e) : POST seulement ; le compte est celui de la session, le mariage celui du contexte.
+        Route::post('pin', [WeddingPinController::class, 'store'])->name('wedding.pin');
+        Route::post('unpin', [WeddingPinController::class, 'destroy'])->name('wedding.unpin');
     });
 
 // Routes Passkeys du paquet : désactivées globalement (AppServiceProvider), chargées ici sous l'hôte du back-office.

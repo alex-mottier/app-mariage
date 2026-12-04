@@ -90,22 +90,60 @@ const swatches = [
 ] as const;
 
 const monogramSamples = [
-    { slug: 'lea-marc', partnerOne: 'Léa', partnerTwo: 'Marc', date: null },
+    {
+        slug: 'lea-marc',
+        partnerOne: 'Léa',
+        partnerTwo: 'Marc',
+        date: null,
+        pinRank: null,
+        recentRank: null,
+        venue: null,
+    },
     {
         slug: 'sofia-nathan',
         partnerOne: 'Sofia',
         partnerTwo: 'Nathan',
         date: null,
+        pinRank: null,
+        recentRank: null,
+        venue: null,
     },
     {
         slug: 'camille-jonas',
         partnerOne: 'Camille',
         partnerTwo: 'Jonas',
         date: null,
+        pinRank: null,
+        recentRank: null,
+        venue: null,
     },
-    { slug: 'manon-remi', partnerOne: 'Manon', partnerTwo: 'Rémi', date: null },
-    { slug: 'zoe-adrien', partnerOne: 'Zoé', partnerTwo: 'Adrien', date: null },
-    { slug: 'demo', partnerOne: null, partnerTwo: null, date: null },
+    {
+        slug: 'manon-remi',
+        partnerOne: 'Manon',
+        partnerTwo: 'Rémi',
+        date: null,
+        pinRank: null,
+        recentRank: null,
+        venue: null,
+    },
+    {
+        slug: 'zoe-adrien',
+        partnerOne: 'Zoé',
+        partnerTwo: 'Adrien',
+        date: null,
+        pinRank: null,
+        recentRank: null,
+        venue: null,
+    },
+    {
+        slug: 'demo',
+        partnerOne: null,
+        partnerTwo: null,
+        date: null,
+        pinRank: null,
+        recentRank: null,
+        venue: null,
+    },
 ] as const;
 
 const motionTokens = [

@@ -85,7 +85,8 @@ describe('Sidebar identity', () => {
         expect(trigger.getAttribute('aria-label')).toBe(
             'Léa & Marc, 13 juin 2027. Changer de mariage',
         );
-        expect(document.querySelector('aside')!.textContent).toContain(
+        // « Mes mariages » est le bouton grille du rail, pas une entrée de la barre latérale (maquette B).
+        expect(document.querySelector('aside')!.textContent).not.toContain(
             'Mes mariages',
         );
     });
@@ -127,6 +128,33 @@ describe('Sidebar identity', () => {
         await settle();
 
         expect(byRole('dialog')).toHaveLength(1);
+    });
+});
+
+describe('Sidebar on « Mes mariages » and outside a wedding', () => {
+    it('is absent on the launcher of a multi-wedding account (the rail replaces it)', () => {
+        setPage('/weddings', [sofia, camille, lea]);
+        mount(
+            <ShellProvider>
+                <Sidebar />
+            </ShellProvider>,
+        );
+
+        expect(document.querySelector('aside')).toBeNull();
+    });
+
+    it('has no logo and no application name outside a wedding', () => {
+        setPage('/settings/profile', [sofia, camille, lea]);
+        mount(
+            <ShellProvider>
+                <Sidebar />
+            </ShellProvider>,
+        );
+
+        const aside = document.querySelector('aside')!;
+
+        expect(aside.querySelector('svg path[d^="M17.2"]')).toBeNull();
+        expect(aside.textContent).not.toContain('App mariage');
     });
 });
 
@@ -213,11 +241,33 @@ describe('WeddingSwitcher (bottom sheet, mobile)', () => {
 });
 
 describe('WeddingRail', () => {
-    it('is hidden under three weddings', () => {
+    it('is hidden for a single wedding and shown from two', () => {
+        setPage('/w/lea-marc', [lea]);
+        mount(<WeddingRail />);
+        expect(document.querySelector('nav')).toBeNull();
+
         setPage('/w/lea-marc', [sofia, lea]);
         mount(<WeddingRail />);
+        expect(document.querySelector('nav')).not.toBeNull();
+    });
 
-        expect(document.querySelector('nav')).toBeNull();
+    it('carries the account menu only on « Mes mariages », where there is no sidebar', () => {
+        setPage('/weddings', [sofia, camille, lea]);
+        mount(<WeddingRail />);
+        expect(
+            document.querySelector('[data-test="sidebar-menu-button"]'),
+        ).not.toBeNull();
+        expect(
+            document.querySelector('nav a')?.getAttribute('aria-current'),
+        ).toBe('page');
+    });
+
+    it('has no account menu inside a wedding (the sidebar has it)', () => {
+        setPage('/w/lea-marc', [sofia, camille, lea]);
+        mount(<WeddingRail />);
+        expect(
+            document.querySelector('[data-test="sidebar-menu-button"]'),
+        ).toBeNull();
     });
 
     it('links the launcher and each wedding, with full accessible names, marking the open one', () => {

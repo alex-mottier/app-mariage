@@ -9,6 +9,9 @@ slug: string,
 partnerOne: string | null,
 partnerTwo: string | null,
 date: string | null,
+pinRank: number | null,
+recentRank: number | null,
+venue: string | null,
 };
 }
 }
@@ -34,6 +37,7 @@ partnerOne: string | null,
 partnerTwo: string | null,
 date: string | null,
 createdOn: string | null,
+venue: string | null,
 nextActions: App.Domains.Home.Public.Data.NextActionKey[],
 };
 }
