@@ -131,6 +131,32 @@ it('never sends a disabled block, nor the enabled and audience fields, to the br
     $check($tree);
 });
 
+it('sends no internal field of a section or sub-section, only what the view reads (S8)', function (): void {
+    $tree = dataPage(programme('demo', 'foyer-a'))['props']['blocks'];
+    $read = ['id', 'layout', 'gap', 'spaceBefore', 'spaceAfter', 'background', 'backgroundMedia', 'width', 'mobileOrder', 'reveal'];
+    $seen = 0;
+
+    $check = function (array $blocks) use (&$check, &$seen, $read): void {
+        foreach ($blocks as $block) {
+            if ($block['columns'] === null) {
+                continue;
+            }
+
+            $seen++;
+            expect($block['props'])->not->toHaveKey('name')
+                ->and(array_diff(array_keys($block['props']), $read))->toBe([]);
+
+            foreach ($block['columns'] as $column) {
+                $check($column);
+            }
+        }
+    };
+    $check($tree);
+
+    expect($seen)->toBeGreaterThanOrEqual(3);
+    expect(json_encode($tree))->not->toContain('"Famille"');
+});
+
 it('does not give a household of another wedding anything, and leaks nothing of that wedding', function (): void {
     // `foyer-x` existe dans le mariage « autre » : sur « demo », c'est un foyer inconnu, donc un visiteur anonyme.
     $response = programme('demo', 'foyer-x')->assertOk();

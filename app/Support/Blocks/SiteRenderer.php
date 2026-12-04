@@ -86,7 +86,12 @@ final readonly class SiteRenderer
             unset($shell->{$key});
         }
 
+        // `name` est un libellé interne de l'éditeur : aucune vue ne le lit, il ne part pas au navigateur (S8).
         unset($shell->enabled, $shell->audience);
+
+        if ($isContainer) {
+            unset($shell->name);
+        }
 
         /** @var array<string, mixed> $props */
         $props = json_decode((string) json_encode($shell), true, 64, JSON_THROW_ON_ERROR);
