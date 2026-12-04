@@ -72,3 +72,60 @@ it('only lists existing files in the legacy English list', function (): void {
         expect(base_path($file))->toBeFile();
     }
 });
+
+/**
+ * Texte en dur dans le JSX ou un attribut : heuristique proche de `react/jsx-no-literals` (texte entre balises)
+ * plus le contrôle des attributs. Sert à vérifier qu'un fichier de la dette contient encore une violation.
+ */
+function hasHardcodedUiText(string $code): bool
+{
+    $withoutArrows = str_replace('=>', '', $code);
+
+    return hardcodedUiAttributes($code) !== []
+        || preg_match('/>\s*[^<>{}\n]*\p{L}{2}[^<>{}]*</u', $withoutArrows) === 1;
+}
+
+it('freezes the legacy English list: it can only shrink', function (): void {
+    $legacy = json_decode((string) file_get_contents(resource_path('js/i18n/legacy-english.json')), true, flags: JSON_THROW_ON_ERROR)['files'];
+    $frozen = [
+        'resources/js/components/delete-user.tsx',
+        'resources/js/components/manage-passkeys.tsx',
+        'resources/js/components/manage-two-factor.tsx',
+        'resources/js/components/passkey-item.tsx',
+        'resources/js/components/passkey-register.tsx',
+        'resources/js/components/two-factor-recovery-codes.tsx',
+        'resources/js/components/two-factor-setup-modal.tsx',
+        'resources/js/layouts/settings/layout.tsx',
+        'resources/js/pages/auth/confirm-password.tsx',
+        'resources/js/pages/auth/forgot-password.tsx',
+        'resources/js/pages/auth/login.tsx',
+        'resources/js/pages/auth/register.tsx',
+        'resources/js/pages/auth/reset-password.tsx',
+        'resources/js/pages/auth/two-factor-challenge.tsx',
+        'resources/js/pages/auth/verify-email.tsx',
+        'resources/js/pages/settings/appearance.tsx',
+        'resources/js/pages/settings/profile.tsx',
+        'resources/js/pages/settings/security.tsx',
+        'resources/js/pages/welcome.tsx',
+    ];
+
+    // Retirer un fichier traduit : le retirer ici ET dans le JSON. L'ajouter est interdit.
+    expect(array_values(array_diff($legacy, $frozen)))->toBe([], 'a file was ADDED to the legacy list')
+        ->and($legacy)->toBe(array_values(array_intersect($frozen, $legacy)));
+});
+
+it('forces the removal of a legacy file once it no longer has a hardcoded text', function (): void {
+    $legacy = json_decode((string) file_get_contents(resource_path('js/i18n/legacy-english.json')), true, flags: JSON_THROW_ON_ERROR)['files'];
+
+    foreach ($legacy as $file) {
+        expect(hasHardcodedUiText((string) file_get_contents(base_path($file))))
+            ->toBeTrue("{$file} is translated: remove it from legacy-english.json and from the frozen list");
+    }
+});
+
+it('detects hardcoded JSX text and ignores translated JSX', function (): void {
+    expect(hasHardcodedUiText('<p>Bonjour tout le monde</p>'))->toBeTrue()
+        ->and(hasHardcodedUiText("<p>\n    Hello\n</p>"))->toBeTrue()
+        ->and(hasHardcodedUiText("<p>{t('a.b')}</p><Link className=\"x\">{t('c')}</Link>"))->toBeFalse()
+        ->and(hasHardcodedUiText('const f = (a) => a; <div className="flex" />'))->toBeFalse();
+});
