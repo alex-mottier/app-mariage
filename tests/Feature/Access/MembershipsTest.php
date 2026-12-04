@@ -15,6 +15,7 @@ use App\Models\User;
 use App\Support\Tenancy\UnscopedWeddingQuery;
 use App\Support\Tenancy\WeddingContext;
 use App\Support\Tenancy\WeddingContextMismatch;
+use Illuminate\Database\Eloquent\MassAssignmentException;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\Gate;
 use Tests\Support\Tenancy\TenantAB;
@@ -112,9 +113,31 @@ describe('memberships of a wedding (scoped model)', function (): void {
 
     it('takes the wedding from the context and never from mass assignment', function (): void {
         $this->ab->actAsA();
-        $membership = Membership::query()->create(['user_id' => User::factory()->create()->id, 'preset' => MembershipPreset::CoOrganizer, 'wedding_id' => $this->ab->b->id]);
+        $membership = new Membership;
+        $membership->user_id = User::factory()->create()->id;
+        $membership->preset = MembershipPreset::CoOrganizer;
+        $membership->save();
 
-        expect($membership->wedding_id)->toBe($this->ab->a->id);
+        expect($membership->wedding_id)->toBe($this->ab->a->id)
+            ->and(fn () => Membership::query()->create(['user_id' => User::factory()->create()->id, 'preset' => MembershipPreset::Couple, 'wedding_id' => $this->ab->b->id]))
+            ->toThrow(MassAssignmentException::class);
+    });
+
+    it('does not apply preset, user_id or person_id from mass assignment (S9)', function (): void {
+        $this->ab->actAsA();
+        $userId = User::factory()->create()->id;
+        $membership = new Membership;
+        $membership->user_id = $userId;
+        $membership->preset = MembershipPreset::CoOrganizer;
+        $membership->save();
+
+        foreach (['preset' => MembershipPreset::Couple, 'user_id' => $userId, 'person_id' => null] as $attribute => $value) {
+            expect(fn () => $membership->fill([$attribute => $value]))->toThrow(MassAssignmentException::class);
+        }
+
+        expect($membership->preset)->toBe(MembershipPreset::CoOrganizer)
+            ->and($membership->user_id)->toBe($userId)
+            ->and(fn () => Membership::query()->create(['preset' => MembershipPreset::Couple]))->toThrow(MassAssignmentException::class);
     });
 
     it('allows one membership per account and wedding', function (): void {
