@@ -97,6 +97,37 @@
     --float-shadow: 0 20px 50px -14px oklch(0 0 0 / 0.65); /* ajout */
 }
 
+/* Teinte par mariage (design.md §11.5, tâche 18d) : le monogramme se pose sur une couleur de graphique à 22 % du fond de
+   carte, bord à 35 %. Les initiales restent toujours écrites et le texte reste en `--foreground` (contraste AA : 10 à
+   13:1) : la teinte aide à reconnaître un mariage, elle ne porte jamais l'information seule. */
+@layer components {
+    .wedding-tint-1 {
+        --tint: var(--chart-1);
+    }
+
+    .wedding-tint-2 {
+        --tint: var(--chart-2);
+    }
+
+    .wedding-tint-3 {
+        --tint: var(--chart-3);
+    }
+
+    .wedding-tint-4 {
+        --tint: var(--chart-4);
+    }
+
+    .wedding-tint-5 {
+        --tint: var(--chart-5);
+    }
+
+    .wedding-monogram {
+        background: color-mix(in oklab, var(--tint) 22%, var(--card));
+        border: 1px solid color-mix(in oklab, var(--tint) 35%, transparent);
+        color: var(--foreground);
+    }
+}
+
 @layer base {
     h1,
     h2,

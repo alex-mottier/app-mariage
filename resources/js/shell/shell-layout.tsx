@@ -1,16 +1,34 @@
+import { useMemo } from 'react';
 import type { ReactNode } from 'react';
 import { Breadcrumbs } from '@/components/breadcrumbs';
+import { Search } from 'lucide-react';
 import { t } from '@/i18n';
+import { AddSheet } from '@/shell/quick-actions';
 import { BottomBar } from '@/shell/bottom-bar';
-import { CommandSlot } from '@/shell/command-slot';
+import { CommandPalette } from '@/shell/command-palette';
+import { GoShortcutsHint, useGoShortcuts } from '@/shell/go-shortcuts';
+import { pagesFor } from '@/shell/nav';
+import { ShellProvider, useShell } from '@/shell/shell-context';
 import { SidePanel } from '@/shell/side-panel';
 import { Sidebar } from '@/shell/sidebar';
-import { WeddingSwitcher } from '@/shell/wedding-switcher-select';
+import {
+    useRecordWeddingVisit,
+    useShellWeddings,
+} from '@/shell/use-shell-weddings';
+import { WeddingIdentityContent } from '@/shell/wedding-identity';
+import { WeddingRail } from '@/shell/wedding-rail';
+import { WeddingSwitcher } from '@/shell/wedding-switcher-popover';
+import { shortcutWeddings } from '@/shell/weddings';
+import { router } from '@inertiajs/react';
+import AppLogo from '@/components/app-logo';
+import { home } from '@/routes/wedding';
+import { index as weddingsIndex } from '@/routes/weddings';
 import type { BreadcrumbItem } from '@/types';
 
 /**
- * Coquille du back-office (ux.md) : barre latérale (desktop), barre basse (mobile), recherche ⌘K en haut, zone
- * panneau à droite pilotée par l'URL. Le contenu de la page passe en `children`.
+ * Coquille du back-office, direction Carnet (design.md §11) : barre latérale avec l'identité du mariage (ordinateur),
+ * rail de mariages (3 ou plus), un seul bandeau d'en-tête, fiche en colonne à droite pilotée par l'URL, barre basse
+ * (mobile). Le contenu de la page passe en `children`.
  */
 export function ShellLayout({
     children,
@@ -19,36 +37,121 @@ export function ShellLayout({
     children: ReactNode;
     breadcrumbs?: BreadcrumbItem[];
 }) {
+    useRecordWeddingVisit();
+
     return (
-        <div className="flex min-h-svh bg-background text-foreground">
-            <a
-                href="#content"
-                className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded-md focus:bg-background focus:p-3"
-            >
-                {t('common.skipToContent')}
-            </a>
-            <Sidebar />
-            <div className="flex min-w-0 flex-1 flex-col">
-                <header className="flex h-14 shrink-0 items-center gap-3 border-b border-border px-4">
-                    <WeddingSwitcher />
-                    <CommandSlot />
-                </header>
-                {breadcrumbs.length > 0 && (
-                    <div className="border-b border-border px-4 py-2">
-                        <Breadcrumbs breadcrumbs={breadcrumbs} />
+        <ShellProvider>
+            <div className="flex min-h-svh bg-background text-foreground">
+                <a
+                    href="#content"
+                    className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded-md focus:bg-background focus:p-3"
+                >
+                    {t('common.skipToContent')}
+                </a>
+                <WeddingRail />
+                <Sidebar />
+                <div className="flex min-w-0 flex-1 flex-col">
+                    <HeaderBand breadcrumbs={breadcrumbs} />
+                    <div className="flex min-h-0 flex-1">
+                        <main
+                            id="content"
+                            className="min-w-0 flex-1 overflow-x-clip pb-20 md:pb-0"
+                        >
+                            {children}
+                        </main>
+                        <SidePanel />
                     </div>
-                )}
-                <div className="flex min-h-0 flex-1">
-                    <main
-                        id="content"
-                        className="min-w-0 flex-1 overflow-x-clip pb-20 md:pb-0"
-                    >
-                        {children}
-                    </main>
-                    <SidePanel />
                 </div>
+                <BottomBar />
+                <CommandPalette />
+                <GoShortcuts />
             </div>
-            <BottomBar />
-        </div>
+        </ShellProvider>
     );
+}
+
+/**
+ * Un seul bandeau. Mobile : l'identité (ou le nom de l'application hors mariage), « Rechercher » et « Ajouter ».
+ * Ordinateur : le fil d'Ariane de la page, et rien si la page n'en déclare pas.
+ */
+function HeaderBand({ breadcrumbs }: { breadcrumbs: BreadcrumbItem[] }) {
+    const { current, multi, today } = useShellWeddings();
+    const { openPalette } = useShell();
+
+    return (
+        <>
+            <header className="flex h-14 shrink-0 items-center gap-1 border-b border-border px-3 md:hidden">
+                <div className="flex min-w-0 flex-1 items-center">
+                    {current === null ? (
+                        <div className="flex items-center gap-2 px-1">
+                            <AppLogo />
+                        </div>
+                    ) : multi ? (
+                        <WeddingSwitcher variant="mobile" wedding={current} />
+                    ) : (
+                        <div className="flex min-w-0 items-center gap-3 px-1">
+                            <WeddingIdentityContent
+                                wedding={current}
+                                today={today}
+                                compact
+                            />
+                        </div>
+                    )}
+                </div>
+                <button
+                    type="button"
+                    onClick={() => openPalette()}
+                    aria-label={t('shell.search.open')}
+                    className="inline-flex size-11 items-center justify-center rounded-md hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background focus-visible:outline-none"
+                >
+                    <Search className="size-5" aria-hidden="true" />
+                </button>
+                <AddSheet />
+            </header>
+            {breadcrumbs.length > 0 && (
+                <header className="hidden h-14 shrink-0 items-center border-b border-border px-4 md:flex">
+                    <Breadcrumbs breadcrumbs={breadcrumbs} />
+                </header>
+            )}
+        </>
+    );
+}
+
+/** Raccourcis `G` puis… : pages, « Mes mariages », mariages 1 à 9 ; l'aide s'affiche entre les deux touches. */
+function GoShortcuts() {
+    const { weddings, current, multi, today } = useShellWeddings();
+    const nav = pagesFor(current?.slug ?? null, weddings.length);
+    const shortcuts = useMemo(
+        () => shortcutWeddings(weddings, today),
+        [weddings, today],
+    );
+    const handlers: Record<string, () => void> = {};
+
+    for (const item of nav) {
+        handlers[item.shortcut] = () => router.visit(item.href);
+    }
+
+    if (multi) {
+        handlers.m = () => router.visit(weddingsIndex());
+        shortcuts.forEach((wedding, index) => {
+            handlers[String(index + 1)] = () =>
+                router.visit(home(wedding.slug));
+        });
+    }
+
+    const armed = useGoShortcuts(handlers);
+    const keys = [
+        ...nav.map(
+            (item) =>
+                `${item.shortcut.toUpperCase()} ${t(`shell.nav.${item.key}`).toLowerCase()}`,
+        ),
+        ...(multi
+            ? [
+                  t('shell.shortcuts.weddings'),
+                  t('shell.shortcuts.wedding', { count: shortcuts.length }),
+              ]
+            : []),
+    ];
+
+    return <GoShortcutsHint visible={armed} keys={keys} />;
 }
