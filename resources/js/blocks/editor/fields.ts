@@ -1,6 +1,6 @@
 /**
  * Champs Puck DÉRIVÉS du schéma Zod d'un bloc : jamais écrits à la main, donc jamais en désaccord avec la validation.
- * Types gérés : chaîne (texte ou zone de texte selon `x-widget`), booléen (oui/non), énumération (liste), tableau d'objets
+ * Types gérés : colonne (`slot`), chaîne (texte ou zone de texte selon `x-widget`), booléen (oui/non), énumération (liste), tableau d'objets
  * (Puck n'édite pas de tableau de valeurs nues, voir `audienceSchema`), objet. Un autre type lève une erreur : on ne
  * produit jamais un champ silencieusement faux.
  */
@@ -77,11 +77,22 @@ export function fieldFromSchema(name: string, schema: z.ZodType): Field {
                 type: 'select',
                 label,
                 options: (schema as z.ZodEnum).options.map((value) => ({
-                    label: labelFor(`blocks.${name}.${String(value)}`),
+                    label: labelFor(
+                        `${meta['x-options'] ?? `blocks.${name}`}.${String(value)}`,
+                    ),
                     value: String(value),
                 })),
             };
         case 'array': {
+            // Une colonne : un champ `slot` de Puck, qui n'accepte que les types de blocs listés (`x-allow`).
+            if (meta['x-widget'] === 'slot') {
+                return {
+                    type: 'slot',
+                    label,
+                    allow: [...(meta['x-allow'] ?? [])],
+                };
+            }
+
             const element = (schema as z.ZodArray).element as z.ZodType;
 
             if (element.def.type !== 'object') {
