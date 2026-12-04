@@ -13,6 +13,7 @@ vendor
 public/build
 public/hot
 bootstrap/ssr
+bootstrap/ssr-guest
 bootstrap/cache/*.php
 storage/logs/*
 storage/framework/cache/*
@@ -36,3 +37,4 @@ pint.json
 *.md
 docker/.local
 public/fonts-manifest.dev.json
+bootstrap/ssr-test-*

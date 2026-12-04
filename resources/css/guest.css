@@ -8,5 +8,6 @@
 @source '../views/partials';
 @source '../js/guest';
 @source '../js/guest.tsx';
+@source '../js/blocks/views';
 
 @import './theme.css';

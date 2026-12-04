@@ -7,34 +7,68 @@ use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
 
 /*
- * Le bundle SSR est celui du back-office (app.tsx) : les pages invité et admin ne doivent jamais lui être envoyées.
- * Le SSR par entrée viendra avec les tâches 17 et 30.
+ * Chaque entrée Vite a son bundle SSR et son serveur (ADR 005) : le back-office (`app.tsx`, `inertia.ssr.url`) et le
+ * site invité (`guest.tsx`, `inertia.ssr.guest_url`). Une page n'est JAMAIS envoyée au serveur d'un autre hôte : un
+ * nom de page commun (`home`) serait sinon rendu avec le composant du mauvais bundle (S4, S8). La console admin n'a pas de SSR.
  */
 
+const APP_SSR = 'http://app-ssr.test:13714';
+const GUEST_SSR = 'http://guest-ssr.test:13715';
+
 beforeEach(function (): void {
-    config(['inertia.ssr.enabled' => true, 'inertia.ssr.ensure_bundle_exists' => false]);
+    config([
+        'inertia.ssr.enabled' => true,
+        'inertia.ssr.ensure_bundle_exists' => false,
+        'inertia.ssr.url' => APP_SSR,
+        'inertia.ssr.guest_url' => GUEST_SSR,
+    ]);
     Http::fake(['*' => Http::response(['head' => [], 'body' => '<div>ssr</div>'])]);
+    Wedding::factory()->create(['slug' => 'demo']);
 });
 
-it('sends back-office pages to the SSR server (proves the fake is effective)', function (): void {
+/** @return list<string> URL des requêtes envoyées aux serveurs SSR */
+function ssrUrls(): array
+{
+    return Http::recorded()->map(fn (array $pair): string => $pair[0]->url())->values()->all();
+}
+
+it('sends back-office pages to the back-office SSR server only', function (): void {
     $this->get('https://'.config('hosts.app').'/')->assertOk();
 
-    Http::assertSent(fn (Request $request): bool => str_contains($request->url(), '/render'));
+    expect(ssrUrls())->toBe([APP_SSR.'/render']);
 });
 
-it('never sends guest or admin pages to the SSR server', function (): void {
-    Wedding::factory()->create(['slug' => 'demo']);
-
+it('sends guest pages to the guest SSR server only, never to the back-office one', function (): void {
     $this->get('https://demo.'.config('hosts.guest_domain').'/')->assertOk();
+
+    expect(ssrUrls())->toBe([GUEST_SSR.'/render']);
+});
+
+it('never sends the admin console to any SSR server', function (): void {
     $this->get('https://'.config('hosts.admin').'/')->assertOk();
 
     Http::assertNothingSent();
 });
 
-it('still honours inertia.ssr.enabled=false on the back-office', function (): void {
+it('renders no guest page when the guest bundle is missing, instead of using another bundle', function (): void {
+    config(['inertia.ssr.ensure_bundle_exists' => true, 'inertia.ssr.guest_bundle' => base_path('bootstrap/ssr-guest/absent.js')]);
+
+    $this->get('https://demo.'.config('hosts.guest_domain').'/')->assertOk();
+
+    Http::assertNothingSent();
+});
+
+it('still honours inertia.ssr.enabled=false on every host', function (): void {
     config(['inertia.ssr.enabled' => false]);
 
     $this->get('https://'.config('hosts.app').'/')->assertOk();
+    $this->get('https://demo.'.config('hosts.guest_domain').'/')->assertOk();
 
     Http::assertNothingSent();
+});
+
+it('sends the page of the host that asked, with the matching component name', function (): void {
+    $this->get('https://demo.'.config('hosts.guest_domain').'/')->assertOk();
+
+    Http::assertSent(fn (Request $request): bool => $request->url() === GUEST_SSR.'/render' && $request['component'] === 'home');
 });

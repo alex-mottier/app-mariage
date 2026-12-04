@@ -29,6 +29,9 @@ final class OctaneServer
 
     private ?Process $watchdog = null;
 
+    /** @var array<string, string> variables d'environnement en plus de celles du serveur (ex. serveur SSR) */
+    private array $extraEnvironment = [];
+
     private function __construct(
         public readonly string $directory,
         public readonly int $port,
@@ -68,6 +71,12 @@ final class OctaneServer
         $server->writeWorkerFiles();
 
         return $server;
+    }
+
+    /** Ajoute des variables d'environnement au serveur (avant `start()`). */
+    public function withEnvironment(array $environment): void
+    {
+        $this->extraEnvironment = [...$this->extraEnvironment, ...$environment];
     }
 
     public function databasePath(): string
@@ -185,6 +194,7 @@ final class OctaneServer
             'XDG_CONFIG_HOME' => $this->directory.'/xdg',
             'XDG_DATA_HOME' => $this->directory.'/xdg',
             'PATH' => dirname($this->binary).PATH_SEPARATOR.(string) getenv('PATH'),
+            ...$this->extraEnvironment,
         ];
     }
 
