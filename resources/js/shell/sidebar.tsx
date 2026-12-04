@@ -46,6 +46,7 @@ export function Sidebar() {
                         <WeddingIdentityContent
                             wedding={current}
                             today={today}
+                            tone="sidebar"
                         />
                     </div>
                 )}
@@ -54,13 +55,13 @@ export function Sidebar() {
                 type="button"
                 onClick={() => openPalette()}
                 aria-label={t('shell.search.open')}
-                className="mx-3 mb-2 flex h-10 items-center gap-2 rounded-md border border-input bg-background px-3 text-sm text-muted-foreground transition-colors duration-[120ms] hover:bg-accent hover:text-accent-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-sidebar focus-visible:outline-none"
+                className="mx-3 mb-2 flex h-10 items-center gap-2 rounded-md border border-sidebar-foreground/50 bg-transparent px-3 text-sm text-sidebar-foreground/70 transition-colors duration-[120ms] hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-sidebar focus-visible:outline-none"
             >
                 <Search className="size-4" aria-hidden="true" />
                 <span className="flex-1 text-left">
                     {t('shell.search.button')}
                 </span>
-                <kbd className="rounded border border-border px-1.5 text-xs">
+                <kbd className="rounded border border-sidebar-foreground/50 px-1.5 text-xs">
                     {SHORTCUT}
                 </kbd>
             </button>
@@ -80,7 +81,7 @@ export function Sidebar() {
                             'flex min-h-11 items-center gap-3 rounded-md px-3 py-2 text-sm font-medium transition-colors duration-[120ms] focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-sidebar focus-visible:outline-none',
                             launcherActive
                                 ? 'bg-sidebar-accent text-sidebar-accent-foreground [&_svg]:text-sidebar-primary'
-                                : 'text-muted-foreground hover:bg-sidebar-accent/60 hover:text-foreground',
+                                : 'text-sidebar-foreground/70 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground',
                         )}
                     >
                         <LayoutGrid className="size-5" aria-hidden="true" />

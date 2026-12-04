@@ -13,12 +13,20 @@ export function WeddingIdentityContent({
     today,
     compact = false,
     chevron = false,
+    tone = 'page',
 }: {
     wedding: ShellWedding;
     today: Date;
     compact?: boolean;
     chevron?: boolean;
+    /** `sidebar` : posé sur la barre latérale (texte secondaire en `sidebar-foreground/70`, jamais `muted-foreground`). */
+    tone?: 'page' | 'sidebar';
 }) {
+    const secondary =
+        tone === 'sidebar'
+            ? 'text-sidebar-foreground/70'
+            : 'text-muted-foreground';
+
     return (
         <>
             <WeddingMonogram wedding={wedding} size={compact ? 'sm' : 'md'} />
@@ -31,13 +39,15 @@ export function WeddingIdentityContent({
                 >
                     {weddingNames(wedding)}
                 </span>
-                <span className="truncate text-xs text-muted-foreground tabular-nums">
+                <span
+                    className={cn('truncate text-xs tabular-nums', secondary)}
+                >
                     {weddingMeta(wedding, today)}
                 </span>
             </span>
             {chevron && (
                 <ChevronsUpDown
-                    className="size-4 shrink-0 text-muted-foreground"
+                    className={cn('size-4 shrink-0', secondary)}
                     aria-hidden="true"
                 />
             )}

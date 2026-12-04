@@ -107,13 +107,17 @@ export function WeddingSwitcher({
         <Popover open={open} onOpenChange={setOpen}>
             <PopoverTrigger
                 aria-label={switcherLabel(wedding)}
-                className={cn(triggerClasses, 'p-3')}
+                className={cn(
+                    triggerClasses,
+                    'p-3 focus-visible:ring-offset-sidebar',
+                )}
                 data-test="wedding-switcher"
             >
                 <WeddingIdentityContent
                     wedding={wedding}
                     today={today}
                     chevron
+                    tone="sidebar"
                 />
             </PopoverTrigger>
             <PopoverContent

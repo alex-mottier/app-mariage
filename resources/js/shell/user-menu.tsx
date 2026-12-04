@@ -20,7 +20,7 @@ export function UserMenu({ side }: { side: 'top' | 'bottom' }) {
         <DropdownMenu>
             <DropdownMenuTrigger
                 aria-label={t('shell.user.menu')}
-                className="flex w-full items-center gap-2 rounded-md p-2 text-left hover:bg-accent"
+                className="flex w-full items-center gap-2 rounded-md p-2 text-left hover:bg-sidebar-accent hover:text-sidebar-accent-foreground [&_.text-muted-foreground]:text-sidebar-foreground/70"
                 data-test="sidebar-menu-button"
             >
                 <UserInfo user={auth.user} />

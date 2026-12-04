@@ -45,7 +45,7 @@ export function WeddingRail() {
                         aria-label={t('shell.nav.weddings')}
                         className={cn(
                             ring,
-                            'flex size-10 items-center justify-center text-muted-foreground hover:bg-sidebar-accent hover:text-foreground',
+                            'flex size-10 items-center justify-center text-sidebar-foreground/70 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground',
                         )}
                     >
                         <LayoutGrid className="size-5" aria-hidden="true" />

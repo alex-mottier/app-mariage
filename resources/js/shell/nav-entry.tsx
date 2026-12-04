@@ -26,7 +26,7 @@ export function NavEntry({ item, layout, onNavigate }: Props) {
     const classes = cn(
         'flex items-center text-sm font-medium transition-colors duration-[120ms] focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background focus-visible:outline-none',
         layout === 'row' &&
-            'min-h-11 gap-3 rounded-md px-3 py-2 hover:bg-sidebar-accent/60',
+            'min-h-11 gap-3 rounded-md px-3 py-2 hover:bg-sidebar-accent',
         layout === 'tab' &&
             'min-h-14 flex-1 flex-col justify-center gap-1 py-2 text-xs',
         layout === 'sheet' &&
@@ -35,7 +35,9 @@ export function NavEntry({ item, layout, onNavigate }: Props) {
             ? layout === 'row'
                 ? 'bg-sidebar-accent text-sidebar-accent-foreground [&_svg]:text-sidebar-primary'
                 : 'text-primary'
-            : 'text-muted-foreground hover:text-foreground',
+            : layout === 'row'
+              ? 'text-sidebar-foreground/70 hover:text-sidebar-accent-foreground'
+              : 'text-muted-foreground hover:text-foreground',
     );
 
     return (
