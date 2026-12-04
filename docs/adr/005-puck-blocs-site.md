@@ -73,3 +73,14 @@ Le plan retient Puck pour l'éditeur du site et demande une source unique pour c
 ## Effort
 
 Environ 1,5 jour de développeur équivalent (une session d'agent), sous le plafond de 4 jours. Le plus long : SSR par hôte (bundle, port, passerelle, serveur Node dans un test), puis l'éditeur dans un DOM simulé. Aucun critère n'a résisté ; aucun repli n'a dû être pris sur le critère de l'éditeur.
+
+## Mise en oeuvre (tâche 36)
+
+- **Six blocs** : Accueil, Programme, Infos, Histoire, Texte + image, Répondre (`resources/js/blocks/definitions/`), chacun avec sa vue invité (`views/`). Le registre (`registry.ts`) et le registre de vues (`views/index.tsx`) sont typés l'un par l'autre : un bloc sans vue (ou l'inverse) fait échouer `tsc`. Champs communs `id`, `enabled`, `audience`.
+- **Un seul `FieldMeta`** (`define-block.ts`), types de champs gérés par l'éditeur : chaîne, texte riche, nombre (entier borné), booléen, énumération, tableau d'objets, objet, et `optional`. Le texte riche est, pour l'instant, du TEXTE à paragraphes (`richText()`), jamais du HTML : aucun `dangerouslySetInnerHTML` (test), donc rien à assainir ; le texte riche HTML assaini côté serveur arrive avec la tâche 37 et remplacera `richText()` à un seul endroit.
+- **Langues** : liste fermée `fr`, `en`, `de`, `it` (`LOCALES`), dite par `propertyNames` et `additionalProperties: false` ; `zz` et `__proto__` sont refusés (tests Zod et PHP). `fr` est obligatoire.
+- **Stockage** : table `site_pages` (domaine `Site`, `BelongsToWedding`) : `draft` JSONB lu en **texte** (jamais un cast `array`), `schema_version` écrite avec lui. `SaveSiteDraft` valide puis écrit ; `ReadSiteDraft` lit, remonte le document à la version courante (`ContentMigrator`, étapes `ContentMigration` N vers N+1, aucune pour l'instant), re-valide, et rend des objets.
+- **Image du bloc Texte + image** : un identifiant de média (UUID, optionnel), jamais une URL libre (conformité C) ; la résolution en URL signée vient avec la tâche 40.
+- **Retiré** : le spike (`app/Support/Blocks/Spike/`, routes `/demo/editor` et `/demo/programme`, page de démo de l'éditeur). Les données fictives et la route de démonstration vivent dans `tests/Support/Blocks/` (`DemoSite::register()`), jamais dans `routes/`. Conséquence : plus aucune page ne charge l'éditeur Puck, il n'est plus dans le build et son budget (`heavyChunks`) est supprimé jusqu'à la tâche 39 ; le test du vrai worker avec SSR est retiré avec la route (le worker reste couvert par `OctaneWorkerTest`), à refaire sur la vraie page du site (tâche 30 ou 38).
+- **`happy-dom`** : dépendance de développement des tests de l'éditeur, jamais utilisée pour assainir (`tests/Arch/NoDomSanitizerTest.php`).
+- **`HostBoundSsrGateway`** : un test de contrat (`SsrScopeTest`) casse si `inertia-laravel` renomme ou change `bundleExists`, `getProductionUrl` ou `dispatch`.
