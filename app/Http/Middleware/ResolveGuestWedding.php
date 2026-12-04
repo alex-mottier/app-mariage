@@ -12,7 +12,7 @@ use Symfony\Component\HttpFoundation\Response;
 
 /**
  * Site invité : le sous-domaine `{slug}` désigne le mariage courant (ADR 003). Le slug a déjà été filtré par la
- * contrainte de route (`Slug::pattern()`) ; un slug valide sans mariage répond 404. Posé par bootstrap/app.php sur
+ * contrainte de route (`Slug::pattern()`) ; un slug valide sans mariage, ou dont le mariage n'est pas publié, répond 404. Posé par bootstrap/app.php sur
  * tout le groupe invité, donc aucune route invité ne peut oublier de résoudre le contexte (S5).
  *
  * Doit s'exécuter avant `SubstituteBindings` (priorité déclarée dans bootstrap/app.php) : un paramètre de route lié à
@@ -28,7 +28,9 @@ final readonly class ResolveGuestWedding
 
         $wedding = is_string($slug) ? Wedding::query()->where('slug', $slug)->first() : null;
 
-        abort_if($wedding === null, 404);
+        // Un mariage non publié répond exactement comme un slug inconnu : même requête, même 404 (S3, pas d'oracle
+        // d'existence). Aucune branche ne fait de travail en plus pour l'un ou l'autre cas.
+        abort_if($wedding === null || ! $wedding->isPublished(), 404);
 
         $this->context->set($wedding);
 

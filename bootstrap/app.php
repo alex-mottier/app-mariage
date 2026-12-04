@@ -40,7 +40,8 @@ return Application::configure(basePath: dirname(__DIR__))
 
             if (is_string($guestDomain = config('hosts.guest_domain'))) {
                 // `wedding.guest` : le sous-domaine fixe le mariage courant de toute route invité (S5).
-                Route::middleware(['web', 'wedding.guest'])
+                // Jamais mis en cache non plus (S8) : les pages deviennent personnalisées (invité reconnu, tâche 31).
+                Route::middleware(['web', 'wedding.guest', NoStoreResponses::class])
                     ->domain('{slug}.'.$guestDomain)
                     ->where(['slug' => config()->string('hosts.slug_pattern')])
                     ->group(base_path('routes/guest.php'));

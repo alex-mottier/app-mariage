@@ -43,6 +43,7 @@ use Illuminate\Support\Str;
  * @property string|null $partner_two
  * @property Carbon|null $wedding_date
  * @property string|null $venue
+ * @property Carbon|null $published_at null = site du mariage non publié (404, comme un slug inconnu)
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  */
@@ -58,7 +59,12 @@ final class Wedding extends Model
      */
     protected function casts(): array
     {
-        return ['wedding_date' => 'date'];
+        return ['wedding_date' => 'date', 'published_at' => 'datetime'];
+    }
+
+    public function isPublished(): bool
+    {
+        return $this->published_at !== null;
     }
 
     protected static function booted(): void

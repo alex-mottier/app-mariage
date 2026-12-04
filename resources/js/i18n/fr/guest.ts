@@ -5,9 +5,16 @@ export const guest = {
     ...common,
     'guest.nav.label': 'Navigation',
     'guest.home.title': 'Bienvenue',
+    'guest.home.titleNames': 'Le mariage de {names}',
+    'guest.home.namesJoin': '{one} et {two}',
     'guest.home.intro':
-        'Le site de notre mariage est en préparation. Revenez bientôt.',
-    'guest.home.wedding': 'Site de {slug}',
+        'Nous sommes heureux de vous accueillir sur le site de notre mariage.',
+    'guest.home.story.title': 'Notre histoire',
+    'guest.home.story.body':
+        'Le récit de notre histoire arrive bientôt. Revenez nous voir.',
+    'guest.home.invitation.title': 'Vous avez une invitation ?',
+    'guest.home.invitation.body':
+        'Ouvrez le lien ou scannez le QR code reçu avec votre invitation pour voir le programme et répondre.',
     'guest.programme.empty': 'Aucun événement ne vous est encore attribué.',
     'guest.programme.when': '{day} à {hour}',
     'guest.programme.venue': '{name} · {address}',

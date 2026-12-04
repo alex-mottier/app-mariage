@@ -73,8 +73,8 @@ final class TenantAB
     public static function fresh(): self
     {
         return new self(
-            Wedding::factory()->create(['slug' => 'alpha']),
-            Wedding::factory()->create(['slug' => 'bravo']),
+            Wedding::factory()->published()->create(['slug' => 'alpha']),
+            Wedding::factory()->published()->create(['slug' => 'bravo']),
             app(WeddingContext::class),
         );
     }

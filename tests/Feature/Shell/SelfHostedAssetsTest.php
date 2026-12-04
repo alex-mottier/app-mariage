@@ -45,7 +45,7 @@ function isExternalUrl(string $url, string $ownHost): bool
 }
 
 it('renders no reference to a third-party host on any entry', function (string $entry): void {
-    Wedding::factory()->create(['slug' => 'demo']);
+    Wedding::factory()->published()->create(['slug' => 'demo']);
     $url = shellEntryUrls()[$entry];
 
     $html = $this->get($url)->assertOk()->getContent();

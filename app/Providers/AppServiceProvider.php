@@ -7,6 +7,7 @@ namespace App\Providers;
 use App\Auth\UuidUserProvider;
 use App\Domains\Access\Public\Queries\CanAccessWedding;
 use App\Domains\Core\Internal\Wedding;
+use App\Http\View\GuestHeadComposer;
 use App\Models\User;
 use App\Support\Hosts\HostBoundSsrGateway;
 use App\Support\Hosts\HostGroup;
@@ -18,6 +19,7 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\View;
 use Illuminate\Support\Facades\Vite;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Validation\Rules\Password;
@@ -57,6 +59,7 @@ class AppServiceProvider extends ServiceProvider
         Auth::provider('eloquent-uuid', fn ($app, array $config): UuidUserProvider => new UuidUserProvider($app['hash'], $config['model']));
         $this->configureDefaults();
         $this->configureWeddingRouting();
+        View::composer('guest', GuestHeadComposer::class);
         $this->configureSsr();
     }
 

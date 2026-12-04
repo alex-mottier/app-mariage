@@ -23,4 +23,12 @@ class WeddingFactory extends Factory
             'slug' => 'm'.fake()->unique()->numerify('########'),
         ];
     }
+
+    /**
+     * Site du mariage en ligne : sans cet état, son sous-domaine répond 404 (tâche 30).
+     */
+    public function published(): static
+    {
+        return $this->state(fn (): array => ['published_at' => now()]);
+    }
 }
