@@ -6,6 +6,7 @@ namespace App\Providers;
 
 use App\Domains\Core\Internal\Wedding;
 use App\Models\User;
+use App\Support\Hosts\HostGroup;
 use App\Support\Tenancy\WeddingContext;
 use App\Support\Tenancy\WeddingTables;
 use Carbon\CarbonImmutable;
@@ -13,6 +14,7 @@ use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Vite;
+use Inertia\Inertia;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Validation\Rules\Password;
 use Laravel\Passkeys\Passkeys;
@@ -41,6 +43,7 @@ class AppServiceProvider extends ServiceProvider
     {
         $this->configureDefaults();
         $this->configureWeddingRouting();
+        $this->configureSsr();
     }
 
     /**
@@ -88,6 +91,20 @@ class AppServiceProvider extends ServiceProvider
                 ->symbols()
                 ->uncompromised()
             : null,
+        );
+    }
+
+    /**
+     * SSR réservé au back-office (S4, S8). Le bundle SSR est construit depuis `app.tsx` : lui envoyer une page du
+     * site invité ou de la console la rendrait avec un composant du back-office dès qu'un nom de page coïncide.
+     * Le SSR par entrée viendra avec les tâches 17 et 30. La condition est une closure relue à chaque requête
+     * (aucun état partagé en mode worker) ; elle respecte aussi `inertia.ssr.enabled`.
+     */
+    private function configureSsr(): void
+    {
+        Inertia::disableSsr(
+            fn (): bool => ! config('inertia.ssr.enabled', true)
+                || HostGroup::fromHost(request()->getHost()) !== HostGroup::BackOffice,
         );
     }
 }
