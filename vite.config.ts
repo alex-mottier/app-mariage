@@ -69,9 +69,28 @@ export default defineConfig({
     // Sans plugins (Vitest), l'alias `@` que pose laravel-vite-plugin manque : on le remet pour les tests.
     resolve: process.env.VITEST
         ? {
-              alias: {
-                  '@': new URL('./resources/js', import.meta.url).pathname,
-              },
+              // Les routes Wayfinder sont générées (et ignorées par git) : les tests utilisent de petits remplaçants.
+              alias: [
+                  {
+                      find: /^@\/routes\/(.*)$/,
+                      replacement: new URL(
+                          './resources/js/test/routes/$1.ts',
+                          import.meta.url,
+                      ).pathname,
+                  },
+                  {
+                      find: /^@\/routes$/,
+                      replacement: new URL(
+                          './resources/js/test/routes/index.ts',
+                          import.meta.url,
+                      ).pathname,
+                  },
+                  {
+                      find: '@',
+                      replacement: new URL('./resources/js', import.meta.url)
+                          .pathname,
+                  },
+              ],
           }
         : undefined,
     test: {

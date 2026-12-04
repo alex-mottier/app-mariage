@@ -41,10 +41,16 @@ const settle = () =>
     });
 
 beforeEach(() => {
+    // Les J-x dépendent de la date du jour : on la fige (seule `Date` est simulée, les minuteries restent réelles).
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(2026, 11, 4, 12));
     visit.mockClear();
     sessionStorage.clear();
 });
-afterEach(unmount);
+afterEach(async () => {
+    await unmount();
+    vi.useRealTimers();
+});
 
 describe('Sidebar identity', () => {
     it('shows the identity of a single wedding with no switcher at all', () => {
