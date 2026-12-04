@@ -72,7 +72,7 @@ it('shares the weddings of the account as identity DTOs (slug, names, date), and
 
     expect($both['weddings'])->toBe([
         ['slug' => 'alpha', 'partnerOne' => null, 'partnerTwo' => null, 'date' => null, 'pinRank' => null, 'recentRank' => null, 'venue' => null],
-        ['slug' => 'bravo', 'partnerOne' => null, 'partnerTwo' => null, 'date' => null, 'pinRank' => null, 'recentRank' => null, 'venue' => null],
+        ['slug' => 'bravo', 'partnerOne' => $ab->b->partner_one, 'partnerTwo' => $ab->b->partner_two, 'date' => null, 'pinRank' => null, 'recentRank' => null, 'venue' => null],
     ])
         ->and($none['weddings'])->toBe([]);
 });

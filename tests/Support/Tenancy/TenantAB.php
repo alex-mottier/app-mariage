@@ -72,11 +72,17 @@ final class TenantAB
 
     public static function fresh(): self
     {
-        return new self(
+        // Prénoms de B uniques : marqueurs de fuite pour les pages qui les affichent (site du mariage).
+        $suffix = bin2hex(random_bytes(4));
+
+        $ab = new self(
             Wedding::factory()->published()->create(['slug' => 'alpha']),
-            Wedding::factory()->published()->create(['slug' => 'bravo']),
+            Wedding::factory()->published()->create(['slug' => 'bravo', 'partner_one' => "BOne{$suffix}", 'partner_two' => "BTwo{$suffix}"]),
             app(WeddingContext::class),
         );
+        $ab->markers = ["BOne{$suffix}", "BTwo{$suffix}"];
+
+        return $ab;
     }
 
     /**

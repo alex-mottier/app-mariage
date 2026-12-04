@@ -4,9 +4,11 @@ declare(strict_types=1);
 
 use App\Domains\Core\Internal\Wedding;
 use App\Support\Tenancy\WeddingContext;
+use Illuminate\Contracts\Debug\ExceptionHandler;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
+use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 use Tests\Support\Tenancy\TenantAB;
 
 /*
@@ -99,9 +101,17 @@ describe('existence oracle (S3)', function (): void {
     it('does not set a context for an unpublished wedding', function (): void {
         Wedding::factory()->create(['slug' => 'secret']);
 
+        // `terminate()` vide le contexte après la requête : on le sonde pendant celle-ci, au rendu du 404.
+        $during = [];
+        app(ExceptionHandler::class)->renderable(function (NotFoundHttpException $e) use (&$during): null {
+            $during[] = app(WeddingContext::class)->has();
+
+            return null;
+        });
+
         $this->get(siteHost('secret').'/')->assertNotFound();
 
-        expect(app(WeddingContext::class)->has())->toBeFalse();
+        expect($during)->toBe([false]);
     });
 
     it('answers a published wedding that goes back offline like an unknown slug', function (): void {
@@ -189,13 +199,15 @@ describe('isolation A/B', function (): void {
     it('shows nothing of B on the sub-domain of A', function (): void {
         $this->ab->attackOverHttp(fn () => $this->get(siteHost('alpha').'/'));
 
-        expect($this->ab->returned->getContent())->toContain('Ana')->not->toContain('bravo');
+        expect($this->ab->returned->getContent())->toContain('Ana')->not->toContain('bravo')
+            ->not->toContain($this->ab->b->partner_one)->not->toContain($this->ab->b->partner_two);
     });
 
     it('does not let a host header trick serve B on the sub-domain of A', function (): void {
         $this->ab->attackOverHttp(fn () => $this->get(siteHost('alpha').'/', ['X-Forwarded-Host' => 'bravo.'.config('hosts.guest_domain')]));
 
-        expect($this->ab->returned->getContent())->not->toContain('bravo');
+        expect($this->ab->returned->getContent())->toContain('Ana')->not->toContain('bravo')
+            ->not->toContain($this->ab->b->partner_one)->not->toContain($this->ab->b->partner_two);
     });
 
     it('does not open the page of B on the sub-domain of A through the path', function (): void {

@@ -52,7 +52,7 @@ function octane(): OctaneServer
         $context = app(WeddingContext::class);
 
         foreach (['demo', 'autre'] as $slug) {
-            $context->run(Wedding::factory()->create(['slug' => $slug]), function () use ($slug): void {
+            $context->run(Wedding::factory()->published()->create(['slug' => $slug]), function () use ($slug): void {
                 Note::create(['body' => "{$slug}-1"]);
                 Note::create(['body' => "{$slug}-2"]);
             });
