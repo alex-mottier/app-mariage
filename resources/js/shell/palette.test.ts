@@ -63,6 +63,18 @@ describe('buildPaletteItems', () => {
         ]);
     });
 
+    it('without input and without a previous wedding: exactly three weddings', () => {
+        expect(ids(buildPaletteItems(context({ previousSlug: null })))).toEqual(
+            [
+                'goto-home',
+                'goto-weddings',
+                'wedding-sofia-nathan',
+                'wedding-camille-jonas',
+                'wedding-manon-remi',
+            ],
+        );
+    });
+
     it('with the @ filter: only weddings, the previous one first', () => {
         const items = buildPaletteItems(context({ scope: 'weddings' }));
 

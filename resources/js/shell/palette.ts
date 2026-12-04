@@ -136,11 +136,12 @@ export function buildPaletteItems(context: PaletteContext): PaletteItem[] {
         (item) => query === '' || normalizeText(item.label).includes(query),
     );
     const weddings = multi ? weddingItems(context) : [];
+    // « Revenir à … » compte en plus des trois mariages, seulement s'il est présent.
+    const visibleCount =
+        WEDDINGS_WITHOUT_QUERY + (weddings[0]?.id === 'previous' ? 1 : 0);
 
     return [
         ...pages,
-        ...(query === ''
-            ? weddings.slice(0, WEDDINGS_WITHOUT_QUERY + 1)
-            : weddings),
+        ...(query === '' ? weddings.slice(0, visibleCount) : weddings),
     ];
 }

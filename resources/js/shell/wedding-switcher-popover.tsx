@@ -31,7 +31,7 @@ const WeddingPicker = lazy(() =>
 );
 
 const triggerClasses =
-    'flex w-full items-center gap-3 rounded-md text-left transition-colors duration-[120ms] hover:bg-sidebar-accent/70 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background focus-visible:outline-none';
+    'flex w-full items-center gap-3 rounded-md text-left transition-colors duration-[120ms] focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background focus-visible:outline-none';
 
 /**
  * Sélecteur rapide d'un compte à plusieurs mariages : la carte d'identité ouvre un popover (ordinateur) ou une feuille
@@ -73,7 +73,10 @@ export function WeddingSwitcher({
             <Sheet open={open} onOpenChange={setOpen}>
                 <SheetTrigger
                     aria-label={switcherLabel(wedding)}
-                    className={cn(triggerClasses, 'min-h-11 min-w-0 px-1')}
+                    className={cn(
+                        triggerClasses,
+                        'min-h-11 min-w-0 px-1 hover:bg-accent hover:text-accent-foreground',
+                    )}
                     data-test="wedding-switcher-mobile"
                 >
                     <WeddingIdentityContent
@@ -109,7 +112,7 @@ export function WeddingSwitcher({
                 aria-label={switcherLabel(wedding)}
                 className={cn(
                     triggerClasses,
-                    'p-3 focus-visible:ring-offset-sidebar',
+                    'p-3 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:ring-offset-sidebar',
                 )}
                 data-test="wedding-switcher"
             >
