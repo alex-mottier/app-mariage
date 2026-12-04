@@ -18,10 +18,10 @@ ENV PHP_OPCACHE_VALIDATE_TIMESTAMPS=1 \
     VITE_HOT_FILE=/tmp/vite-hot-disabled
 
 # Correctif de sécurité Debian pas encore dans l'image de base au 2026-12-03 (Trivy, CVE-2026-124851 sur libzstd1 : HIGH,
-# corrigé en 1.5.7+dfsg-1+deb13u1). Sans effet une fois l'image de base mise à jour : À RETIRER à la prochaine PR Renovate
+# corrigé en 1.5.7+dfsg-1+deb13u1 ; 2026-12-04 : CVE-2026-107494 et CVE-2026-124709 sur OpenSSL 3.5.9, HIGH, corrigées en 3.5.10). Sans effet une fois l'image de base mise à jour : À RETIRER à la prochaine PR Renovate
 # « docker base images » (vérifier avec `dpkg -s libzstd1` dans l'image de base).
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends --only-upgrade libzstd1 \
+    && apt-get install -y --no-install-recommends --only-upgrade libzstd1 libssl3t64 openssl openssl-provider-legacy \
     && install-php-extensions pdo_pgsql pcntl intl zip bcmath gd opcache \
     && rm -rf /var/lib/apt/lists/*
 
