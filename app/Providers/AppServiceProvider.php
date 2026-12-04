@@ -11,6 +11,7 @@ use App\Models\User;
 use App\Support\Hosts\HostBoundSsrGateway;
 use App\Support\Hosts\HostGroup;
 use App\Support\Tenancy\WeddingContext;
+use App\Support\Tenancy\WeddingRequestMemo;
 use App\Support\Tenancy\WeddingTables;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Auth;
@@ -35,6 +36,9 @@ class AppServiceProvider extends ServiceProvider
 
         // Mariage courant : `scoped`, donc recréé par Octane à chaque requête et à chaque job (S6). Jamais `singleton`.
         $this->app->scoped(WeddingContext::class);
+
+        // Résultats propres au mariage courant, gardés le temps d'une requête ou d'un job (permissions résolues) : `scoped`.
+        $this->app->scoped(WeddingRequestMemo::class);
 
         // Quelles tables portent `wedding_id` : lu une fois par requête ou par job (`scoped`), jamais gardé au-delà : un changement
         // de schéma (migration) ne doit pas rester invisible dans un worker qui tourne.
