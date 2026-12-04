@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Http\Controllers\BlocksSpikeController;
 use App\Http\Controllers\DesignReferenceController;
+use App\Http\Controllers\WeddingHomeController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -34,8 +35,8 @@ Route::middleware(['local', 'auth', 'verified'])->get('design', DesignReferenceC
 Route::prefix('w/{wedding}')
     ->middleware(['auth', 'verified', 'wedding.context'])
     ->group(function (): void {
-        // Accueil d'un mariage : cible du sélecteur de mariage. Les autres routes d'un mariage : tâches suivantes.
-        Route::inertia('/', 'dashboard')->name('wedding.home');
+        // Accueil d'un mariage (tâche 18f) : cible du sélecteur de mariage. Les autres routes d'un mariage : tâches suivantes.
+        Route::get('/', WeddingHomeController::class)->name('wedding.home');
     });
 
 // Routes Passkeys du paquet : désactivées globalement (AppServiceProvider), chargées ici sous l'hôte du back-office.
