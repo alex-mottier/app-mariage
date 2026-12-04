@@ -1,7 +1,7 @@
 import {
     CalendarDays,
     Globe,
-    LayoutGrid,
+    House,
     ListChecks,
     Settings,
     Users,
@@ -39,7 +39,7 @@ type PlannedEntry = Omit<ShellNavItem, 'href'> & {
 const planned: readonly PlannedEntry[] = [
     {
         key: 'home',
-        icon: LayoutGrid,
+        icon: House,
         href: (slug) => (slug === null ? dashboard().url : home(slug).url),
         primary: true,
         shortcut: 'a',

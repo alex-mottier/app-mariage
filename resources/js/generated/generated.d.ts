@@ -25,6 +25,20 @@ readonly anchor: App.Domains.Compliance.Public.Data.RetentionAnchor,
 }
 }
 }
+namespace Home {
+namespace Public {
+namespace Data {
+export type NextActionKey = 'partnerNames' | 'weddingDate' | 'inviteCoOrganizer';
+export type WeddingHomeData = {
+partnerOne: string | null,
+partnerTwo: string | null,
+date: string | null,
+createdOn: string | null,
+nextActions: App.Domains.Home.Public.Data.NextActionKey[],
+};
+}
+}
+}
 }
 namespace Http {
 namespace Data {

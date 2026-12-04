@@ -13,6 +13,7 @@ Un domaine n'a de dossier que lorsqu'il reçoit son premier code (pas de dossier
 | `Planning`   | tâches, budget, prestataires                                                | à venir                                    |
 | `Search`     | recherche et ⌘K                                                             | à venir                                    |
 | `Export`     | exports et PDF des QR                                                       | à venir                                    |
+| `Home`       | Accueil d'un mariage : compose les faits des autres domaines (Public)       | présent (Accueil, tâche 18f)               |
 | `Compliance` | durées de conservation et purges                                            | présent (exemple minimal)                  |
 
 - `Public` : Actions, Queries, Events, DTO (`Data`) : seule surface utilisable par un autre domaine, un contrôleur, un job ou une commande.
