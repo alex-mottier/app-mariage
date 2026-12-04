@@ -127,12 +127,10 @@ describe('memberships of a wedding (scoped model)', function (): void {
         $this->ab->actAsA();
         $person = Person::factory()->create();
         Membership::factory()->create(['person_id' => $person->id]);
-
-        expect(fn () => Membership::factory()->create(['person_id' => $person->id]))->toThrow(QueryException::class);
-
         Membership::factory()->count(2)->create();
 
-        expect(Membership::query()->whereNull('person_id')->count())->toBe(3);
+        expect(Membership::query()->whereNull('person_id')->count())->toBe(3)
+            ->and(fn () => Membership::factory()->create(['person_id' => $person->id]))->toThrow(QueryException::class);
     });
 
     it('stores the preset as a typed value', function (): void {
