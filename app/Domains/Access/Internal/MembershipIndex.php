@@ -24,7 +24,7 @@ use Illuminate\Database\Query\Builder as QueryBuilder;
  *
  * @property string $id
  * @property string $wedding_id
- * @property int $user_id
+ * @property string $user_id
  * @property MembershipPreset $preset
  */
 final class MembershipIndex extends Model
