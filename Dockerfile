@@ -97,6 +97,7 @@ COPY --chown=www-data docker/caddy ./docker/caddy
 COPY --from=build --chown=www-data /app/vendor ./vendor
 COPY --from=build --chown=www-data /app/public/build ./public/build
 COPY --from=build --chown=www-data /app/bootstrap/ssr ./bootstrap/ssr
+COPY --from=build --chown=www-data /app/bootstrap/ssr-guest ./bootstrap/ssr-guest
 # Le bundle SSR importe React et Inertia depuis node_modules (externalisés par Vite).
 COPY --from=build --chown=www-data /app/node_modules ./node_modules
 RUN mkdir -p storage/framework/cache storage/framework/sessions storage/framework/views storage/logs bootstrap/cache \

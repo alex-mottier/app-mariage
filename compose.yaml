@@ -65,6 +65,21 @@ services:
             retries: 6
             start_period: 15s
 
+    # Serveur SSR du site du mariage (ADR 005) : second processus Node, port 13715, jamais publié (`/render` sans
+    # authentification : réseau interne seulement).
+    ssr-guest:
+        <<: *app
+        command: node bootstrap/ssr-guest/guest.js
+        healthcheck:
+            test:
+                [
+                    'CMD-SHELL',
+                    'curl -fs http://127.0.0.1:13715/health >/dev/null',
+                ]
+            interval: 10s
+            retries: 6
+            start_period: 15s
+
     postgres:
         image: postgres:19.0-trixie@sha256:4ea94de574c17f0372722806c949757050fbb1cd7648410fe45d6bba275cc00e
         restart: unless-stopped

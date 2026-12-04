@@ -16,3 +16,4 @@ services:
             RUN_MIGRATIONS: 'true'
     worker: *prod-env
     ssr: *prod-env
+    ssr-guest: *prod-env

@@ -5,7 +5,7 @@ SHELL := /bin/bash
 COMPOSE := docker compose --env-file .env.docker
 # Charge les variables d'hôtes et de ports pour l'affichage des URL.
 -include .env.docker
-SERVICES := app worker ssr postgres mailpit s3
+SERVICES := app worker ssr ssr-guest postgres mailpit s3
 
 .DEFAULT_GOAL := help
 .PHONY: check-cookies check-bucket help env assets up up-prod down reset ps logs shell test test-pg seed migrate deps build reload job-test urls trust untrust
@@ -24,7 +24,7 @@ env: ## Crée .env.docker (avec une APP_KEY générée) s'il n'existe pas
 	fi
 
 assets: env ## Construit les assets Vite + le bundle SSR s'ils manquent (cible dev)
-	@if [ ! -f public/build/manifest.json ] || [ ! -d bootstrap/ssr ]; then \
+	@if [ ! -f public/build/manifest.json ] || [ ! -d bootstrap/ssr ] || [ ! -d bootstrap/ssr-guest ]; then \
 		$(COMPOSE) run --rm --no-deps -e RUN_MIGRATIONS=false app pnpm build:ssr; \
 	fi
 
@@ -91,7 +91,7 @@ build: ## Reconstruit assets + SSR puis recharge (après un changement front)
 
 reload: ## Recharge Octane et redémarre worker et ssr (après un changement de code PHP)
 	$(COMPOSE) exec app php artisan octane:reload
-	$(COMPOSE) restart worker ssr
+	$(COMPOSE) restart worker ssr ssr-guest
 
 job-test: ## Envoie un job de test et affiche la ligne de log du worker
 	@ref=$$($(COMPOSE) exec -T app php artisan app:queue-smoke-test | awk '{print $$NF}'); \
