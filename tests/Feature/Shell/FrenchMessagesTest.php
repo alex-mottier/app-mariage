@@ -3,6 +3,8 @@
 declare(strict_types=1);
 
 use App\Models\User;
+use Illuminate\Auth\Notifications\ResetPassword;
+use Illuminate\Auth\Notifications\VerifyEmail;
 use Illuminate\Support\Arr;
 
 /*
@@ -46,4 +48,48 @@ it('shows login and validation errors in French', function (): void {
             'email' => 'Le champ adresse e-mail est obligatoire.',
             'password' => 'Le champ mot de passe est obligatoire.',
         ]);
+});
+
+it('words the login throttle message without an agreed number', function (): void {
+    foreach ([1, 2, 45] as $seconds) {
+        expect(trans('auth.throttle', ['seconds' => $seconds, 'minutes' => 1]))
+            ->toBe('Trop de tentatives de connexion. Patientez un instant avant de réessayer.');
+    }
+});
+
+it('renders the email verification and password reset mails in French', function (): void {
+    $user = User::factory()->create();
+
+    $verify = (new VerifyEmail)->toMail($user);
+    $reset = (new ResetPassword('jeton'))->toMail($user);
+
+    expect($verify->subject)->toBe('Vérifiez votre adresse e-mail')
+        ->and($verify->actionText)->toBe('Vérifier mon adresse e-mail')
+        ->and($verify->introLines)->toBe(['Cliquez sur le bouton ci-dessous pour vérifier votre adresse e-mail.'])
+        ->and($verify->outroLines)->toBe(['Si vous n’avez pas créé de compte, vous n’avez rien à faire.'])
+        ->and($reset->subject)->toBe('Réinitialisation de votre mot de passe')
+        ->and($reset->actionText)->toBe('Réinitialiser le mot de passe')
+        ->and($reset->outroLines[0])->toContain('expire dans')
+        ->and($reset->outroLines[1])->toBe('Si vous n’avez pas demandé cette réinitialisation, vous n’avez rien à faire.');
+
+    $html = (string) $verify->render();
+
+    expect($html)->toContain('Bonjour,')->and($html)->toContain('Cordialement,')
+        ->and($html)->toContain('Si le bouton « Vérifier mon adresse e-mail » ne fonctionne pas');
+});
+
+it('keeps a light quiet zone around the two-factor QR code', function (): void {
+    $source = (string) file_get_contents(resource_path('js/components/two-factor-setup-modal.tsx'));
+
+    expect($source)->toMatch('/bg-white p-4 \[&_svg\]:size-full/')
+        ->and($source)->not->toMatch('/invert\(|filter:/');
+});
+
+it('uses one wording for settings and for account creation', function (): void {
+    $app = (string) file_get_contents(resource_path('js/i18n/fr/app.ts'));
+    $auth = (string) file_get_contents(resource_path('js/i18n/fr/auth.ts'));
+
+    expect($app)->toContain("'shell.user.settings': 'Réglages'")->not->toContain('Paramètres')
+        ->and($app)->toContain("'welcome.register': 'Créer un compte'")
+        ->and($auth)->toContain("'auth.register.submit': 'Créer un compte'");
 });
