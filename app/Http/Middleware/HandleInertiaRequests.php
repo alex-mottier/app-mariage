@@ -5,10 +5,13 @@ declare(strict_types=1);
 namespace App\Http\Middleware;
 
 use App\Domains\Access\Public\Queries\ListUserWeddings;
+use App\Domains\Access\Public\Queries\ResolvePermissions;
 use App\Http\Data\AuthData;
+use App\Http\Data\CanData;
 use App\Http\Data\UserData;
 use App\Models\User;
 use App\Support\Hosts\HostGroup;
+use App\Support\Tenancy\WeddingContext;
 use Illuminate\Http\Request;
 use Inertia\Middleware;
 
@@ -66,6 +69,13 @@ class HandleInertiaRequests extends Middleware
                 'auth' => new AuthData($request->user() instanceof User ? UserData::fromModel($request->user()) : null),
                 // Mariages du compte (sélecteur, affiché seulement s'il y en a plusieurs) : slugs seulement.
                 'weddings' => fn (): array => $request->user() instanceof User ? app(ListUserWeddings::class)($request->user()) : [],
+                // Permissions du compte dans le mariage ouvert (tâche 20) : lue à la sérialisation, quand le contexte de
+                // `/w/{wedding}` est posé. Hors mariage, tout est faux. Pour cacher l'interface, jamais une autorisation.
+                'can' => fn (): CanData => CanData::fromSet(
+                    $request->user() instanceof User && app(WeddingContext::class)->has()
+                        ? app(ResolvePermissions::class)($request->user())
+                        : null,
+                ),
             ],
         };
     }
