@@ -1,7 +1,7 @@
 /**
  * Mode simple (UX, tâche 58 : « interrupteurs on/off + panneau, sans glisser-déposer ») construit avec l'API de Puck, sans
  * son canevas : `<Puck>` fournit l'état et les champs, on ne monte NI `Puck.Preview`, NI `Puck.Components`, NI `Puck.Outline`
- * (les seuls composants glisser-déposer). `usePuck()` donne la liste des sections ; un interrupteur remplace la section avec
+ * (les seuls composants glisser-déposer). `usePuck()` donne la liste des sections (le contenu des colonnes se modifie sur le canevas, tâche 58) ; un interrupteur remplace la section avec
  * `enabled` inversé (`dispatch({ type: 'replace' })`) ; `Puck.Fields` affiche le panneau de la section choisie.
  */
 import { Puck, usePuck, type Data } from '@puckeditor/core';
@@ -35,11 +35,12 @@ export function SimpleMode({
                         const props = section.props as {
                             id: string;
                             enabled: boolean;
-                            title?: string;
+                            name?: string;
                         };
                         const name =
-                            props.title ??
-                            labelFor(`blocks.${section.type}.label`);
+                            props.name === undefined || props.name === ''
+                                ? labelFor(`blocks.${section.type}.label`)
+                                : props.name;
 
                         return (
                             <li

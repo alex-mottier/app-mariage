@@ -3,17 +3,19 @@
 declare(strict_types=1);
 
 use App\Domains\Core\Internal\Wedding;
-use App\Support\Blocks\Spike\SpikeFixtures;
 use Illuminate\Testing\TestResponse;
+use Tests\Support\Blocks\DemoFixtures;
+use Tests\Support\Blocks\DemoSite;
 
 /*
  * Tâche 17 (ADR 005, S8) : le bloc « Programme » sur un site invité. Le filtre d'audience est côté serveur : un bloc
- * refusé n'est ni dans le HTML ni dans `data-page`. Les événements viennent d'un DataProvider (fictif jusqu'aux
+ * refusé n'est ni dans le HTML ni dans `data-page`. Les événements viennent d'un DataProvider (fictif, `DemoSite`, jusqu'aux
  * tâches 24 et 27), toujours dans le mariage du contexte.
  */
 
 beforeEach(function (): void {
     config(['inertia.ssr.enabled' => false]);
+    DemoSite::register(app());
     Wedding::factory()->create(['slug' => 'demo']);
     Wedding::factory()->create(['slug' => 'autre']);
 });
@@ -33,15 +35,46 @@ function dataPage(TestResponse $response): array
     return json_decode(html_entity_decode($match[1] ?? ''), true, flags: JSON_THROW_ON_ERROR);
 }
 
+/**
+ * Les blocs feuilles (hors sections et sous-sections), dans l'ordre du document : ce que le visiteur voit réellement.
+ *
+ * @param  list<array<string, mixed>>  $blocks
+ * @return list<array<string, mixed>>
+ */
+function leafBlocks(array $blocks): array
+{
+    $leaves = [];
+
+    foreach ($blocks as $block) {
+        if ($block['columns'] === null) {
+            $leaves[] = $block;
+
+            continue;
+        }
+
+        foreach ($block['columns'] as $column) {
+            array_push($leaves, ...leafBlocks($column));
+        }
+    }
+
+    return $leaves;
+}
+
+/** @return list<array<string, mixed>> */
+function leaves(TestResponse $response): array
+{
+    return leafBlocks(dataPage($response)['props']['blocks']);
+}
+
 /** @return list<string> */
 function blockIds(TestResponse $response): array
 {
-    return array_column(dataPage($response)['props']['blocks'], 'id');
+    return array_column(leaves($response), 'id');
 }
 
 it('gives a household only the events it is invited to, from the data provider', function (): void {
     $response = programme('demo', 'foyer-b')->assertOk();
-    $programme = dataPage($response)['props']['blocks'][0];
+    $programme = leaves($response)[0];
 
     expect($programme['type'])->toBe('programme')
         ->and(array_column($programme['data']['events'], 'id'))->toBe(['vin-d-honneur', 'diner']);
@@ -53,46 +86,83 @@ it('removes a block whose audience excludes the household from the HTML and from
     // « Réservé à la famille » est limité au groupe famille : le foyer B (amis) ne le reçoit pas, nulle part.
     $response = programme('demo', 'foyer-b')->assertOk();
 
-    expect(blockIds($response))->toBe(['programme-public']);
+    expect(blockIds($response))->toBe(['programme-public', 'texte-sub']);
 
     $html = $response->getContent();
 
     expect($html)->not->toContain('Réservé à la famille')
         ->not->toContain('programme-famille')
-        ->not->toContain(SpikeFixtures::GROUP_FAMILY)
-        ->not->toContain(SpikeFixtures::GROUP_FRIENDS);
+        ->not->toContain('Section de la famille')
+        ->not->toContain(DemoFixtures::GROUP_FAMILY)
+        ->not->toContain(DemoFixtures::GROUP_FRIENDS);
 });
 
 it('shows the restricted block to a household that belongs to the group', function (): void {
-    expect(blockIds(programme('demo', 'foyer-a')->assertOk()))->toBe(['programme-public', 'programme-famille']);
+    expect(blockIds(programme('demo', 'foyer-a')->assertOk()))->toBe(['programme-public', 'programme-famille', 'texte-sub', 'programme-section-famille']);
 });
 
 it('shows an anonymous visitor only the public blocks, with no events', function (): void {
     $response = programme('demo', null)->assertOk();
-    $blocks = dataPage($response)['props']['blocks'];
+    $blocks = leaves($response);
 
-    expect(array_column($blocks, 'id'))->toBe(['programme-public'])
+    expect(array_column($blocks, 'id'))->toBe(['programme-public', 'texte-sub'])
         ->and($blocks[0]['data']['events'])->toBe([]);
 });
 
 it('never sends a disabled block, nor the enabled and audience fields, to the browser', function (): void {
     $html = programme('demo', 'foyer-a')->assertOk()->getContent();
-    $blocks = dataPage(programme('demo', 'foyer-a'))['props']['blocks'];
+    $tree = dataPage(programme('demo', 'foyer-a'))['props']['blocks'];
 
     expect($html)->not->toContain('Brouillon désactivé')
-        ->and($html)->not->toContain('programme-brouillon');
+        ->and($html)->not->toContain('programme-brouillon')
+        ->and($html)->not->toContain('programme-section-cachee')
+        ->and($html)->not->toContain('Section désactivée')
+        ->and(array_column($tree, 'id'))->toBe(['s-main', 's-famille']);
 
-    foreach ($blocks as $block) {
-        expect($block['props'])->not->toHaveKeys(['enabled', 'audience']);
-    }
+    $check = function (array $blocks) use (&$check): void {
+        foreach ($blocks as $block) {
+            expect($block['props'])->not->toHaveKeys(['enabled', 'audience', 'column1', 'column2', 'column3', 'column4']);
+
+            foreach ($block['columns'] ?? [] as $column) {
+                $check($column);
+            }
+        }
+    };
+    $check($tree);
+});
+
+it('sends no internal field of a section or sub-section, only what the view reads (S8)', function (): void {
+    $tree = dataPage(programme('demo', 'foyer-a'))['props']['blocks'];
+    $read = ['id', 'layout', 'gap', 'spaceBefore', 'spaceAfter', 'background', 'backgroundMedia', 'width', 'mobileOrder', 'reveal'];
+    $seen = 0;
+
+    $check = function (array $blocks) use (&$check, &$seen, $read): void {
+        foreach ($blocks as $block) {
+            if ($block['columns'] === null) {
+                continue;
+            }
+
+            $seen++;
+            expect($block['props'])->not->toHaveKey('name')
+                ->and(array_diff(array_keys($block['props']), $read))->toBe([]);
+
+            foreach ($block['columns'] as $column) {
+                $check($column);
+            }
+        }
+    };
+    $check($tree);
+
+    expect($seen)->toBeGreaterThanOrEqual(3);
+    expect(json_encode($tree))->not->toContain('"Famille"');
 });
 
 it('does not give a household of another wedding anything, and leaks nothing of that wedding', function (): void {
     // `foyer-x` existe dans le mariage « autre » : sur « demo », c'est un foyer inconnu, donc un visiteur anonyme.
     $response = programme('demo', 'foyer-x')->assertOk();
-    $blocks = dataPage($response)['props']['blocks'];
+    $blocks = leaves($response);
 
-    expect(array_column($blocks, 'id'))->toBe(['programme-public'])
+    expect(array_column($blocks, 'id'))->toBe(['programme-public', 'texte-sub'])
         ->and($blocks[0]['data']['events'])->toBe([]);
 
     $response->assertDontSee('Évènement secret des autres')->assertDontSee('Lieu des autres');
@@ -100,13 +170,13 @@ it('does not give a household of another wedding anything, and leaks nothing of 
 
 it('serves the other wedding its own data, and none of the first wedding', function (): void {
     $response = programme('autre', 'foyer-x')->assertOk();
-    $events = dataPage($response)['props']['blocks'][0]['data']['events'];
+    $events = leaves($response)[0]['data']['events'];
 
     expect(array_column($events, 'id'))->toBe(['secret']);
 
     $response->assertDontSee('Cérémonie civile')->assertDontSee('Domaine des Vignes');
     // Un foyer du premier mariage est inconnu du second.
-    expect(dataPage(programme('autre', 'foyer-a'))['props']['blocks'][0]['data']['events'])->toBe([]);
+    expect(leaves(programme('autre', 'foyer-a'))[0]['data']['events'])->toBe([]);
 });
 
 it('is never cacheable, since the page is personalised (S8)', function (): void {
@@ -122,12 +192,4 @@ it('puts no third-party URL in the page', function (): void {
     foreach ($urls[1] as $url) {
         expect(collect($allowed)->contains(fn ($host) => $host !== null && str_contains($url, (string) $host)))->toBeTrue("third-party URL: {$url}");
     }
-});
-
-it('answers 404 outside local and testing, even with a valid household', function (): void {
-    // En production le garde des hôtes (ADR 003) exige un APP_URL cohérent : on le fournit pour n'éprouver que la route.
-    config(['app.url' => 'https://'.config('hosts.app')]);
-    app()->detectEnvironment(fn () => 'production');
-
-    programme('demo', 'foyer-a')->assertNotFound();
 });

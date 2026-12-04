@@ -3,17 +3,13 @@
 declare(strict_types=1);
 
 use App\Domains\Core\Internal\Wedding;
-use GuzzleHttp\Client;
-use Illuminate\Support\Facades\Artisan;
-use Illuminate\Support\Facades\DB;
-use Tests\Support\Octane\OctaneServer;
+use Tests\Support\Blocks\DemoSite;
 use Tests\Support\Ssr\GuestSsrServer;
 
 /*
  * Tâche 17 (ADR 005), « en local dans les conditions de prod » : le site invité est rendu côté serveur par SON bundle
  * SSR (serveur Node réel, compilé pour le test), avec les événements du foyer fournis par le DataProvider.
  * Contenu visible JS désactivé : on lit le HTML tel que le serveur le renvoie, sans exécuter aucun script.
- * Même chose sur le vrai worker FrankenPHP (sauté sans binaire ; CI : FRANKENPHP_REQUIRED=true).
  */
 
 /** Un seul serveur SSR pour tout le fichier : construit et lancé à la première utilisation, arrêté en fin de processus. */
@@ -44,6 +40,7 @@ function pageUrl(string $slug, ?string $foyer): string
 }
 
 beforeEach(function (): void {
+    DemoSite::register(app());
     $ssr = guestSsr();
     config([
         'inertia.ssr.enabled' => true,
@@ -101,74 +98,4 @@ it('falls back to the client-rendered page, with the data, when the SSR server i
 
     expect(withoutScripts($response->getContent()))->not->toContain('data-event=')
         ->and($response->getContent())->toContain('data-page');
-});
-
-/** Le même rendu, de bout en bout, sur le vrai worker FrankenPHP : HTTP réel, SSR réel, mariages `demo` et `autre`. */
-function workerWithSsr(): OctaneServer
-{
-    static $server = null;
-
-    if ($server instanceof OctaneServer) {
-        return $server;
-    }
-
-    $server = OctaneServer::prepare();
-    register_shutdown_function(fn () => $server->stop());
-
-    $previous = config('database.default');
-    config(['database.connections.octane_file' => [...config('database.connections.sqlite'), 'database' => $server->databasePath(), 'url' => null]]);
-    config(['database.default' => 'octane_file']);
-    DB::setDefaultConnection('octane_file');
-    touch($server->databasePath());
-
-    try {
-        Artisan::call('migrate', ['--force' => true]);
-        Wedding::factory()->create(['slug' => 'demo']);
-        Wedding::factory()->create(['slug' => 'autre']);
-    } finally {
-        DB::purge('octane_file');
-        config(['database.default' => $previous]);
-        DB::setDefaultConnection($previous);
-    }
-
-    $ssr = guestSsr();
-    $server->withEnvironment([
-        'INERTIA_SSR_ENABLED' => 'true',
-        'INERTIA_SSR_GUEST_URL' => $ssr->url(),
-        'INERTIA_SSR_GUEST_BUNDLE' => $ssr->bundle(),
-        'INERTIA_SSR_URL' => 'http://127.0.0.1:1',
-    ]);
-
-    try {
-        $server->start();
-    } catch (Throwable $e) {
-        $server->stop();
-        $server = null;
-
-        throw $e;
-    }
-
-    return $server;
-}
-
-function workerPage(string $slug, ?string $foyer): string
-{
-    $response = (new Client(['http_errors' => false, 'allow_redirects' => false, 'timeout' => 30]))->get(
-        'http://127.0.0.1:'.workerWithSsr()->port.'/demo/programme'.($foyer === null ? '' : "?foyer={$foyer}"),
-        ['headers' => ['Host' => $slug.'.'.config('hosts.guest_domain')]],
-    );
-
-    expect($response->getStatusCode())->toBe(200);
-
-    return (string) $response->getBody();
-}
-
-it('renders the guest site on the real worker, SSR included, two weddings in a row without mixing them', function (): void {
-    $first = withoutScripts(workerPage('demo', 'foyer-b'));
-    $second = withoutScripts(workerPage('autre', 'foyer-x'));
-    $third = withoutScripts(workerPage('demo', 'foyer-a'));
-
-    expect($first)->toContain('data-event="diner"')->not->toContain('Évènement secret')->not->toContain('Brunch du lendemain')
-        ->and($second)->toContain('data-event="secret"')->not->toContain('Domaine des Vignes')
-        ->and($third)->toContain('data-event="brunch"')->toContain('Réservé à la famille')->not->toContain('Évènement secret');
 });

@@ -13,3 +13,50 @@
 
 @import './theme.css';
 @import './theme-guest.css';
+
+/*
+ * Effets d'apparition des blocs (`data-reveal`, ADR 005) : CSS seul, sans bibliothèque JS. Joués seulement si le visiteur
+ * n'a pas demandé de réduire les animations ; sinon le bloc est simplement affiché. Là où le navigateur sait lier
+ * l'animation au défilement, le bloc apparaît quand il entre à l'écran ; ailleurs, à l'affichage de la page.
+ */
+@keyframes reveal-fade {
+    from {
+        opacity: 0;
+    }
+}
+
+@keyframes reveal-slide {
+    from {
+        opacity: 0;
+        transform: translateY(2rem);
+    }
+}
+
+@keyframes reveal-zoom {
+    from {
+        opacity: 0;
+        transform: scale(0.92);
+    }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    [data-reveal] {
+        animation: 0.7s ease-out both reveal-fade;
+    }
+
+    [data-reveal='slide'] {
+        animation-name: reveal-slide;
+    }
+
+    [data-reveal='zoom'] {
+        animation-name: reveal-zoom;
+    }
+
+    @supports (animation-timeline: view()) {
+        [data-reveal] {
+            animation-timeline: view();
+            animation-range: entry 0% entry 60%;
+            animation-duration: auto;
+        }
+    }
+}

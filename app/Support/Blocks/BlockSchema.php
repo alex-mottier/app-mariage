@@ -51,26 +51,46 @@ final readonly class BlockSchema
     }
 
     /**
-     * Métadonnées de chaque type de bloc connu, d'après `x-block`.
+     * Métadonnées de chaque type de bloc connu, d'après `x-block`. Le schéma est un arbre (sections, colonnes, blocs) et
+     * ses définitions réutilisées sont des `$ref` : on parcourt tout le document à la recherche de `x-block`.
      *
      * @return array<string, array{version: int, dataProvider: ?string}>
      */
     public function blocks(): array
     {
-        $items = $this->document()->properties->fr->properties->content->items->oneOf ?? [];
         $blocks = [];
-
-        foreach ($items as $item) {
-            $meta = $item->{'x-block'} ?? null;
-
-            if ($meta instanceof stdClass && is_string($meta->type ?? null) && is_int($meta->version ?? null)) {
-                $blocks[$meta->type] = [
-                    'version' => $meta->version,
-                    'dataProvider' => is_string($meta->dataProvider ?? null) ? $meta->dataProvider : null,
-                ];
-            }
-        }
+        $this->collect($this->document(), $blocks);
+        ksort($blocks);
 
         return $blocks;
+    }
+
+    /** @param  array<string, array{version: int, dataProvider: ?string}>  $blocks */
+    private function collect(mixed $node, array &$blocks): void
+    {
+        if (is_array($node)) {
+            foreach ($node as $child) {
+                $this->collect($child, $blocks);
+            }
+
+            return;
+        }
+
+        if (! $node instanceof stdClass) {
+            return;
+        }
+
+        $meta = $node->{'x-block'} ?? null;
+
+        if ($meta instanceof stdClass && is_string($meta->type ?? null) && is_int($meta->version ?? null)) {
+            $blocks[$meta->type] = [
+                'version' => $meta->version,
+                'dataProvider' => is_string($meta->dataProvider ?? null) ? $meta->dataProvider : null,
+            ];
+        }
+
+        foreach (get_object_vars($node) as $child) {
+            $this->collect($child, $blocks);
+        }
     }
 }

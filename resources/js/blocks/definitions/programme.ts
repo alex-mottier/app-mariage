@@ -14,7 +14,7 @@ export const programme = defineBlock({
             .string()
             .min(1)
             .max(120)
-            .meta({ 'x-label': 'blocks.programme.title' }),
+            .meta({ 'x-label': 'blocks.common.title' }),
         intro: z.string().max(500).meta({
             'x-label': 'blocks.programme.intro',
             'x-widget': 'textarea',

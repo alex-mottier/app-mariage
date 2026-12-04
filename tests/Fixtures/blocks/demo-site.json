@@ -1,0 +1,216 @@
+{
+    "fr": {
+        "root": {
+            "props": {
+                "title": "Notre mariage"
+            }
+        },
+        "content": [
+            {
+                "type": "section",
+                "props": {
+                    "id": "s-main",
+                    "enabled": true,
+                    "audience": {
+                        "kind": "public",
+                        "groups": []
+                    },
+                    "reveal": "none",
+                    "name": "Programme",
+                    "layout": "1-1",
+                    "gap": "md",
+                    "spaceBefore": "md",
+                    "spaceAfter": "md",
+                    "background": "none",
+                    "width": "centered",
+                    "mobileOrder": "normal",
+                    "column1": [
+                        {
+                            "type": "programme",
+                            "props": {
+                                "id": "programme-public",
+                                "enabled": true,
+                                "audience": {
+                                    "kind": "public",
+                                    "groups": []
+                                },
+                                "reveal": "none",
+                                "title": "Programme",
+                                "intro": "Les événements auxquels votre foyer est invité.",
+                                "showVenues": true,
+                                "mapUrl": "https://www.openstreetmap.org/?mlat=46.5197&mlon=6.6323"
+                            }
+                        },
+                        {
+                            "type": "programme",
+                            "props": {
+                                "id": "programme-famille",
+                                "enabled": true,
+                                "audience": {
+                                    "kind": "groups",
+                                    "groups": [
+                                        {
+                                            "groupId": "0194f0aa-0000-7000-8000-000000000001"
+                                        }
+                                    ]
+                                },
+                                "reveal": "none",
+                                "title": "Réservé à la famille",
+                                "intro": "",
+                                "showVenues": true,
+                                "mapUrl": ""
+                            }
+                        }
+                    ],
+                    "column2": [
+                        {
+                            "type": "sous-section",
+                            "props": {
+                                "id": "sub-main",
+                                "enabled": true,
+                                "audience": {
+                                    "kind": "public",
+                                    "groups": []
+                                },
+                                "reveal": "none",
+                                "name": "",
+                                "layout": "1-1",
+                                "gap": "md",
+                                "spaceBefore": "md",
+                                "spaceAfter": "md",
+                                "background": "none",
+                                "width": "centered",
+                                "mobileOrder": "normal",
+                                "column1": [
+                                    {
+                                        "type": "texte",
+                                        "props": {
+                                            "id": "texte-sub",
+                                            "enabled": true,
+                                            "audience": {
+                                                "kind": "public",
+                                                "groups": []
+                                            },
+                                            "reveal": "fade",
+                                            "body": "Un texte dans une sous-section.",
+                                            "align": "left"
+                                        }
+                                    }
+                                ],
+                                "column2": [
+                                    {
+                                        "type": "programme",
+                                        "props": {
+                                            "id": "programme-brouillon",
+                                            "enabled": false,
+                                            "audience": {
+                                                "kind": "public",
+                                                "groups": []
+                                            },
+                                            "reveal": "none",
+                                            "title": "Brouillon désactivé",
+                                            "intro": "",
+                                            "showVenues": true,
+                                            "mapUrl": ""
+                                        }
+                                    }
+                                ],
+                                "column3": [],
+                                "column4": []
+                            }
+                        }
+                    ],
+                    "column3": [],
+                    "column4": []
+                }
+            },
+            {
+                "type": "section",
+                "props": {
+                    "id": "s-off",
+                    "enabled": false,
+                    "audience": {
+                        "kind": "public",
+                        "groups": []
+                    },
+                    "reveal": "none",
+                    "name": "Section cachée",
+                    "layout": "1",
+                    "gap": "md",
+                    "spaceBefore": "md",
+                    "spaceAfter": "md",
+                    "background": "none",
+                    "width": "centered",
+                    "mobileOrder": "normal",
+                    "column1": [
+                        {
+                            "type": "programme",
+                            "props": {
+                                "id": "programme-section-cachee",
+                                "enabled": true,
+                                "audience": {
+                                    "kind": "public",
+                                    "groups": []
+                                },
+                                "reveal": "none",
+                                "title": "Section désactivée",
+                                "intro": "",
+                                "showVenues": true,
+                                "mapUrl": ""
+                            }
+                        }
+                    ],
+                    "column2": [],
+                    "column3": [],
+                    "column4": []
+                }
+            },
+            {
+                "type": "section",
+                "props": {
+                    "id": "s-famille",
+                    "enabled": true,
+                    "audience": {
+                        "kind": "groups",
+                        "groups": [
+                            {
+                                "groupId": "0194f0aa-0000-7000-8000-000000000001"
+                            }
+                        ]
+                    },
+                    "reveal": "none",
+                    "name": "Famille",
+                    "layout": "1",
+                    "gap": "md",
+                    "spaceBefore": "md",
+                    "spaceAfter": "md",
+                    "background": "none",
+                    "width": "centered",
+                    "mobileOrder": "normal",
+                    "column1": [
+                        {
+                            "type": "programme",
+                            "props": {
+                                "id": "programme-section-famille",
+                                "enabled": true,
+                                "audience": {
+                                    "kind": "public",
+                                    "groups": []
+                                },
+                                "reveal": "none",
+                                "title": "Section de la famille",
+                                "intro": "",
+                                "showVenues": true,
+                                "mapUrl": ""
+                            }
+                        }
+                    ],
+                    "column2": [],
+                    "column3": [],
+                    "column4": []
+                }
+            }
+        ],
+        "zones": {}
+    }
+}

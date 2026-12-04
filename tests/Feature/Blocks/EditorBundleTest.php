@@ -49,16 +49,14 @@ it('keeps Puck and Zod out of every chunk the guest and admin entries can reach,
     }
 })->with(['resources/js/guest.tsx', 'resources/js/admin.tsx']);
 
-it('loads Puck only on demand in the back-office: the entry and its static imports do not contain it', function (): void {
+it('keeps Puck out of the static back-office chunks (it is loaded on demand, or not at all)', function (): void {
+    // Tâche 36 : la page de démonstration de l'éditeur est retirée, donc plus aucune page ne charge l'éditeur Puck et il
+    // n'est plus dans le build. La tâche 39 (édition) décidera s'il revient ; si oui, elle rétablit ici l'assertion
+    // « le chunk de l'éditeur fait partie du build » et le budget `heavyChunks` de `bundle-budget.json`.
     foreach (reachableJs('resources/js/app.tsx', dynamic: false) as $file) {
         expect((string) file_get_contents(public_path('build/'.$file)))
             ->not->toMatch('/dnd-kit|tiptap/i', "static back-office chunk {$file}");
     }
-
-    $editor = collect(reachableJs('resources/js/app.tsx', dynamic: true))
-        ->contains(fn (string $file): bool => str_contains((string) file_get_contents(public_path('build/'.$file)), 'dnd-kit'));
-
-    expect($editor)->toBeTrue('the editor chunk is part of the build');
 });
 
 it('ships no reference to a third-party CDN or font host in any compiled file', function (): void {

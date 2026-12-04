@@ -6,6 +6,7 @@
  * vit à part (`views/`) et ne prend que le TYPE des props : l'entrée invité n'embarque donc ni Zod ni Puck.
  */
 import { z } from 'zod';
+import { REVEALS } from './layout-tokens.ts';
 import { SAFE_URL_PATTERN } from './safe-url.ts';
 
 /** Version du format du document de site (JSON Schema généré, `schema_version` côté PHP). À incrémenter à toute rupture. */
@@ -15,8 +16,12 @@ export const SCHEMA_VERSION = 1;
 export type FieldMeta = {
     /** Clé de traduction du libellé dans l'éditeur (back-office, français). */
     'x-label': string;
-    /** Widget de l'éditeur ; `text` par défaut pour une chaîne. */
-    'x-widget'?: 'text' | 'textarea';
+    /** Widget de l'éditeur ; `text` par défaut pour une chaîne. `richtext` : texte à paragraphes (voir `richText`). */
+    'x-widget'?: 'text' | 'textarea' | 'richtext' | 'slot';
+    /** Préfixe des clés de libellé des options d'une énumération (`<préfixe>.<valeur>`) ; par défaut `blocks.<champ>`. */
+    'x-options'?: string;
+    /** Types de blocs acceptés dans un champ `slot` (colonne) : liste fermée, aussi vérifiée par le schéma. */
+    'x-allow'?: readonly string[];
 };
 
 /**
@@ -25,6 +30,17 @@ export type FieldMeta = {
  */
 export const safeUrl = (): z.ZodString =>
     z.string().max(500).regex(SAFE_URL_PATTERN);
+
+/**
+ * Texte riche d'un bloc : du TEXTE, des paragraphes séparés par une ligne vide, jamais de balisage (S4 : aucun HTML dans le
+ * document, donc rien à injecter ; le rendu crée un `<p>` par paragraphe). Le vrai texte riche assaini côté serveur
+ * (tâche 37) remplacera ce helper à un seul endroit. L'éditeur le montre comme une zone de texte.
+ */
+export const richText = (max: number, label: string): z.ZodString =>
+    z
+        .string()
+        .max(max)
+        .meta({ 'x-label': label, 'x-widget': 'richtext' } satisfies FieldMeta);
 
 /** Audience commune à tous les blocs : qui voit le bloc. Le filtre est côté serveur, avant les props (S8). */
 export const audienceSchema = z
@@ -56,6 +72,11 @@ const commonShape = {
     /** Interrupteur du mode simple : un bloc désactivé reste dans le document mais n'est jamais rendu. */
     enabled: z.boolean().meta({ 'x-label': 'blocks.enabled.label' }),
     audience: audienceSchema,
+    /** Effet d'apparition CSS du bloc (aucun, fondu, glissement, zoom). */
+    reveal: z.enum(REVEALS).meta({
+        'x-label': 'blocks.reveal.label',
+        'x-options': 'blocks.reveal',
+    }),
 } satisfies z.ZodRawShape;
 
 export type BlockOptions<
@@ -93,6 +114,7 @@ export type BlockDefinition<
     readonly defaultProps: z.output<z.ZodObject<TShape>> & {
         enabled: true;
         audience: Audience;
+        reveal: 'none';
     };
 };
 
@@ -142,6 +164,49 @@ export function defineBlock<
             ...options.defaults,
             enabled: true,
             audience: PUBLIC_AUDIENCE,
+            reveal: 'none',
         },
     };
+}
+
+/** Un bloc stocké (et donc un élément de colonne Puck) : le type exact des props dépend de la définition. */
+export type StoredBlock = {
+    type: string;
+    props: Record<string, unknown> & { id: string; enabled: boolean };
+};
+
+const instances = new WeakMap<BlockDefinition, z.ZodType<StoredBlock>>();
+
+/**
+ * Un bloc tel qu'il est stocké dans le document : `{ type, props }`. Mémorisé par définition : le MÊME objet est réutilisé
+ * dans chaque colonne qui l'accepte, ce qui le fait référencer (`$ref`) plutôt que recopier dans le JSON Schema généré.
+ * `x-block` porte ce que PHP lit : type, version et fournisseur de données.
+ */
+export function blockInstanceSchema(
+    definition: BlockDefinition,
+): z.ZodType<StoredBlock> {
+    const known = instances.get(definition);
+
+    if (known !== undefined) {
+        return known;
+    }
+
+    const schema = z
+        .strictObject({
+            type: z.literal(definition.type),
+            props: definition.props,
+        })
+        .meta({
+            'x-block': {
+                type: definition.type,
+                version: definition.version,
+                ...(definition.dataProvider === undefined
+                    ? {}
+                    : { dataProvider: definition.dataProvider }),
+            },
+        }) as unknown as z.ZodType<StoredBlock>;
+
+    instances.set(definition, schema);
+
+    return schema;
 }

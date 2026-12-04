@@ -17,4 +17,6 @@ export type GuestBlock = {
     type: string;
     props: Record<string, unknown>;
     data: Record<string, unknown> | null;
+    /** Conteneurs seulement (section, sous-section) : le contenu de chaque colonne utilisée, déjà filtré. */
+    columns?: GuestBlock[][] | null;
 };
