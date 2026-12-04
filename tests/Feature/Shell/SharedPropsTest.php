@@ -80,7 +80,8 @@ it('shares the weddings of the account as identity DTOs (slug, names, date), and
 
 it('shares nothing about a wedding the account does not belong to: names, date and slug (A/B)', function (): void {
     $ab = TenantAB::fresh();
-    $ab->seed(fn (string $label) => Membership::factory()->create());
+    // Fixed account name: a random faker name (e.g. « Bruno … ») would collide with the B partner name asserted absent below.
+    $ab->seed(fn (string $label) => Membership::factory()->for(User::factory()->state(['name' => 'Member of A']))->create());
     $ab->inA(function () use ($ab): void {
         $ab->a->forceFill(['partner_one' => 'Alice', 'partner_two' => 'Anton', 'wedding_date' => '2027-06-13'])->save();
     });

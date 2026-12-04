@@ -18,8 +18,12 @@ it('has a permission policy (can:<permission>) on every wedding route of the bac
 it('only exempts member-only routes that exist', function (): void {
     $names = collect(app(Router::class)->getRoutes()->getRoutes())->map(fn ($route) => $route->getName())->all();
 
-    foreach (array_keys(BackOfficeRouteAuthorization::MEMBER_ONLY) as $name) {
-        expect($names)->toContain($name);
+    foreach (BackOfficeRouteAuthorization::MEMBER_ONLY as $name => $exemption) {
+        $route = app(Router::class)->getRoutes()->getByName($name);
+
+        expect($names)->toContain($name)
+            ->and($route?->uri())->toBe($exemption['uri'])
+            ->and($route?->methods())->toContain($exemption['method']);
     }
 });
 
@@ -31,4 +35,21 @@ it('detects a wedding route without a policy, with an unknown ability, or with t
 
     expect(BackOfficeRouteAuthorization::violations(app(Router::class)))
         ->toBe(['GET w/{wedding}/probe-none', 'GET w/{wedding}/probe-unknown', 'GET w/{wedding}/probe-removed']);
+});
+
+it('selects back-office wedding routes by middleware or Wedding parameter, not by the w/ URI prefix', function (): void {
+    Route::middleware(['auth', 'wedding.context'])->get('x/{wedding}/probe-prefix', fn () => 'x');
+    Route::middleware(['auth', 'wedding.context'])->get('probe-no-param/{other}', fn () => 'x');
+    Route::middleware(['auth', 'wedding.context', 'can:guests.view'])->get('x/{wedding}/probe-prefix-ok', fn () => 'x');
+
+    expect(BackOfficeRouteAuthorization::violations(app(Router::class)))
+        ->toBe(['GET x/{wedding}/probe-prefix', 'GET probe-no-param/{other}']);
+});
+
+it('exempts a member-only route only when name, method and URI all match', function (): void {
+    Route::middleware(['auth', 'wedding.context'])->get('w/{wedding}/budget-probe', fn () => 'x')->name('wedding.home');
+    Route::middleware(['auth', 'wedding.context'])->get('w/{wedding}/pin', fn () => 'x')->name('wedding.pin');
+
+    expect(BackOfficeRouteAuthorization::violations(app(Router::class)))
+        ->toBe(['GET w/{wedding}/budget-probe', 'GET w/{wedding}/pin']);
 });

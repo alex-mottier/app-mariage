@@ -52,7 +52,7 @@ final class WeddingRouteGuard
         return $found;
     }
 
-    private static function touchesWedding(Route $route): bool
+    public static function touchesWedding(Route $route): bool
     {
         if (str_contains($route->uri(), '{wedding}')) {
             return true;
