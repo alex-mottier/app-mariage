@@ -58,4 +58,22 @@ export const home = {
         'Un proche peut préparer avec vous, avec les droits que vous choisissez.',
     'home.action.inviteCoOrganizer.why':
         'une seule personne peut ouvrir ce mariage : en cas de perte d’accès, personne d’autre ne peut aider.',
+    'home.replies.title': 'Réponses',
+    'home.replies.empty': 'Aucun invité pour l’instant.',
+    'home.replies.hint':
+        'Quand vous aurez ajouté vos invités, chacun apparaîtra ici avec sa réponse : oui, non ou en attente.',
+    'home.upcoming.title': 'À venir',
+    'home.upcoming.lastMonth': 'Le dernier mois commence',
+    'home.upcoming.wedding': 'Le jour J',
+    'home.upcoming.empty': 'Rien de prévu pour l’instant.',
+    'home.upcoming.hint':
+        'Visites, dégustations et dates limites apparaîtront ici dès que vous les aurez ajoutées.',
+    'home.money.title': 'Reste à payer',
+    'home.money.empty': 'Aucun montant saisi pour l’instant.',
+    'home.money.hint':
+        'Le reste à payer s’affichera ici dès que votre budget sera renseigné, pour les personnes autorisées à le voir.',
+    'home.feed.title': 'Depuis votre dernière visite',
+    'home.feed.empty': 'Pas encore de nouveauté.',
+    'home.feed.hint':
+        'Les nouvelles réponses, les messages et les tâches terminées par votre équipe apparaîtront ici.',
 } as const;

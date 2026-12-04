@@ -10,6 +10,7 @@ import {
     resetDeferred,
 } from '@/home/next-action';
 import { t } from '@/home/t';
+import { cn } from '@/lib/utils';
 
 type ActionKey = App.Domains.Home.Public.Data.NextActionKey;
 
@@ -143,6 +144,11 @@ export function NextActionSection({
                             })}
                         </span>
                     </p>
+                    {href === null && (
+                        <p className="text-sm text-muted-foreground sm:col-start-1">
+                            {t('home.next.soon')}
+                        </p>
+                    )}
                     <div className="mt-3 flex flex-wrap items-center gap-2 sm:col-start-2 sm:row-span-3 sm:row-start-1 sm:mt-0 sm:justify-end">
                         {href !== null && (
                             <Button asChild>
@@ -154,16 +160,12 @@ export function NextActionSection({
                         <Button
                             type="button"
                             variant="ghost"
+                            className={cn(href === null && 'max-sm:-ml-4')}
                             onClick={() => later(choice.key)}
                         >
                             {t('home.next.later')}
                         </Button>
                     </div>
-                    {href === null && (
-                        <p className="text-sm text-muted-foreground sm:col-start-1">
-                            {t('home.next.soon')}
-                        </p>
-                    )}
                 </div>
             )}
             {choice.kind === 'deferred' && (

@@ -2,6 +2,7 @@ import { Head, usePage } from '@inertiajs/react';
 import { CalendarDays } from 'lucide-react';
 import { useState } from 'react';
 import { Frise } from '@/home/frise';
+import { HomeSections } from '@/home/home-sections';
 import {
     firstName,
     formatMilestoneDate,
@@ -21,10 +22,9 @@ type HomeProps = {
 };
 
 /**
- * Accueil d'un mariage (tâche 18f, design.md §11.4) : une phrase (« Plus que 191 jours. »), la frise jusqu'au jour J,
- * une seule prochaine action. Tout vient de ce qui existe (prénoms, date, création, appartenances) ; les blocs dont le
- * module manque (réponses par invité, reste à payer, à venir, « Depuis votre dernière visite ») sont absents, jamais
- * remplacés par de faux chiffres : chaque module branchera le sien (voir taches-J1/J2).
+ * Accueil d'un mariage (tâche 18f, design.md §11.4) : une phrase, la frise jusqu'au jour J, une seule prochaine action,
+ * puis les quatre emplacements de la maquette. Tout vient de ce qui existe ; les blocs dont le module manque montrent
+ * un état vide vrai, jamais de faux chiffre (voir `HomeSections` et taches-J1/J2).
  */
 export default function WeddingHome() {
     const { home, auth } = usePage<HomeProps>().props;
@@ -90,10 +90,20 @@ export default function WeddingHome() {
                 </section>
                 <NextActionSection
                     key={slug}
-                    actions={home.nextActions}
+                    // Une fois le jour J arrivé, les étapes de préparation n'ont plus de raison d'être « maintenant ».
+                    actions={days !== null && days <= 0 ? [] : home.nextActions}
                     slug={slug}
                     today={today}
                     calmText={calmText}
+                />
+                <HomeSections
+                    upcoming={
+                        timeline?.milestones.filter(
+                            (m) =>
+                                m.state !== 'past' &&
+                                (m.key === 'lastMonth' || m.key === 'wedding'),
+                        ) ?? []
+                    }
                 />
             </div>
         </>
