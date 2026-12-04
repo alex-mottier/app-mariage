@@ -15,13 +15,14 @@ Route::inertia('/', 'welcome')->name('home');
 Route::middleware(['auth', 'verified'])->group(function () {
     Route::inertia('dashboard', 'dashboard')->name('dashboard');
 
-    // Page de référence visuelle du design system (tâche 12b) : 404 hors `local` (contrôleur).
-    Route::get('design', DesignReferenceController::class)->name('design.reference');
-
     // Spike Puck (tâche 17, ADR 005) : jetable, 404 hors `local`/`testing` (contrôleur).
     Route::get('demo/editor', [BlocksSpikeController::class, 'show'])->name('spike.editor.show');
     Route::post('demo/editor', [BlocksSpikeController::class, 'store'])->name('spike.editor.store');
 });
+
+// Page de référence visuelle du design system (tâche 12b) : 404 hors `local`, y compris sans session (le garde
+// `local` passe avant `auth`, voir bootstrap/app.php).
+Route::middleware(['local', 'auth', 'verified'])->get('design', DesignReferenceController::class)->name('design.reference');
 
 // Back-office d'un mariage : `/w/{wedding}` (slug) fixe le mariage courant, après authentification (S5). Accès réservé
 // aux comptes qui ont une appartenance (ability `access-wedding`, tâche 18) ; un slug inconnu ou interdit répond 404. Toute route d'un mariage

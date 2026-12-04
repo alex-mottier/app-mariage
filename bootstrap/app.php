@@ -3,11 +3,13 @@
 declare(strict_types=1);
 
 use App\Http\Middleware\EnsureHostConfiguration;
+use App\Http\Middleware\EnsureLocalEnvironment;
 use App\Http\Middleware\HandleAppearance;
 use App\Http\Middleware\HandleInertiaRequests;
 use App\Http\Middleware\ResolveBackOfficeWedding;
 use App\Http\Middleware\ResolveGuestWedding;
 use App\Http\Middleware\StartHostBoundSession;
+use Illuminate\Contracts\Auth\Middleware\AuthenticatesRequests;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -54,7 +56,10 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->alias([
             'wedding.context' => ResolveBackOfficeWedding::class,
             'wedding.guest' => ResolveGuestWedding::class,
+            'local' => EnsureLocalEnvironment::class,
         ]);
+        // Garde d'environnement avant l'authentification : une route de développement répond 404, jamais une redirection.
+        $middleware->prependToPriorityList(before: AuthenticatesRequests::class, prepend: EnsureLocalEnvironment::class);
         $middleware->prependToPriorityList(before: SubstituteBindings::class, prepend: ResolveBackOfficeWedding::class);
         $middleware->prependToPriorityList(before: SubstituteBindings::class, prepend: ResolveGuestWedding::class);
 
