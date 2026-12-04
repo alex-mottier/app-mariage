@@ -23,8 +23,17 @@ function draftJson(string $title = 'Notre mariage'): string
         'fr' => [
             'root' => ['props' => new stdClass],
             'content' => [[
-                'type' => 'accueil',
-                'props' => ['id' => 'accueil-1', 'enabled' => true, 'audience' => ['kind' => 'public', 'groups' => []], 'title' => $title, 'subtitle' => ''],
+                'type' => 'section',
+                'props' => [
+                    'id' => 'section-1', 'enabled' => true, 'audience' => ['kind' => 'public', 'groups' => []], 'reveal' => 'none',
+                    'name' => '', 'layout' => '1', 'gap' => 'md', 'spaceBefore' => 'md', 'spaceAfter' => 'md', 'background' => 'none',
+                    'width' => 'centered', 'mobileOrder' => 'normal',
+                    'column1' => [[
+                        'type' => 'accueil',
+                        'props' => ['id' => 'accueil-1', 'enabled' => true, 'audience' => ['kind' => 'public', 'groups' => []], 'reveal' => 'none', 'title' => $title, 'subtitle' => ''],
+                    ]],
+                    'column2' => [], 'column3' => [], 'column4' => [],
+                ],
             ]],
             'zones' => new stdClass,
         ],
@@ -44,7 +53,7 @@ it('stores a valid draft with the schema version, and reads it back as objects',
 
         expect($page->schema_version)->toBe(app(BlockSchema::class)->version())
             ->and($document)->toBeInstanceOf(stdClass::class)
-            ->and($document->fr->content[0]->props->title)->toBe('Notre mariage')
+            ->and($document->fr->content[0]->props->column1[0]->props->title)->toBe('Notre mariage')
             ->and($document->fr->zones)->toBeInstanceOf(stdClass::class);
     });
 });
@@ -55,7 +64,7 @@ it('replaces the draft of the same page instead of adding a second one', functio
         app(SaveSiteDraft::class)('home', draftJson('Deux'));
 
         expect(SitePage::query()->count())->toBe(1)
-            ->and(app(ReadSiteDraft::class)('home')->fr->content[0]->props->title)->toBe('Deux');
+            ->and(app(ReadSiteDraft::class)('home')->fr->content[0]->props->column1[0]->props->title)->toBe('Deux');
     });
 });
 
@@ -66,7 +75,7 @@ it('refuses an invalid draft and keeps the previous one', function (): void {
         $broken = str_replace('"enabled":true', '"enabled":"oui"', draftJson());
 
         expect(fn () => app(SaveSiteDraft::class)('home', $broken))->toThrow(InvalidSiteDocument::class)
-            ->and(app(ReadSiteDraft::class)('home')->fr->content[0]->props->title)->toBe('Gardé');
+            ->and(app(ReadSiteDraft::class)('home')->fr->content[0]->props->column1[0]->props->title)->toBe('Gardé');
     });
 });
 

@@ -12,7 +12,7 @@ use stdClass;
 
 /**
  * Valide un document de site `{ "fr": DonnéesPuck }` avec le JSON Schema généré (opis/json-schema), puis contrôle
- * ce que le schéma ne dit pas : langue par défaut présente (dans le schéma), identifiants de blocs uniques.
+ * ce que le schéma ne dit pas : identifiants de blocs uniques dans l'arbre, colonnes inutilisées vides, profondeur.
  *
  * Entrée : un document décodé avec `json_decode($json, false)` (objets), pas un tableau associatif. Raison : en
  * tableau PHP, `{}` et `[]` se confondent (`zones: {}` deviendrait `[]` et serait refusé). Colonne JSONB : lire avec
@@ -67,11 +67,16 @@ final readonly class BlockValidator
             return $errors === [] ? ['/: invalid'] : array_values(array_unique($errors));
         }
 
-        return $this->duplicateIds($document);
+        return $this->structureErrors($document);
     }
 
-    /** @return list<string> */
-    private function duplicateIds(mixed $document): array
+    /**
+     * Ce que le schéma ne dit pas : identifiants uniques dans toute l'arborescence d'une langue, contenu seulement dans
+     * les colonnes utilisées par la répartition, et profondeur maximale (défense en profondeur : le schéma l'interdit déjà).
+     *
+     * @return list<string>
+     */
+    private function structureErrors(mixed $document): array
     {
         $errors = [];
 
@@ -79,17 +84,61 @@ final readonly class BlockValidator
             $seen = [];
             $content = is_object($puckData) && is_array($puckData->content ?? null) ? $puckData->content : [];
 
-            foreach ($content as $index => $block) {
-                $id = is_object($block) && is_object($block->props ?? null) ? ($block->props->id ?? null) : null;
-
-                if (is_string($id) && isset($seen[$id])) {
-                    $errors[] = "/{$locale}/content/{$index}/props/id: duplicate block id";
-                }
-
-                $seen[(string) $id] = true;
-            }
+            $this->walk($content, "/{$locale}/content", 0, $seen, $errors);
         }
 
         return $errors;
+    }
+
+    /**
+     * @param  array<mixed>  $items
+     * @param  array<string, true>  $seen
+     * @param  list<string>  $errors
+     */
+    private function walk(array $items, string $path, int $depth, array &$seen, array &$errors): void
+    {
+        foreach ($items as $index => $block) {
+            $props = $block instanceof stdClass && ($block->props ?? null) instanceof stdClass ? $block->props : null;
+
+            if ($props === null) {
+                continue;
+            }
+
+            $id = $props->id ?? null;
+
+            if (is_string($id) && isset($seen[$id])) {
+                $errors[] = "{$path}/{$index}/props/id: duplicate block id";
+            }
+
+            $seen[(string) $id] = true;
+
+            if (! SiteLayout::isContainer($props)) {
+                continue;
+            }
+
+            if ($depth >= SiteLayout::MAX_CONTAINER_DEPTH) {
+                $errors[] = "{$path}/{$index}: nesting too deep";
+
+                continue;
+            }
+
+            $used = SiteLayout::usedColumns($props);
+
+            foreach (SiteLayout::COLUMN_KEYS as $position => $key) {
+                $column = $props->{$key} ?? [];
+
+                if (! is_array($column)) {
+                    continue;
+                }
+
+                if ($position >= $used && $column !== []) {
+                    $errors[] = "{$path}/{$index}/props/{$key}: column not used by the layout";
+
+                    continue;
+                }
+
+                $this->walk($column, "{$path}/{$index}/props/{$key}", $depth + 1, $seen, $errors);
+            }
+        }
     }
 }
