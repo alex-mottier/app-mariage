@@ -17,12 +17,17 @@ export type Milestone = {
     state: MilestoneState;
     /** Faux quand l'étiquette gênerait celle d'un voisin, ou que le jalon est passé : la vue le dessine alors en simple point, ou pas du tout. */
     showLabel: boolean;
+    /**
+     * Seulement pour « Aujourd'hui » : trop près du jour J pour avoir son propre point (les deux se recouvriraient) ;
+     * la vue n'en garde que l'étiquette et colore le point du jour J.
+     */
+    merged?: boolean;
 };
 
 export type Timeline = {
     /** Dans l'ordre chronologique. */
     milestones: Milestone[];
-    /** Part du chemin faite, entière, 0 à 100. */
+    /** Part du chemin faite, entière arrondie à l'inférieur : 100 seulement le jour J. */
     progress: number;
 };
 
@@ -33,6 +38,9 @@ const LABEL_GAP = 14;
 
 /** Écart minimal entre cette étiquette et les extrémités, pour qu'elle reste dans la frise. */
 const EDGE_GAP = 8;
+
+/** Part de la frise (en %) sous laquelle les points « Aujourd'hui » (22 px) et jour J (16 px) se recouvriraient sur 358 px (mobile). */
+const MERGE_GAP = 6;
 
 const DAY_MS = 86_400_000;
 
@@ -59,11 +67,11 @@ function stateOf(day: number, today: number): MilestoneState {
 
 /** Null sans date, une fois le mariage passé, ou si le mariage a été créé le jour J ou après. */
 export function buildTimeline(
-    createdOn: string,
+    createdOn: string | null,
     date: string | null,
     today: Date,
 ): Timeline | null {
-    const start = parseDay(createdOn);
+    const start = createdOn === null ? null : parseDay(createdOn);
     const end = date === null ? null : parseDay(date);
 
     if (start === null || end === null || end <= start) {
@@ -116,6 +124,7 @@ export function buildTimeline(
             position: todayPosition,
             state: 'today',
             showLabel: true,
+            merged: 100 - todayPosition < MERGE_GAP,
         });
     }
 
@@ -129,7 +138,7 @@ export function buildTimeline(
 
     milestones.sort((a, b) => a.position - b.position);
 
-    return { milestones, progress: Math.round(todayPosition) };
+    return { milestones, progress: Math.floor(todayPosition) };
 }
 
 /** Le prochain jalon réel (dernier mois, puis jour J), ou null sans frise. */

@@ -148,7 +148,64 @@ describe('buildTimeline', () => {
             day(2027, 3, 29),
         );
 
-        expect(timeline?.progress).toBe(Math.round((9 / 21) * 100));
+        expect(timeline?.progress).toBe(Math.floor((9 / 21) * 100));
+    });
+});
+
+describe('long preparations', () => {
+    it('keeps the last month as an upcoming milestone after more than 375 days, without a label', () => {
+        const timeline = buildTimeline(
+            '2026-01-01',
+            '2027-06-13',
+            day(2026, 12, 4),
+        );
+        const lastMonth = timeline?.milestones.find(
+            (m) => m.key === 'lastMonth',
+        );
+
+        expect(lastMonth).toMatchObject({
+            date: '2027-05-14',
+            state: 'upcoming',
+            showLabel: false,
+        });
+        expect(nextMilestone(timeline)?.key).toBe('lastMonth');
+    });
+});
+
+describe('the end of the preparation', () => {
+    const FRISE_PX = 358; // frise d'un écran de 390 px
+    const DOTS_PX = 11 + 8; // rayons des points « Aujourd'hui » et jour J
+
+    const todayAt = (daysLeft: number) => {
+        const timeline = buildTimeline(
+            '2026-12-04',
+            '2027-06-13',
+            day(2027, 6, 13 - daysLeft),
+        );
+
+        return timeline?.milestones.find((m) => m.key === 'today');
+    };
+
+    it.each([1, 7, 20])(
+        'never lets the two dots overlap at 390 px, %i days before (merged or apart)',
+        (daysLeft) => {
+            const today = todayAt(daysLeft)!;
+            const gap = ((100 - today.position) / 100) * FRISE_PX;
+
+            expect(today.merged === true || gap > DOTS_PX).toBe(true);
+        },
+    );
+
+    it('merges the day before the wedding and keeps the dots apart three weeks before', () => {
+        expect(todayAt(1)?.merged).toBe(true);
+        expect(todayAt(20)?.merged).toBe(false);
+    });
+
+    it('does not show a full gauge before the wedding day', () => {
+        expect(
+            buildTimeline('2026-12-04', '2027-06-13', day(2027, 6, 12))
+                ?.progress,
+        ).toBe(99);
     });
 });
 
