@@ -51,6 +51,8 @@ return [
             // Remplacés par .ai/guidelines/ (sans tinker ni make:, voir CLAUDE.md).
             'boost',
             'laravel/core',
+            // Docker est l'environnement de référence ; Herd n'est qu'un secours.
+            'herd',
         ],
     ],
 
