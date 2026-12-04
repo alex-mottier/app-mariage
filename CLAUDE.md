@@ -36,7 +36,7 @@ composer types:fresh                   # échoue si resources/js/generated n'est
 php artisan boost:update && pnpm check:fix   # régénère guidelines/skills Laravel Boost, puis reformate CLAUDE.md
 ```
 
-Laravel Boost (dev) : serveur MCP `php artisan boost:mcp` (config locale `.mcp.json`, sans secret), skills dans `.claude/skills/`. `.mcp.json`, `.claude/` et `boost.json` sont ignorés par git : après un clone, relancer `php artisan boost:install --guidelines --skills --mcp` et ne garder que Claude Code. La section `<laravel-boost-guidelines>` en fin de ce fichier est générée : ne pas l'éditer à la main ; en cas de conflit, les règles du projet ci-dessus priment.
+Laravel Boost (dev) : serveur MCP `php artisan boost:mcp` (config locale `.mcp.json`, sans secret), skills dans `.claude/skills/`. `.mcp.json`, `.claude/` et `boost.json` sont ignorés par git ; **le tri des consignes est versionné** : `config/boost.php` (exclut `deployments`, `boost`, `laravel/core` et la skill `deploying-to-cloud`, désactive les règles `.ai/rules`) et `.ai/guidelines/` (consignes du projet, en français). Après un clone, relancer `php artisan boost:install --guidelines --skills --mcp`, ne garder que Claude Code, et ne pas cocher Laravel Cloud ni `deploying-to-cloud` ; `php artisan boost:update` régénère ensuite la section générée en fin de ce fichier (entre les balises Boost). Ne jamais écrire ces balises littéralement dans le texte du projet : Boost remplacerait tout ce qui est entre la première et la dernière. Ne pas éditer la section à la main ; en cas de conflit, les règles du projet ci-dessus priment.
 CI (tâche 6) : `.github/workflows/ci.yml` (jobs `lint`, `types`, `tests`, `bundle-budget`, `audit`, `gitleaks`, `image`, `trivy`) ; `pnpm budget:check` après `pnpm build` ; `S3_REQUIRED=true` fait échouer le test S3 au lieu de le sauter (détail : README « CI »).
 Environnement Docker (même image que la prod, tâche 4) : `make up` (démarre tout, migrations incluses) / `make down` / `make test` (ci:check en conteneur, SQLite) / `make test-pg` (Pest sur Postgres 19, base `app_mariage_test`) / `make seed` (données fictives) / `make job-test` / `make check-cookies` (isolation des cookies entre hôtes, curl, lecture seule) / `make help`. URL : `https://app.mariage.localhost:8443`, `https://admin.mariage.localhost:8443`, `https://<slug>.invites.localhost:8443` ; hôtes et ports viennent de `.env.docker` (copié de `.env.docker.example`). Détail : README.
 
@@ -113,6 +113,35 @@ Détail et recettes : [`docs/tenancy.md`](docs/tenancy.md) (à lire avant tout c
 ===
 
 <laravel-boost-guidelines>
+=== .ai/boost rules ===
+
+# Laravel Boost
+
+## Outils
+
+- Boost est un serveur MCP propre à ce projet : préférer ses outils aux commandes shell ou à la lecture de fichiers.
+- `database-query` : requêtes en lecture seule. `database-schema` : structure des tables avant une migration ou un modèle.
+- `get-absolute-url` : schéma, hôte et port corrects avant de partager une URL.
+- `browser-logs` : erreurs récentes du navigateur seulement.
+
+## Documentation
+
+- Utiliser `search-docs` avant un changement qui dépend d'une API, d'une configuration ou d'un comportement propre à une version de l'écosystème Laravel. Inutile pour un simple texte.
+- Passer `packages` pour cibler ; plusieurs requêtes larges par sujet (`['rate limiting', 'routing rate limiting']`) ; ne pas répéter le nom du paquet dans la requête.
+
+## Artisan
+
+- Lancer les commandes `php artisan` directement. `php artisan list` et `--help` pour découvrir les options.
+- `php artisan route:list` (filtres `--method`, `--name`, `--path`, `--except-vendor`) et `php artisan config:show app.name`.
+- `--no-interaction` sur toute commande Artisan.
+
+=== .ai/laravel rules ===
+
+# Laravel
+
+- Liens vers d'autres pages : routes nommées et `route()` (jamais de chemin nu, voir règles d'hôtes).
+- Tests : utiliser les factories des modèles et leurs états avant de monter un modèle à la main.
+
 === foundation rules ===
 
 # Laravel Boost Guidelines
@@ -153,48 +182,6 @@ This project has domain-specific skills available in `**/skills/**`. You MUST ac
 
 - You must only create documentation files if explicitly requested by the user.
 
-=== boost rules ===
-
-# Laravel Boost
-
-## Tools
-
-- Laravel Boost is an MCP server with tools designed specifically for this application. Prefer Boost tools over manual alternatives like shell commands or file reads.
-- Use `database-query` to run read-only queries against the database instead of writing raw SQL in tinker.
-- Use `database-schema` to inspect table structure before writing migrations or models.
-- Use `get-absolute-url` to resolve the correct scheme, domain, and port for project URLs. Always use this before sharing a URL with the user.
-- Use `browser-logs` to read browser logs, errors, and exceptions. Only recent logs are useful, ignore old entries.
-
-## Searching Documentation (IMPORTANT)
-
-- Use `search-docs` before changes that depend on Laravel ecosystem APIs, behavior, configuration, or version-specific syntax. Skip it for copy-only edits and other changes where package documentation is irrelevant. Reuse sufficient results already in context instead of searching again.
-- Pass a `packages` array to scope results when you know which packages are relevant.
-- Use multiple broad, topic-based queries: `['rate limiting', 'routing rate limiting', 'routing']`. Expect the most relevant results first.
-- Do not add package names to queries because package info is already shared. Use `test resource table`, not `filament 4 test resource table`.
-
-### Search Syntax
-
-1. Use words for auto-stemmed AND logic: `rate limit` matches both "rate" AND "limit".
-2. Use `"quoted phrases"` for exact position matching: `"infinite scroll"` requires adjacent words in order.
-3. Combine words and phrases for mixed queries: `middleware "rate limit"`.
-4. Use multiple queries for OR logic: `queries=["authentication", "middleware"]`.
-
-## Project Rules
-
-- This project contains committed, area-grouped rules in `.ai/rules` when that directory exists, including path-scoped framework guidelines under `.ai/rules/boost`. Before you enter plan mode or create/edit any file, you MUST first: open @.ai/rules/index.md (it maps file globs to rule files), read every rule file whose globs cover the path(s) in scope, and run `grep -rin 'keyword' .ai/rules` to catch what a path match alone misses. Do not write code until you have read and are following every matching rule. If `.ai/rules` does not exist, continue without it.
-
-## Artisan
-
-- Run Artisan commands directly via the command line (e.g., `php artisan route:list`). Use `php artisan list` to discover available commands and `php artisan [command] --help` to check parameters.
-- Inspect routes with `php artisan route:list`. Filter with: `--method=GET`, `--name=users`, `--path=api`, `--except-vendor`, `--only-vendor`.
-- Read configuration values using dot notation: `php artisan config:show app.name`, `php artisan config:show database.default`. Or read config files directly from the `config/` directory.
-
-## Tinker
-
-- Execute PHP in app context for debugging and testing code. Do not create models without user approval, prefer tests with factories instead. Prefer existing Artisan commands over custom tinker code.
-- Always use single quotes to prevent shell expansion: `php artisan tinker --execute 'Your::code();'`
-    - Double quotes for PHP strings inside: `php artisan tinker --execute 'User::where("active", true)->count();'`
-
 === php rules ===
 
 # PHP
@@ -205,13 +192,6 @@ This project has domain-specific skills available in `**/skills/**`. You MUST ac
 - Use TitleCase for Enum keys: `FavoritePerson`, `BestLake`, `Monthly`.
 - Prefer PHPDoc blocks over inline comments. Only add inline comments for exceptionally complex logic.
 - Use array shape type definitions in PHPDoc blocks.
-
-=== deployments rules ===
-
-# Deployment
-
-- Laravel can be deployed using [Laravel Cloud](https://cloud.laravel.com/), which is the fastest way to deploy and scale production Laravel applications.
-- Activate the `deploying-to-cloud` skill whenever deploying to Laravel Cloud, configuring Cloud environments or resources, using the Cloud CLI, or troubleshooting Cloud deployments.
 
 === tests rules ===
 
@@ -245,32 +225,6 @@ This project has domain-specific skills available in `**/skills/**`. You MUST ac
 - Event renames: `invalid` is now `httpException`, `exception` is now `networkError`.
 - `router.cancel()` replaced by `router.cancelAll()`.
 - The `future` configuration namespace has been removed - all v2 future options are now always enabled.
-
-=== laravel/core rules ===
-
-# Do Things the Laravel Way
-
-- Use `php artisan make:` commands to create new files (i.e. migrations, controllers, models, etc.). You can list available Artisan commands using `php artisan list` and check their parameters with `php artisan [command] --help`.
-- If you're creating a generic PHP class, use `php artisan make:class`.
-- Pass `--no-interaction` to all Artisan commands to ensure they work without user input. You should also pass the correct `--options` to ensure correct behavior.
-
-### Model Creation
-
-- When creating new models, create useful factories and seeders for them too. Ask the user if they need any other things, using `php artisan make:model --help` to check the available options.
-
-## APIs & Eloquent Resources
-
-- For APIs, default to using Eloquent API Resources and API versioning unless existing API routes do not, then you should follow existing application convention.
-
-## URL Generation
-
-- When generating links to other pages, prefer named routes and the `route()` function.
-
-## Testing
-
-- When creating models for tests, use the factories for the models. Check if the factory has custom states that can be used before manually setting up the model.
-- Faker: Use methods such as `$this->faker->word()` or `fake()->randomDigit()`. Follow existing conventions whether to use `$this->faker` or `fake()`.
-- When creating tests, make use of `php artisan make:test [options] {name}` to create a feature test, and pass `--unit` to create a unit test. Most tests should be feature tests.
 
 === laravel-octane/core rules ===
 
