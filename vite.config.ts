@@ -7,25 +7,30 @@ import { defineConfig, lazyPlugins } from 'vite-plus';
 import legacyEnglish from './resources/js/i18n/legacy-english.json' with { type: 'json' };
 
 export default defineConfig({
-    plugins: lazyPlugins(() => [
-        laravel({
-            input: [
-                'resources/css/app.css',
-                'resources/js/app.tsx',
-                'resources/css/guest.css',
-                'resources/js/guest.tsx',
-                'resources/css/admin.css',
-                'resources/js/admin.tsx',
-            ],
-            refresh: true,
-        }),
-        inertia(),
-        react({ compiler: true }),
-        tailwindcss(),
-        wayfinder({
-            formVariants: true,
-        }),
-    ]),
+    // Vitest (tests JS purs, `vp test run`) n'a besoin d'aucun plugin ; laravel-vite-plugin refuse de se charger en CI.
+    plugins: lazyPlugins(() =>
+        process.env.VITEST
+            ? []
+            : [
+                  laravel({
+                      input: [
+                          'resources/css/app.css',
+                          'resources/js/app.tsx',
+                          'resources/css/guest.css',
+                          'resources/js/guest.tsx',
+                          'resources/css/admin.css',
+                          'resources/js/admin.tsx',
+                      ],
+                      refresh: true,
+                  }),
+                  inertia(),
+                  react({ compiler: true }),
+                  tailwindcss(),
+                  wayfinder({
+                      formVariants: true,
+                  }),
+              ],
+    ),
     test: {
         include: ['resources/js/**/*.test.ts'],
         environment: 'node',
