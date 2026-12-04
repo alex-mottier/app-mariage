@@ -43,14 +43,14 @@ use Illuminate\Support\Carbon;
  */
 #[Fillable(['slug'])]
 #[UseFactory(WeddingFactory::class)]
-class Wedding extends Model
+final class Wedding extends Model
 {
     /** @use HasFactory<WeddingFactory> */
     use HasFactory, HasUuids;
 
     protected static function booted(): void
     {
-        static::saving(function (self $wedding): void {
+        self::saving(function (self $wedding): void {
             if (! $wedding->isDirty('slug')) {
                 return;
             }
@@ -75,13 +75,14 @@ class Wedding extends Model
     /**
      * Requête de base qui refuse de lister les mariages (S5, A1, A6) : voir `WeddingRootQueryBuilder`. Elle écrit
      * seulement si c'est **la requête autorisée par ce modèle** : l'autorisation n'est pas une méthode du builder (qu'un
-     * transfert d'appel atteindrait) mais cet état privé, comparé par identité d'objet.
+     * transfert d'appel atteindrait) mais cet état privé, comparé par identité d'objet. L'autorisation est **à usage
+     * unique** (m15) : elle est consommée par la première écriture, donc un listener `created`/`updated` ne la retrouve pas.
      */
     protected function newBaseQueryBuilder(): QueryBuilder
     {
         $connection = $this->getConnection();
 
-        return new WeddingRootQueryBuilder($connection, $connection->getQueryGrammar(), $connection->getPostProcessor(), fn (QueryBuilder $query): bool => $query === $this->authorizedQuery);
+        return new WeddingRootQueryBuilder($connection, $connection->getQueryGrammar(), $connection->getPostProcessor(), $this->consumeAuthorization(...));
     }
 
     /**
@@ -128,6 +129,51 @@ class Wedding extends Model
         $this->authorizedQuery = $query->getQuery();
 
         return $query;
+    }
+
+    private function consumeAuthorization(QueryBuilder $query): bool
+    {
+        $authorized = $query === $this->authorizedQuery;
+        $this->authorizedQuery = null;
+
+        return $authorized;
+    }
+
+    /**
+     * `increment()` et `decrement()` passent par `setKeysForSaveQuery()` sans `writing()` et ne déclenchent pas `saving` :
+     * ils sont enveloppés comme les autres écritures, et le slug (colonne ou `$extra`) reste immuable (m16).
+     *
+     * @param  string  $column
+     * @param  float|int  $amount
+     * @param  array<string, mixed>  $extra
+     * @param  string  $method
+     */
+    protected function incrementOrDecrement($column, $amount, $extra, $method)
+    {
+        $this->assertSlugUntouched([$column => true] + $extra);
+
+        return $this->writing(fn (): mixed => parent::incrementOrDecrement($column, $amount, $extra, $method));
+    }
+
+    /**
+     * @param  array<string, float|int>  $columns
+     * @param  array<string, mixed>  $extra
+     */
+    protected function incrementOrDecrementEach(array $columns, array $extra, string $method)
+    {
+        $this->assertSlugUntouched($columns + $extra);
+
+        return $this->writing(fn (): mixed => parent::incrementOrDecrementEach($columns, $extra, $method));
+    }
+
+    /**
+     * @param  array<array-key, mixed>  $columns
+     */
+    private function assertSlugUntouched(array $columns): void
+    {
+        if ($this->exists && array_key_exists('slug', $columns)) {
+            throw WeddingSlugImmutable::for($this->getOriginal('slug'));
+        }
     }
 
     /**
