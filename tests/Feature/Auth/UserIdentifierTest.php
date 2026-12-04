@@ -27,7 +27,12 @@ it('gives an account a UUIDv7 id, never exposed to the front', function (): void
 it('creates accounts with distinct, time-ordered ids', function (): void {
     $ids = User::factory()->count(3)->create()->pluck('id')->all();
 
-    expect(array_unique($ids))->toHaveCount(3);
+    $sorted = $ids;
+    sort($sorted, SORT_STRING);
+
+    // m27 : l'ordre de création est l'ordre lexicographique des ids (UUIDv7 monotone), pas seulement leur unicité.
+    expect(array_unique($ids))->toHaveCount(3)
+        ->and($ids)->toBe($sorted);
 });
 
 it('has no integer column that points to an account', function (): void {
