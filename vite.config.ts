@@ -4,6 +4,7 @@ import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import laravel from 'laravel-vite-plugin';
 import { defineConfig, lazyPlugins } from 'vite-plus';
+import { wayfinderCurrentPort } from './resources/js/build/wayfinder-current-port';
 import legacyEnglish from './resources/js/i18n/legacy-english.json' with { type: 'json' };
 
 // Port et hôte du serveur SSR, fixés à la compilation du bundle (le plugin Inertia les écrit dans le bundle) : le bundle du
@@ -57,6 +58,7 @@ export default defineConfig({
                   }),
                   inertia({ ssr: { port: ssrPort, host: ssrHost } }),
                   puckWithoutCdn,
+                  wayfinderCurrentPort,
                   react({ compiler: true }),
                   tailwindcss(),
                   wayfinder({
