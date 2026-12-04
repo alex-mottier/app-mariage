@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Domains\Access\Internal\Membership;
+use App\Domains\Access\Public\Permission;
 use App\Domains\Core\Internal\Wedding;
 use App\Models\User;
 use Inertia\Inertia;
@@ -44,7 +45,7 @@ function shellKeys(array $props): array
 it('shares exactly the whitelisted props on the back-office, signed out', function (): void {
     $props = inertiaProps('https://'.config('hosts.app').'/');
 
-    expect(shellKeys($props))->toBe(['auth', 'errors', 'name', 'weddings'])
+    expect(shellKeys($props))->toBe(['auth', 'can', 'errors', 'name', 'weddings'])
         ->and($props['auth'])->toBe(['user' => null])
         ->and($props['weddings'])->toBe([]);
 });
@@ -54,7 +55,7 @@ it('shares the user as a DTO with whitelisted fields only on the back-office', f
 
     $props = inertiaProps('https://'.config('hosts.app').'/settings/appearance', $user);
 
-    expect(shellKeys($props))->toBe(['auth', 'errors', 'name', 'weddings'])
+    expect(shellKeys($props))->toBe(['auth', 'can', 'errors', 'name', 'weddings'])
         ->and(array_keys($props['auth']['user']))->toBe(['name', 'email', 'emailVerified'])
         ->and(json_encode($props))->not->toContain('password')->not->toContain('remember_token');
 });
@@ -101,6 +102,24 @@ it('shares nothing about a wedding the account does not belong to: names, date a
     // `recentRank` 1 : le compte vient d'ouvrir `/w/alpha` ci-dessus (ses récents, tâche 18e).
     expect($props['weddings'])->toBe([['slug' => 'alpha', 'partnerOne' => 'Alice', 'partnerTwo' => 'Anton', 'date' => '2027-06-13', 'pinRank' => null, 'recentRank' => 1, 'venue' => null]])
         ->and($json)->not->toContain('bravo')->not->toContain('Berthe')->not->toContain('Bruno')->not->toContain('2027-07-14');
+});
+
+it('shares `can` as one boolean per catalogue permission: all false outside a wedding, the resolved set inside (S9)', function (): void {
+    $ab = TenantAB::fresh();
+    $ab->seed(fn (string $label) => Membership::factory()->coOrganizer()->create());
+    $coOrganizer = $ab->inA(fn () => Membership::query()->firstOrFail()->user);
+
+    $outside = inertiaProps('https://'.config('hosts.app').'/settings/appearance', $coOrganizer);
+    $inside = inertiaProps('https://'.config('hosts.app').'/w/alpha', $coOrganizer);
+
+    $catalogue = array_map(fn (Permission $permission): string => $permission->value, Permission::cases());
+
+    expect(array_keys($outside['can']['permissions']))->toBe($catalogue)
+        ->and(array_values(array_unique($outside['can']['permissions'])))->toBe([false])
+        ->and(array_keys($inside['can']['permissions']))->toBe($catalogue)
+        ->and($inside['can']['permissions']['guests.edit'])->toBeTrue()
+        ->and($inside['can']['permissions']['budget.view'])->toBeFalse()
+        ->and($inside['can']['permissions']['site.publish'])->toBeFalse();
 });
 
 it('shares only the app name and errors on a guest site', function (): void {
