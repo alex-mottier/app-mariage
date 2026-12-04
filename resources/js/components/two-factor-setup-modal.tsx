@@ -77,9 +77,10 @@ function TwoFactorSetupStep({
                     <div className="mx-auto flex max-w-md overflow-hidden">
                         <div className="mx-auto aspect-square w-64 rounded-lg border border-border">
                             <div className="z-10 flex h-full w-full items-center justify-center p-5">
+                                {/* Exception à la règle « pas de blanc en dur » : la norme QR exige une zone de silence claire autour du code, quel que soit le thème. Pas de filtre ni d'inversion. */}
                                 {qrCodeSvg ? (
                                     <div
-                                        className="aspect-square w-full rounded-lg p-2 [&_svg]:size-full"
+                                        className="aspect-square w-full rounded-lg bg-white p-4 [&_svg]:size-full"
                                         dangerouslySetInnerHTML={{
                                             __html: qrCodeSvg,
                                         }}
