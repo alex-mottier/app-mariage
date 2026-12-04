@@ -45,6 +45,12 @@ function startNewRequest(Wedding $wedding): void
     app(WeddingContext::class)->set($wedding);
 }
 
+/** Sur Postgres une erreur SQL avorte la transaction du test : chaque refus attendu passe par un point de reprise. */
+function refusedByDatabase(Closure $write): Closure
+{
+    return fn () => DB::transaction($write);
+}
+
 function resolvedValues(User $user): array
 {
     $values = app(ResolvePermissions::class)($user)->values();
@@ -229,7 +235,7 @@ describe('grants', function (): void {
         $person = Person::factory()->create();
         Grant::factory()->forPerson($person)->permission(Permission::BudgetView)->create();
 
-        expect(fn () => Grant::factory()->forPerson($person)->permission(Permission::BudgetView)->create())->toThrow(QueryException::class);
+        expect(refusedByDatabase(fn () => Grant::factory()->forPerson($person)->permission(Permission::BudgetView)->create()))->toThrow(QueryException::class);
         expect(Grant::factory()->forPerson($person)->permission(Permission::BudgetEdit)->create()->source)->toBe(GrantSource::Manual);
     });
 
@@ -238,9 +244,9 @@ describe('grants', function (): void {
         [, $groupB] = $this->ab->seed(fn () => Group::factory()->create());
         $this->ab->actAsA();
 
-        expect(fn () => Grant::factory()->forPerson($personB)->create())->toThrow(QueryException::class)
-            ->and(fn () => Grant::factory()->forGroup($groupB)->create())->toThrow(QueryException::class)
-            ->and(fn () => Group::factory()->create()->people()->attach($personB))->toThrow(QueryException::class);
+        expect(refusedByDatabase(fn () => Grant::factory()->forPerson($personB)->create()))->toThrow(QueryException::class)
+            ->and(refusedByDatabase(fn () => Grant::factory()->forGroup($groupB)->create()))->toThrow(QueryException::class)
+            ->and(refusedByDatabase(fn () => Group::factory()->create()->people()->attach($personB)))->toThrow(QueryException::class);
     });
 });
 
