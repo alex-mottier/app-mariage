@@ -4,6 +4,10 @@ declare(strict_types=1);
 
 namespace App\Http\Middleware;
 
+use App\Http\Data\AuthData;
+use App\Http\Data\UserData;
+use App\Models\User;
+use App\Support\Hosts\HostGroup;
 use Illuminate\Http\Request;
 use Inertia\Middleware;
 
@@ -29,7 +33,22 @@ class HandleInertiaRequests extends Middleware
     }
 
     /**
-     * Define the props that are shared by default.
+     * Vue racine par groupe d'hôtes (ADR 003) : une entrée Vite par groupe.
+     */
+    public function rootView(Request $request): string
+    {
+        return match (HostGroup::fromHost($request->getHost())) {
+            HostGroup::Guest => 'guest',
+            HostGroup::Admin => 'admin',
+            default => 'app',
+        };
+    }
+
+    /**
+     * Props partagées (S8) : liste blanche minimale, DISTINCTE par groupe d'hôtes. Une prop n'est partagée que si
+     * le groupe en a besoin : le site invité ne reçoit pas l'utilisateur. Toute clé
+     * ajoutée ici doit l'être aussi dans tests/Feature/Shell/SharedPropsTest.php. Les valeurs sont des DTO, jamais
+     * des modèles.
      *
      * @see https://inertiajs.com/shared-data
      *
@@ -37,13 +56,14 @@ class HandleInertiaRequests extends Middleware
      */
     public function share(Request $request): array
     {
-        return [
-            ...parent::share($request),
-            'name' => config('app.name'),
-            'auth' => [
-                'user' => $request->user(),
+        $shared = [...parent::share($request), 'name' => config('app.name')];
+
+        return match (HostGroup::fromHost($request->getHost())) {
+            HostGroup::Guest, HostGroup::Admin => $shared,
+            default => [
+                ...$shared,
+                'auth' => new AuthData($request->user() instanceof User ? UserData::fromModel($request->user()) : null),
             ],
-            'sidebarOpen' => ! $request->hasCookie('sidebar_state') || $request->cookie('sidebar_state') === 'true',
-        ];
+        };
     }
 }

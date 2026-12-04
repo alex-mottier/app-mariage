@@ -15,6 +15,12 @@ readonly anchor: App.Domains.Compliance.Public.Data.RetentionAnchor,
 }
 namespace Http {
 namespace Data {
+export type AuthData = {
+user: App.Http.Data.UserData | null,
+};
+export type GuestWeddingData = {
+slug: string,
+};
 export type UserData = {
 id: number,
 name: string,

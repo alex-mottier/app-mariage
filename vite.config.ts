@@ -3,19 +3,21 @@ import { wayfinder } from '@laravel/vite-plugin-wayfinder';
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import laravel from 'laravel-vite-plugin';
-import { bunny } from 'laravel-vite-plugin/fonts';
 import { defineConfig, lazyPlugins } from 'vite-plus';
+import legacyEnglish from './resources/js/i18n/legacy-english.json' with { type: 'json' };
 
 export default defineConfig({
     plugins: lazyPlugins(() => [
         laravel({
-            input: ['resources/css/app.css', 'resources/js/app.tsx'],
-            refresh: true,
-            fonts: [
-                bunny('Instrument Sans', {
-                    weights: [400, 500, 600],
-                }),
+            input: [
+                'resources/css/app.css',
+                'resources/js/app.tsx',
+                'resources/css/guest.css',
+                'resources/js/guest.tsx',
+                'resources/css/admin.css',
+                'resources/js/admin.tsx',
             ],
+            refresh: true,
         }),
         inertia(),
         react({ compiler: true }),
@@ -24,6 +26,10 @@ export default defineConfig({
             formVariants: true,
         }),
     ]),
+    test: {
+        include: ['resources/js/**/*.test.ts'],
+        environment: 'node',
+    },
     server: {
         watch: {
             ignored: [
@@ -36,6 +42,15 @@ export default defineConfig({
         },
     },
     lint: {
+        plugins: ['react'],
+        // i18n (tâche 12) : aucun texte en dur dans le JSX. Les fichiers du kit encore en anglais sont listés (dette).
+        rules: { 'react/jsx-no-literals': 'error' },
+        overrides: [
+            {
+                files: legacyEnglish.files,
+                rules: { 'react/jsx-no-literals': 'off' },
+            },
+        ],
         ignorePatterns: [
             'vendor/**',
             'node_modules/**',

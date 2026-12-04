@@ -6,8 +6,8 @@ use Illuminate\Support\Facades\Route;
 
 /*
  * Console plateforme : chargé sous l'hôte `hosts.admin` (ADR 003). Aucune route du back-office ni du site
- * invité n'y est servie. Authentification dédiée (TOTP obligatoire, S11) : tâche ultérieure.
+ * invité n'y est servie. Page rendue par l'entrée Vite admin (resources/js/admin.tsx). Authentification
+ * dédiée (TOTP obligatoire, S11) : tâche ultérieure.
  */
 
-Route::get('/', fn () => response('admin', 200, ['Content-Type' => 'text/plain; charset=UTF-8']))
-    ->name('admin.home');
+Route::inertia('/', 'home')->name('admin.home');
