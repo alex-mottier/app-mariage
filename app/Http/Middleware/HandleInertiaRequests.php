@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Middleware;
 
+use App\Domains\Access\Public\Queries\ListUserWeddings;
 use App\Http\Data\AuthData;
 use App\Http\Data\UserData;
 use App\Models\User;
@@ -63,6 +64,8 @@ class HandleInertiaRequests extends Middleware
             default => [
                 ...$shared,
                 'auth' => new AuthData($request->user() instanceof User ? UserData::fromModel($request->user()) : null),
+                // Mariages du compte (sélecteur, affiché seulement s'il y en a plusieurs) : slugs seulement.
+                'weddings' => fn (): array => $request->user() instanceof User ? app(ListUserWeddings::class)($request->user()) : [],
             ],
         };
     }

@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+use App\Domains\Access\Public\Queries\ListUserWeddings;
+use App\Models\User;
 use Database\Seeders\DatabaseSeeder;
 use Tests\Support\Tenancy\WeddingRows;
 
@@ -11,6 +13,17 @@ it('seeds the demo weddings, idempotently', function (): void {
 
     // `autre` : second site invité, exigé par `make check-cookies` (isolation entre deux sites).
     expect(WeddingRows::slugs())->toBe(['autre', 'demo']);
+});
+
+it('makes test@example.com a member of both demo weddings, so the wedding selector shows, idempotently', function (): void {
+    $this->seed(DatabaseSeeder::class);
+    $this->seed(DatabaseSeeder::class);
+
+    $user = User::query()->where('email', 'test@example.com')->firstOrFail();
+    $stranger = User::factory()->create();
+
+    expect(array_map(fn ($wedding) => $wedding->slug, app(ListUserWeddings::class)($user)))->toBe(['autre', 'demo'])
+        ->and(app(ListUserWeddings::class)($stranger))->toBe([]);
 });
 
 it('only seeds fictitious data in local and testing', function (string $environment, bool $allowed): void {

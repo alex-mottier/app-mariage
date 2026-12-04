@@ -1,5 +1,15 @@
 declare namespace App {
 namespace Domains {
+namespace Access {
+namespace Public {
+export type MembershipPreset = 'couple' | 'co_organizer';
+namespace Data {
+export type UserWeddingData = {
+slug: string,
+};
+}
+}
+}
 namespace Compliance {
 namespace Public {
 namespace Data {

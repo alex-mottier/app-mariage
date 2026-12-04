@@ -1,0 +1,213 @@
+<?php
+
+declare(strict_types=1);
+
+use App\Domains\Access\Internal\Membership;
+use App\Domains\Access\Internal\MembershipIndex;
+use App\Domains\Access\Public\MembershipPreset;
+use App\Domains\Access\Public\Queries\CanAccessWedding;
+use App\Domains\Access\Public\Queries\ListUserWeddings;
+use App\Domains\Core\Internal\Household;
+use App\Domains\Core\Internal\Person;
+use App\Domains\Core\Internal\Wedding;
+use App\Models\User;
+use App\Support\Tenancy\UnscopedWeddingQuery;
+use App\Support\Tenancy\WeddingContext;
+use App\Support\Tenancy\WeddingContextMismatch;
+use Illuminate\Database\QueryException;
+use Illuminate\Support\Facades\Gate;
+use Tests\Support\Tenancy\TenantAB;
+
+/*
+ * Tâche 18 : un compte ne voit que les mariages où il a une appartenance (S5, S9, S11). Test A/B (`TenantAB`) : A et B
+ * ont chacun un membre ; l'attaque part du membre de A vers B, par le contexte et par HTTP.
+ */
+
+function memberUrl(string $slug, string $path = ''): string
+{
+    return 'https://'.config('hosts.app').'/w/'.$slug.$path;
+}
+
+beforeEach(function (): void {
+    $this->ab = TenantAB::fresh();
+    [$this->membershipA, $this->membershipB] = $this->ab->seed(fn (string $label) => Membership::factory()->create());
+    $this->userA = $this->membershipA->user;
+    $this->userB = $this->membershipB->user;
+});
+
+describe('ability access-wedding', function (): void {
+    it('is granted to a member of the wedding only', function (): void {
+        expect(Gate::forUser($this->userA)->allows('access-wedding', $this->ab->a))->toBeTrue()
+            ->and(Gate::forUser($this->userA)->allows('access-wedding', $this->ab->b))->toBeFalse()
+            ->and(Gate::forUser($this->userB)->allows('access-wedding', $this->ab->b))->toBeTrue()
+            ->and(Gate::forUser($this->userB)->allows('access-wedding', $this->ab->a))->toBeFalse();
+    });
+
+    it('is refused to a visitor and to an account without membership', function (): void {
+        expect(Gate::forUser(null)->allows('access-wedding', $this->ab->a))->toBeFalse()
+            ->and(Gate::forUser(User::factory()->create())->allows('access-wedding', $this->ab->a))->toBeFalse();
+    });
+
+    it('is not opened by is_platform_admin (S11: the admin console has its own door)', function (): void {
+        $admin = User::factory()->platformAdmin()->create();
+
+        expect($admin->is_platform_admin)->toBeTrue()
+            ->and(Gate::forUser($admin)->allows('access-wedding', $this->ab->a))->toBeFalse()
+            ->and(app(CanAccessWedding::class)($admin, $this->ab->b))->toBeFalse()
+            ->and(app(ListUserWeddings::class)($admin))->toBe([]);
+    });
+
+    it('does not need, and does not set, a wedding context', function (): void {
+        app(WeddingContext::class)->clear();
+
+        expect(app(CanAccessWedding::class)($this->userA, $this->ab->a))->toBeTrue()
+            ->and(app(WeddingContext::class)->has())->toBeFalse();
+    });
+});
+
+describe('back-office /w/{slug} over HTTP', function (): void {
+    it('opens the wedding of a member', function (): void {
+        $this->ab->attackOverHttp(fn () => $this->actingAs($this->userA)->get(memberUrl('alpha')), expectedStatus: 200);
+    });
+
+    it('answers 404 to a member of A on the wedding B, and leaks nothing of B', function (): void {
+        $this->ab->attackOverHttp(fn () => $this->actingAs($this->userA)->getJson(memberUrl('bravo')), expectedStatus: 404);
+        $this->ab->attackOverHttp(fn () => $this->actingAs($this->userB)->get(memberUrl('alpha')), expectedStatus: 404);
+    });
+
+    it('answers the same 404 for a wedding of someone else and for an unknown one', function (): void {
+        $foreign = $this->actingAs($this->userA)->getJson(memberUrl('bravo'));
+        $unknown = $this->actingAs($this->userA)->getJson(memberUrl('inconnu'));
+
+        $foreign->assertNotFound();
+        expect($foreign->json('message'))->toBe($unknown->json('message'));
+    });
+
+    it('answers 404 to a platform admin without membership', function (): void {
+        $this->actingAs(User::factory()->platformAdmin()->create())->getJson(memberUrl('alpha'))->assertNotFound();
+    });
+
+    it('answers 404 once the membership is removed', function (): void {
+        $this->ab->inA(fn () => $this->membershipA->delete());
+
+        $this->actingAs($this->userA)->getJson(memberUrl('alpha'))->assertNotFound();
+    });
+});
+
+describe('memberships of a wedding (scoped model)', function (): void {
+    it('lists only the memberships of the current wedding', function (): void {
+        $this->ab->attackFromA(fn () => Membership::query()->get());
+
+        expect(array_map(fn (Membership $membership) => $membership->id, $this->ab->returned))->toBe([$this->membershipA->id]);
+    });
+
+    it('refuses to write the membership of B from A', function (Closure $write): void {
+        $this->ab->assertBlocked($write(), WeddingContextMismatch::class);
+    })->with([
+        'update' => fn () => fn (TenantAB $ab) => $ab->victims()[0]->forceFill(['preset' => MembershipPreset::CoOrganizer])->save(),
+        'delete' => fn () => fn (TenantAB $ab) => $ab->victims()[0]->delete(),
+        'create for B' => fn () => fn (TenantAB $ab) => Membership::query()->forceCreate(['wedding_id' => $ab->b->id, 'user_id' => User::factory()->create()->id, 'preset' => MembershipPreset::Couple]),
+    ]);
+
+    it('takes the wedding from the context and never from mass assignment', function (): void {
+        $this->ab->actAsA();
+        $membership = Membership::query()->create(['user_id' => User::factory()->create()->id, 'preset' => MembershipPreset::CoOrganizer, 'wedding_id' => $this->ab->b->id]);
+
+        expect($membership->wedding_id)->toBe($this->ab->a->id);
+    });
+
+    it('allows one membership per account and wedding', function (): void {
+        $this->ab->actAsA();
+
+        expect(fn () => Membership::factory()->create(['user_id' => $this->userA->id]))->toThrow(QueryException::class);
+    });
+
+    it('stores the preset as a typed value', function (): void {
+        $this->ab->actAsA();
+
+        expect(Membership::query()->firstOrFail()->preset)->toBe(MembershipPreset::Couple)
+            ->and(Membership::factory()->coOrganizer()->make()->preset)->toBe(MembershipPreset::CoOrganizer);
+    });
+});
+
+describe('memberships index (read-only, across weddings)', function (): void {
+    it('lists the weddings of one account, and only those', function (): void {
+        $weddings = array_map(fn ($data) => $data->slug, app(ListUserWeddings::class)($this->userA));
+
+        expect($weddings)->toBe(['alpha']);
+
+        $this->ab->inB(fn () => Membership::factory()->create(['user_id' => $this->userA->id]));
+
+        expect(array_map(fn ($data) => $data->slug, app(ListUserWeddings::class)($this->userA)))->toBe(['alpha', 'bravo']);
+    });
+
+    it('refuses to list memberships without naming an account', function (Closure $attack): void {
+        $this->ab->assertBlocked($attack(), UnscopedWeddingQuery::class);
+    })->with([
+        'all' => fn () => fn () => MembershipIndex::query()->get(),
+        'by wedding only (every member of B)' => fn () => fn (TenantAB $ab) => MembershipIndex::query()->where('wedding_id', $ab->b->id)->get(),
+        'or condition' => fn () => fn (TenantAB $ab) => MembershipIndex::query()->where('user_id', 1)->orWhere('wedding_id', $ab->b->id)->get(),
+        'count' => fn () => fn () => MembershipIndex::query()->count(),
+        'sub-query' => fn () => fn (TenantAB $ab) => MembershipIndex::query()->where('user_id', 1)->whereIn('wedding_id', fn ($q) => $q->from('weddings')->select('id'))->get(),
+        'join' => fn () => fn (TenantAB $ab) => MembershipIndex::query()->where('user_id', 1)->join('users', 'users.id', '=', 'memberships.user_id')->get(),
+        'raw' => fn () => fn () => MembershipIndex::query()->whereRaw('1 = 1')->get(),
+    ]);
+
+    it('writes nothing', function (Closure $write): void {
+        $this->ab->assertBlocked($write(), UnscopedWeddingQuery::class);
+    })->with([
+        'create' => fn () => fn (TenantAB $ab) => MembershipIndex::query()->forceCreate(['wedding_id' => $ab->b->id, 'user_id' => User::factory()->create()->id, 'preset' => 'couple']),
+        'update' => fn () => fn () => MembershipIndex::query()->where('user_id', 1)->update(['preset' => 'couple']),
+        'delete' => fn () => fn () => MembershipIndex::query()->where('user_id', 1)->delete(),
+        'truncate' => fn () => fn () => MembershipIndex::query()->truncate(),
+    ]);
+});
+
+describe('people and households', function (): void {
+    it('are scoped to their wedding (A/B)', function (): void {
+        [$personA, $personB] = $this->ab->seed(fn (string $label) => Person::factory()->create(['first_name' => $label]));
+        [$householdA, $householdB] = $this->ab->seed(fn (string $label) => Household::factory()->create(['name' => $label]));
+
+        $this->ab->attackFromA(fn () => [Person::query()->get(), Household::query()->get(), Person::query()->find($personB->id), Household::query()->find($householdB->id)]);
+
+        expect(array_map(fn ($m) => $m->id, $this->ab->returned[0]->all()))->toBe([$personA->id])
+            ->and(array_map(fn ($m) => $m->id, $this->ab->returned[1]->all()))->toBe([$householdA->id])
+            ->and($this->ab->returned[2])->toBeNull()
+            ->and($this->ab->returned[3])->toBeNull();
+    });
+
+    it('refuses a household or a person of another wedding in the database (composite keys)', function (): void {
+        [, $householdB] = $this->ab->seed(fn (string $label) => Household::factory()->create());
+        [, $personB] = $this->ab->seed(fn (string $label) => Person::factory()->create());
+        $this->ab->actAsA();
+
+        expect(fn () => Person::factory()->create(['household_id' => $householdB->id]))->toThrow(QueryException::class)
+            ->and(fn () => Membership::factory()->create(['person_id' => $personB->id]))->toThrow(QueryException::class);
+    });
+
+    it('links a person to a household and a membership to a person of the same wedding', function (): void {
+        $this->ab->actAsA();
+        $household = Household::factory()->create();
+        $person = Person::factory()->create();
+        $person->forceFill(['household_id' => $household->id])->save();
+        $membership = Membership::factory()->create(['person_id' => $person->id]);
+
+        expect($membership->person->household->is($household))->toBeTrue()
+            ->and($household->people->pluck('id')->all())->toBe([$person->id]);
+    });
+
+    it('soft deletes people and households', function (): void {
+        $this->ab->actAsA();
+        $person = Person::factory()->create();
+        $person->delete();
+
+        expect(Person::query()->find($person->id))->toBeNull()
+            ->and(Person::query()->withTrashed()->find($person->id))->not->toBeNull();
+    });
+});
+
+it('has the model factories wired to the context, never to a wedding_id argument', function (): void {
+    $this->ab->actAsA();
+
+    expect(Wedding::query()->where('slug', 'alpha')->firstOrFail()->id)->toBe(Person::factory()->create()->wedding_id);
+});
