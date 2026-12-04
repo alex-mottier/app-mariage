@@ -68,6 +68,11 @@ export const design = {
     'design.alert.destructive': 'Échec de l’envoi',
     'design.alert.destructiveBody':
         'Deux invitations n’ont pas pu partir. Vérifiez les adresses.',
+    'design.alert.titleOnly': 'Titre seul, sans description',
+    'design.alert.descriptionOnly':
+        'Description seule, sans titre : l’icône reste centrée.',
+    'design.alert.long':
+        'Texte sur plusieurs lignes : l’icône est centrée par rapport à l’ensemble du titre et de la description, quelle que soit la hauteur du contenu, y compris sur un écran étroit.',
     'design.card.label': 'Prochaine action',
     'design.card.title': 'Relancer les invités',
     'design.card.body':

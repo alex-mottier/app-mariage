@@ -305,6 +305,29 @@ export default function DesignReference() {
                             </AlertDescription>
                         </Alert>
                     </div>
+                    <div className="grid gap-3 md:grid-cols-3">
+                        <Alert variant="warning">
+                            <AlertTriangle aria-hidden="true" />
+                            <AlertTitle>
+                                {t('design.alert.titleOnly')}
+                            </AlertTitle>
+                        </Alert>
+                        <Alert>
+                            <AlertTriangle aria-hidden="true" />
+                            <AlertDescription>
+                                {t('design.alert.descriptionOnly')}
+                            </AlertDescription>
+                        </Alert>
+                        <Alert variant="destructive">
+                            <AlertTriangle aria-hidden="true" />
+                            <AlertTitle>
+                                {t('design.alert.destructive')}
+                            </AlertTitle>
+                            <AlertDescription>
+                                {t('design.alert.long')}
+                            </AlertDescription>
+                        </Alert>
+                    </div>
                 </Section>
 
                 <Section title={t('design.section.card')}>
