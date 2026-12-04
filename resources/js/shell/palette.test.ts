@@ -20,6 +20,7 @@ const lea = wedding('lea-marc', 'Léa', 'Marc', '2027-06-13');
 const sofia = wedding('sofia-nathan', 'Sofia', 'Nathan', '2027-04-24');
 const camille = wedding('camille-jonas', 'Camille', 'Jonas', '2027-05-08');
 const manon = wedding('manon-remi', 'Manon', 'Rémi', '2027-05-22');
+const sarah = wedding('sarah-david', 'Sarah', 'David', '2026-09-12');
 
 const nav: ShellNavItem[] = [
     {
@@ -42,6 +43,7 @@ function context(overrides: Partial<PaletteContext> = {}): PaletteContext {
         weddingsHref: '/weddings',
         weddingHref: (slug) => `/w/${slug}`,
         countdown: () => 'J−1',
+        today: new Date(2026, 11, 4),
         weddingsIcon: LayoutGrid,
         ...overrides,
     };
@@ -110,5 +112,22 @@ describe('buildPaletteItems', () => {
         );
 
         expect(items.some((item) => item.href.includes('bravo'))).toBe(false);
+    });
+
+    it('lists celebrated weddings after the upcoming ones', () => {
+        const items = buildPaletteItems(
+            context({
+                scope: 'weddings',
+                weddings: [sarah, sofia, camille, lea],
+                previousSlug: null,
+            }),
+        );
+
+        expect(ids(items)).toEqual([
+            'wedding-sofia-nathan',
+            'wedding-camille-jonas',
+            'wedding-lea-marc',
+            'wedding-sarah-david',
+        ]);
     });
 });

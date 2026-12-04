@@ -175,7 +175,10 @@ function PaletteLoader() {
     }
 
     useEffect(() => {
-        const preload = () => void import('@/shell/command-palette');
+        const preload = () => {
+            void import('@/shell/command-palette');
+            void import('@/shell/wedding-picker');
+        };
 
         if ('requestIdleCallback' in window) {
             const handle = window.requestIdleCallback(preload);

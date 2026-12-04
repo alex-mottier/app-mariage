@@ -1,5 +1,5 @@
 import { router } from '@inertiajs/react';
-import { LayoutGrid, Search, X } from 'lucide-react';
+import { Check, LayoutGrid, Search, X } from 'lucide-react';
 import { useEffect, useId, useState } from 'react';
 import type { KeyboardEvent } from 'react';
 import {
@@ -86,6 +86,7 @@ function PaletteBody({ close }: { close: () => void }) {
         weddingsHref: weddingsIndex().url,
         weddingHref: (slug) => home(slug).url,
         countdown: (wedding) => countdownLabel(wedding, today) ?? '',
+        today,
         weddingsIcon: LayoutGrid,
     });
     const activeIndex = Math.min(active, Math.max(items.length - 1, 0));
@@ -275,6 +276,12 @@ function PaletteBody({ close }: { close: () => void }) {
                                                 {item.shortcut.toUpperCase()}
                                             </kbd>
                                         </span>
+                                    )}
+                                    {item.current === true && (
+                                        <Check
+                                            className="size-4 shrink-0 text-primary"
+                                            aria-hidden="true"
+                                        />
                                     )}
                                     {item.hint !== undefined && (
                                         <span className="shrink-0 text-xs text-muted-foreground tabular-nums">

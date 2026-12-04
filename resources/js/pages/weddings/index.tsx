@@ -3,7 +3,6 @@ import { Search } from 'lucide-react';
 import { useState } from 'react';
 import { t } from '@/i18n';
 import { cn } from '@/lib/utils';
-import { index as weddingsIndex } from '@/routes/weddings';
 import { home } from '@/routes/wedding';
 import { countdownLabel } from '@/shell/wedding-labels';
 import { WeddingMonogram } from '@/shell/wedding-monogram';
@@ -193,12 +192,3 @@ export default function WeddingsIndex() {
         </>
     );
 }
-
-WeddingsIndex.layout = {
-    breadcrumbs: [
-        {
-            title: t('shell.launcher.title'),
-            href: weddingsIndex(),
-        },
-    ],
-};

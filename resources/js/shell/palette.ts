@@ -3,6 +3,7 @@ import { t } from '@/i18n';
 import type { ShellNavItem } from '@/shell/nav';
 import {
     filterWeddings,
+    groupWeddings,
     normalizeText,
     weddingNames,
     type ShellWedding,
@@ -29,6 +30,8 @@ export type PaletteItem = {
     hint?: string;
     /** Texte réservé aux lecteurs d'écran (ex. « mariage actuel »). */
     srHint?: string;
+    /** Le mariage ouvert : une coche remplace le texte de droite. */
+    current?: boolean;
 };
 
 export type PaletteContext = {
@@ -42,6 +45,7 @@ export type PaletteContext = {
     weddingsHref: string;
     weddingHref: (slug: string) => string;
     countdown: (wedding: ShellWedding) => string;
+    today: Date;
     weddingsIcon: LucideIcon;
 };
 
@@ -68,7 +72,13 @@ function weddingItems(context: PaletteContext): PaletteItem[] {
         });
     }
 
-    for (const wedding of filterWeddings(context.weddings, query)) {
+    // Les mariages célébrés après les autres (le tri reçu est par date, sans date en dernier).
+    const ordered = groupWeddings(
+        filterWeddings(context.weddings, query),
+        context.today,
+    ).flatMap((group) => group.items);
+
+    for (const wedding of ordered) {
         items.push({
             id: `wedding-${wedding.slug}`,
             group: 'weddings',
@@ -83,6 +93,7 @@ function weddingItems(context: PaletteContext): PaletteItem[] {
                 wedding.slug === context.currentSlug
                     ? t('shell.search.current')
                     : undefined,
+            current: wedding.slug === context.currentSlug,
         });
     }
 

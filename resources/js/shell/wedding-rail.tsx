@@ -36,7 +36,7 @@ export function WeddingRail() {
     return (
         <nav
             aria-label={t('shell.weddings.rail')}
-            className="hidden w-[68px] shrink-0 flex-col items-center gap-2 border-r border-sidebar-border bg-sidebar py-3 md:flex"
+            className="hidden w-[68px] shrink-0 flex-col items-center gap-2 border-r border-sidebar-border bg-sidebar py-3 md:sticky md:top-0 md:flex md:h-svh"
         >
             <Tooltip>
                 <TooltipTrigger asChild>
