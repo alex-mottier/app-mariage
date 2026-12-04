@@ -31,24 +31,43 @@ it('creates accounts with distinct, time-ordered ids', function (): void {
 });
 
 it('has no integer column that points to an account', function (): void {
-    $checked = [];
+    $accountColumns = [];
 
     foreach (Schema::getTables() as $table) {
-        foreach (Schema::getColumns($table['name']) as $column) {
-            $isAccountColumn = $column['name'] === 'user_id' || str_ends_with($column['name'], '_user_id');
-            $isUsersKey = $table['name'] === 'users' && $column['name'] === 'id';
+        $name = $table['name'];
+        $columns = Schema::getColumns($name);
+        $names = array_column($columns, 'name');
 
-            if (! $isAccountColumn && ! $isUsersKey) {
-                continue;
+        foreach ($columns as $column) {
+            $column = $column['name'];
+            $isNamedForAccount = $column === 'user_id' || str_ends_with($column, '_user_id');
+            $isUsersKey = $name === 'users' && $column === 'id';
+            // Relation polymorphe : `<x>_id` accompagné de `<x>_type` (notifiable, causer, auditable...).
+            $isMorphKey = str_ends_with($column, '_id') && in_array(substr($column, 0, -3).'_type', $names, true);
+
+            if ($isNamedForAccount || $isUsersKey || $isMorphKey) {
+                $accountColumns["{$name}.{$column}"] = $column;
             }
+        }
 
-            $checked[] = "{$table['name']}.{$column['name']}";
-            expect($column['type_name'])->not->toContain('int', "{$table['name']}.{$column['name']} must not be an integer")
-                ->and($column['type_name'])->not->toContain('serial');
+        // Toute clé étrangère vers `users`, quel que soit le nom de la colonne (`created_by`, `owner_id`...).
+        foreach (Schema::getForeignKeys($name) as $foreignKey) {
+            if ($foreignKey['foreign_table'] === 'users') {
+                foreach ($foreignKey['columns'] as $column) {
+                    $accountColumns["{$name}.{$column}"] = $column;
+                }
+            }
         }
     }
 
-    expect($checked)->toContain('users.id', 'sessions.user_id', 'passkeys.user_id', 'memberships.user_id');
+    expect(array_keys($accountColumns))->toContain('users.id', 'sessions.user_id', 'passkeys.user_id', 'memberships.user_id');
+
+    foreach (array_keys($accountColumns) as $qualified) {
+        [$table, $column] = explode('.', $qualified);
+        $type = collect(Schema::getColumns($table))->firstWhere('name', $column)['type_name'];
+
+        expect(preg_match('/int|serial/i', $type))->toBe(0, "{$qualified} is an integer column ({$type})");
+    }
 });
 
 it('keeps the account foreign keys enforced (cascade on delete)', function (): void {
