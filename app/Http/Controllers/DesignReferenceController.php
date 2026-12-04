@@ -9,14 +9,12 @@ use Inertia\Response;
 
 /**
  * Page de référence visuelle du design system (tâche 12b, `design.md`) : tous les composants dans leurs états, avec les
- * jetons Faire-part. Servie en local seulement : 404 sur tout autre environnement (y compris `testing`, sauf test dédié).
+ * jetons Faire-part. Servie en local seulement : le middleware `local` répond 404 ailleurs (y compris `testing`, sauf test dédié), avant `auth`.
  */
 final class DesignReferenceController extends Controller
 {
     public function __invoke(): Response
     {
-        abort_unless(app()->environment('local'), 404);
-
         return Inertia::render('design/reference');
     }
 }
