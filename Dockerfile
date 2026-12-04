@@ -91,6 +91,7 @@ COPY --chown=www-data database ./database
 COPY --chown=www-data public ./public
 COPY --chown=www-data routes ./routes
 COPY --chown=www-data resources/views ./resources/views
+COPY --chown=www-data lang ./lang
 COPY --chown=www-data storage ./storage
 COPY --chown=www-data docker/caddy ./docker/caddy
 COPY --from=build --chown=www-data /app/vendor ./vendor

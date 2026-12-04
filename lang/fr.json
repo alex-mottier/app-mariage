@@ -1,0 +1,21 @@
+{
+    "The provided two factor recovery code was invalid.": "Ce code de secours n’est pas valable.",
+    "The provided two factor authentication code was invalid.": "Ce code d’authentification n’est pas valable.",
+    "The provided password was incorrect.": "Le mot de passe saisi est incorrect.",
+    "The :attribute must be at least :length characters.": "Le champ :attribute doit contenir au moins :length caractères.",
+    "The :attribute must be at least :length characters and contain at least one uppercase character.": "Le champ :attribute doit contenir au moins :length caractères dont une majuscule.",
+    "The :attribute must be at least :length characters and contain at least one number.": "Le champ :attribute doit contenir au moins :length caractères dont un chiffre.",
+    "The :attribute must be at least :length characters and contain at least one special character.": "Le champ :attribute doit contenir au moins :length caractères dont un caractère spécial.",
+    "The :attribute must be at least :length characters and contain at least one uppercase character and one number.": "Le champ :attribute doit contenir au moins :length caractères dont une majuscule et un chiffre.",
+    "The :attribute must be at least :length characters and contain at least one uppercase character and one special character.": "Le champ :attribute doit contenir au moins :length caractères dont une majuscule et un caractère spécial.",
+    "The :attribute must be at least :length characters and contain at least one uppercase character, one number, and one special character.": "Le champ :attribute doit contenir au moins :length caractères dont une majuscule, un chiffre et un caractère spécial.",
+    "The :attribute must be at least :length characters and contain at least one special character and one number.": "Le champ :attribute doit contenir au moins :length caractères dont un caractère spécial et un chiffre.",
+    "Unable to register passkey. Please try again.": "Impossible d’enregistrer la clé d’accès. Réessayez.",
+    "Invalid credential format.": "Le format de la clé d’accès n’est pas valable.",
+    "Passkey verification session expired. Please try again.": "La vérification a expiré. Réessayez.",
+    "Passkey registration session expired. Please try again.": "L’enregistrement a expiré. Réessayez.",
+    "Unable to register this passkey.": "Impossible d’enregistrer cette clé d’accès.",
+    "Unable to sign in with this account.": "Impossible de se connecter avec ce compte.",
+    "Unable to verify passkey. Please try again.": "Impossible de vérifier la clé d’accès. Réessayez.",
+    "Passkey not recognized. It may have been removed from your account.": "Clé d’accès inconnue. Elle a peut-être été retirée de votre compte."
+}
