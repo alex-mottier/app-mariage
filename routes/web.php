@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Http\Controllers\BlocksSpikeController;
+use App\Http\Controllers\DesignReferenceController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -13,6 +14,9 @@ Route::inertia('/', 'welcome')->name('home');
 
 Route::middleware(['auth', 'verified'])->group(function () {
     Route::inertia('dashboard', 'dashboard')->name('dashboard');
+
+    // Page de référence visuelle du design system (tâche 12b) : 404 hors `local` (contrôleur).
+    Route::get('design', DesignReferenceController::class)->name('design.reference');
 
     // Spike Puck (tâche 17, ADR 005) : jetable, 404 hors `local`/`testing` (contrôleur).
     Route::get('demo/editor', [BlocksSpikeController::class, 'show'])->name('spike.editor.show');

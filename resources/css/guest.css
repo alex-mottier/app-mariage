@@ -12,3 +12,4 @@
 @source '../js/blocks/views';
 
 @import './theme.css';
+@import './theme-guest.css';

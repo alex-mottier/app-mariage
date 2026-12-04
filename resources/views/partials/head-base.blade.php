@@ -1,32 +1,42 @@
-{{-- Tête commune aux trois entrées : méta, thème sombre sans flash, icônes. Aucune ressource externe (C). --}}
+{{-- Tête commune aux trois entrées : méta, fond et thème sombre sans flash (back-office et admin seulement), icônes. Aucune ressource externe (C). --}}
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 
-{{-- Inline script to detect system dark mode preference and apply it immediately --}}
-<script>
-    (function() {
-        const appearance = '{{ $appearance ?? "system" }}';
-
-        if (appearance === 'system') {
-            const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
-
-            if (prefersDark) {
-                document.documentElement.classList.add('dark');
-            }
+@if ($guest ?? false)
+    {{-- Site du mariage : clair seulement (design.md §3), aucune classe `dark`. Fond = --background de theme-guest.css. --}}
+    <style>
+        html {
+            background-color: oklch(1 0 0);
+            color-scheme: light;
         }
-    })();
-</script>
+    </style>
+@else
+    {{-- Back-office et admin : thème sombre sans flash (Faire-part, design.md §2). --}}
+    <script>
+        (function() {
+            const appearance = '{{ $appearance ?? "system" }}';
 
-{{-- Inline style to set the HTML background color based on our theme in app.css --}}
-<style>
-    html {
-        background-color: oklch(1 0 0);
-    }
+            if (appearance === 'system') {
+                const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
 
-    html.dark {
-        background-color: oklch(0.145 0 0);
-    }
-</style>
+                if (prefersDark) {
+                    document.documentElement.classList.add('dark');
+                }
+            }
+        })();
+    </script>
+
+    {{-- Fond de la page avant le CSS : --background de theme-backoffice.css. --}}
+    <style>
+        html {
+            background-color: oklch(0.978 0.01 70);
+        }
+
+        html.dark {
+            background-color: oklch(0.175 0.012 350);
+        }
+    </style>
+@endif
 
 <link rel="icon" href="/favicon.ico" sizes="any">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">

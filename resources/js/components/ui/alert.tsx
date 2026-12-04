@@ -3,14 +3,16 @@ import * as React from "react"
 
 import { cn } from "@/lib/utils"
 
-const alertVariants = cva(
-  "relative w-full rounded-lg border px-4 py-3 text-sm grid has-[>svg]:grid-cols-[calc(var(--spacing)*4)_1fr] grid-cols-[0_1fr] has-[>svg]:gap-x-3 gap-y-0.5 items-start [&>svg]:size-4 [&>svg]:translate-y-0.5 [&>svg]:text-current",
+export const alertVariants = cva(
+  "relative w-full rounded-lg border px-4 py-3 text-sm grid content-center has-[>svg]:grid-cols-[calc(var(--spacing)*4)_1fr] grid-cols-[0_1fr] has-[>svg]:gap-x-3 items-start has-[>[data-slot=alert-title]]:has-[>[data-slot=alert-description]]:gap-y-0.5 has-[>[data-slot=alert-title]]:has-[>[data-slot=alert-description]]:[&>svg]:row-span-2 [&>svg]:self-center [&>svg]:size-4 [&>svg]:text-current",
   {
     variants: {
       variant: {
         default: "bg-background text-foreground",
+        warning:
+          "border-warning/40 bg-warning/14 text-warning-foreground [&>svg]:text-current *:data-[slot=alert-description]:text-foreground",
         destructive:
-          "text-destructive-foreground [&>svg]:text-current *:data-[slot=alert-description]:text-destructive-foreground/80",
+          "border-destructive/40 bg-destructive/14 text-destructive-foreground [&>svg]:text-current *:data-[slot=alert-description]:text-foreground",
       },
     },
     defaultVariants: {

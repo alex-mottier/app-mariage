@@ -16,12 +16,14 @@ export function NavEntry({ item, layout }: Props) {
     const label = t(`shell.nav.${item.key}`);
     const active = item.href !== null && isCurrentOrParentUrl(item.href);
     const classes = cn(
-        'flex items-center text-sm font-medium transition-colors',
+        'flex items-center text-sm font-medium transition-colors duration-[120ms]',
         layout === 'row'
-            ? 'gap-3 rounded-md px-3 py-2'
-            : 'flex-1 flex-col gap-1 py-2 text-xs',
+            ? 'gap-3 rounded-md px-3 py-2 hover:bg-sidebar-accent/60'
+            : 'min-h-14 flex-1 flex-col justify-center gap-1 py-2 text-xs',
         active
-            ? 'bg-accent text-accent-foreground'
+            ? layout === 'row'
+                ? 'bg-sidebar-accent text-sidebar-accent-foreground [&_svg]:text-sidebar-primary'
+                : 'text-primary'
             : 'text-muted-foreground hover:text-foreground',
     );
 

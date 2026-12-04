@@ -12,6 +12,11 @@ function Toaster({ ...props }: ToasterProps) {
             theme={appearance}
             className="toaster group"
             position="bottom-right"
+            duration={5000}
+            mobileOffset={{ bottom: 72 }}
+            toastOptions={{
+                classNames: { toast: 'rounded-lg shadow-float' },
+            }}
             style={
                 {
                     '--normal-bg': 'var(--popover)',

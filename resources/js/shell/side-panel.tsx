@@ -57,7 +57,7 @@ export function SidePanel() {
                     preserveState
                     replace
                     aria-label={t('shell.panel.close')}
-                    className="rounded-md p-2 hover:bg-accent"
+                    className="rounded-md p-2 hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background focus-visible:outline-none"
                 >
                     <X className="size-5" aria-hidden="true" />
                 </Link>

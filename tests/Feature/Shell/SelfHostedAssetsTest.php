@@ -58,10 +58,13 @@ it('renders no reference to a third-party host on any entry', function (string $
 it('ships the font files and no remote URL in the built CSS and JS', function (): void {
     $assets = public_path('build/assets');
     $css = glob($assets.'/*.css') ?: [];
-    $fonts = glob($assets.'/instrument-sans-*.woff2') ?: [];
 
-    expect($css)->not->toBeEmpty('run pnpm build first')
-        ->and($fonts)->not->toBeEmpty('the font files must be bundled (self-hosted)');
+    expect($css)->not->toBeEmpty('run pnpm build first');
+
+    // Schibsted Grotesk (titres) et Public Sans (texte), sous-ensemble `latin` au minimum : auto-hébergés (C).
+    foreach (['schibsted-grotesk-latin-wght-normal', 'public-sans-latin-wght-normal'] as $font) {
+        expect(glob($assets.'/'.$font.'-*.woff2') ?: [])->not->toBeEmpty("{$font} must be bundled (self-hosted)");
+    }
 
     foreach ($css as $file) {
         $content = (string) file_get_contents($file);
@@ -83,10 +86,13 @@ it('ships the font files and no remote URL in the built CSS and JS', function ()
     }
 });
 
-it('declares the font family served by the bundled files', function (): void {
-    $theme = (string) file_get_contents(resource_path('css/theme.css'));
+it('declares the font families served by the bundled files', function (): void {
+    $theme = (string) file_get_contents(resource_path('css/theme-backoffice.css'));
 
-    expect($theme)->toContain("@import '@fontsource-variable/instrument-sans/wght.css'")
-        ->and($theme)->toContain("'Instrument Sans Variable'")
+    expect($theme)->toContain("@import '@fontsource-variable/schibsted-grotesk/wght.css'")
+        ->and($theme)->toContain("@import '@fontsource-variable/public-sans/wght.css'")
+        ->and($theme)->toContain("'Schibsted Grotesk Variable'")
+        ->and($theme)->toContain("'Public Sans Variable'")
+        ->and((string) file_get_contents(resource_path('css/theme.css')))->not->toContain('fontsource')
         ->and((string) file_get_contents(resource_path('views/partials/head-base.blade.php')))->not->toContain('@fonts');
 });
