@@ -134,9 +134,16 @@ it('answers 404 for an unknown guest site, then serves the next one normally', f
 });
 
 it('serves the real guest home of each wedding from the same worker', function (): void {
-    expect((string) onWorker(octaneGuestHost('demo'), '/')->getBody())->toBe('guest:demo')
-        ->and((string) onWorker(octaneGuestHost('autre'), '/')->getBody())->toBe('guest:autre')
-        ->and((string) onWorker(octaneGuestHost('demo'), '/')->getBody())->toBe('guest:demo');
+    // Page Inertia : le slug du mariage est dans la prop `wedding` du JSON de la page (`<script data-page>`).
+    $slugOf = function (string $slug): ?string {
+        $html = (string) onWorker(octaneGuestHost($slug), '/')->getBody();
+
+        return preg_match('/"wedding":\{"slug":"([^"]+)"\}/', $html, $match) === 1 ? $match[1] : null;
+    };
+
+    expect($slugOf('demo'))->toBe('demo')
+        ->and($slugOf('autre'))->toBe('autre')
+        ->and($slugOf('demo'))->toBe('demo');
 });
 
 describe('back-office /w/{wedding}', function (): void {

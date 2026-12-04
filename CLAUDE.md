@@ -26,7 +26,7 @@ pnpm dev / pnpm build                  # Vite
 composer test                          # Pint (check) + Larastan niveau 9 + Pest (suites Unit, Arch, Feature)
 composer lint                          # Pint (corrige)
 composer ci:check                      # tout : pnpm check + types:check + types:fresh + composer test (= make test)
-pnpm check / pnpm check:fix            # Vite+ : oxlint + oxfmt (équivalent d'ESLint + Prettier, ADR 001)
+pnpm check / pnpm check:fix            # Vite+ : oxlint + oxfmt (équivalent d'ESLint + Prettier, ADR 001) puis les tests JS (`vp test run`, `resources/js/**/*.test.ts`)
 pnpm types:check                       # régénère Wayfinder (fichiers ignorés par git) puis tsc --noEmit ; sans build préalable
 composer types                         # régénère les types TS (laravel-data, resources/js/generated, versionnés) + Wayfinder
 composer types:fresh                   # échoue si resources/js/generated n'est pas à jour (relancer composer types, committer)
@@ -49,6 +49,14 @@ Monolithe modulaire (ADR 002) : `app/Domains/<Domaine>/{Public,Internal}` + noya
     - Appel depuis l'extérieur : `app(ComputePurgeDate::class)('allergies', $weddingDate)`.
 - `Http/` : contrôleurs minces, FormRequests, DTO laravel-data vers props Inertia. La logique métier vit dans des **Actions** (réutilisables par une future API mobile).
 - Support transverses : `Support/Tenancy`, `Support/Blocks`, `Support/Crypto`.
+
+## Coquille UI (tâche 12)
+
+- **Trois entrées Vite**, une par hôte : `resources/js/app.tsx` (back-office, pages `resources/js/pages`, vue `app.blade.php`), `guest.tsx` (site invité, pages `resources/js/guest/pages`, vue `guest.blade.php`), `admin.tsx` (console, `resources/js/admin/pages`, vue `admin.blade.php`). `HandleInertiaRequests::rootView` choisit la vue d'après `HostGroup`. Les entrées invité et admin n'importent ni shadcn (`@/components`), ni le back-office (`@/layouts`, `@/shell`, `@/hooks`, `@/routes`, `@/actions`), ni un paquet hors `react`, `@inertiajs/react`, `clsx`, `tailwind-merge` : `tests/Feature/Shell/EntryIsolationTest.php` (sources et build) et le budget de poids (`bundle-budget.json`, trois entrées requises).
+- **Props partagées (S8)** : liste blanche par hôte dans `HandleInertiaRequests::share` (back-office : `name`, `auth` (DTO), `errors` ; invité et admin : `name`, `errors`), figée par `tests/Feature/Shell/SharedPropsTest.php`. Ajouter une clé = modifier ce test et justifier.
+- **i18n** : textes de l'interface en français dans `resources/js/i18n/fr/*.ts` (dictionnaires plats typés, un par entrée), `t('clé', { param })` ; aucune chaîne en dur dans le JSX (règle `react/jsx-no-literals` de `pnpm check`, attributs vérifiés par `I18nTest`). Les fichiers du kit encore en anglais sont dans `resources/js/i18n/legacy-english.json` : liste qui ne fait que rétrécir.
+- **Polices** auto-hébergées (`@fontsource-variable/instrument-sans`, importée dans `resources/css/theme.css`) : aucune requête vers un tiers (`SelfHostedAssetsTest`). Pas de `@fonts` ni de fournisseur distant.
+- **Panneau latéral** : `?panel=<type>[:<id>]` (validé par `shell/panel.ts`), composants inscrits dans `shell/panels.ts`.
 
 ## Hôtes et routes (ADR 003)
 

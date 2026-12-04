@@ -55,16 +55,16 @@ it('serves the Passkeys routes under the back-office host only', function (): vo
     $this->get(guestUrl('demo', '/passkeys/login/options'))->assertNotFound();
 });
 
-it('serves the admin placeholder only on the admin host', function (): void {
-    $this->get(adminUrl('/'))->assertOk()->assertSee('admin', false);
+it('serves the admin home only on the admin host', function (): void {
+    $this->get(adminUrl('/'))->assertOk()->assertInertia(fn ($page) => $page->component('home', false));
 });
 
 it('serves a guest site on the slug of an existing wedding and binds the slug', function (): void {
     Wedding::factory()->create(['slug' => 'demo']);
     Wedding::factory()->create(['slug' => 'marie-et-paul-2027']);
 
-    $this->get(guestUrl('demo'))->assertOk()->assertSee('guest:demo', false);
-    $this->get(guestUrl('marie-et-paul-2027'))->assertOk()->assertSee('guest:marie-et-paul-2027', false);
+    $this->get(guestUrl('demo'))->assertOk()->assertInertia(fn ($page) => $page->component('home', false)->where('wedding.slug', 'demo'));
+    $this->get(guestUrl('marie-et-paul-2027'))->assertOk()->assertInertia(fn ($page) => $page->where('wedding.slug', 'marie-et-paul-2027'));
 });
 
 it('does not serve back-office or authentication routes on the admin host or on guest sites', function (string $path): void {
@@ -80,13 +80,13 @@ it('does not serve back-office or authentication routes on the admin host or on 
     '/two-factor-challenge',
 ]);
 
-it('does not serve admin or guest placeholders on the other hosts', function (): void {
+it('does not serve admin or guest pages on the other hosts', function (): void {
     // « / » existe sur les trois hôtes : chaque hôte répond sa propre page, jamais celle d'un autre groupe.
-    $this->get(backOfficeUrl('/'))->assertDontSee('guest:', false);
-    $this->get(adminUrl('/'))->assertDontSee('guest:', false)->assertSee('admin', false);
+    $this->get(backOfficeUrl('/'))->assertInertia(fn ($page) => $page->component('welcome')->missing('wedding'));
+    $this->get(adminUrl('/'))->assertInertia(fn ($page) => $page->component('home', false)->missing('wedding'));
 
     Wedding::factory()->create(['slug' => 'demo']);
-    $this->get(guestUrl('demo'))->assertSee('guest:demo', false);
+    $this->get(guestUrl('demo'))->assertInertia(fn ($page) => $page->where('wedding.slug', 'demo'));
 });
 
 it('refuses reserved and IDN-looking slugs on the guest domain', function (string $slug): void {

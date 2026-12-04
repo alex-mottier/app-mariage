@@ -1,0 +1,81 @@
+<?php
+
+declare(strict_types=1);
+
+use App\Domains\Core\Internal\Wedding;
+use App\Models\User;
+use Inertia\Inertia;
+
+/*
+ * S8 : props partagées Inertia = liste blanche minimale, distincte par hôte. Ces tests figent l'ensemble EXACT des
+ * clés de premier niveau de chaque page : toute clé ajoutée (par un middleware, un package ou un développeur) fait
+ * échouer le test et doit être justifiée ici.
+ */
+
+/**
+ * @return array<string, mixed>
+ */
+function inertiaProps(string $url, ?User $as = null): array
+{
+    if ($as instanceof User) {
+        test()->actingAs($as);
+    }
+
+    // Première requête HTML : le middleware fixe alors la version des assets, exigée par les requêtes Inertia.
+    test()->get($url)->assertOk();
+
+    return test()
+        ->withHeaders(['X-Inertia' => 'true', 'X-Inertia-Version' => (string) Inertia::getVersion()])
+        ->get($url)
+        ->assertOk()
+        ->json('props');
+}
+
+function shellKeys(array $props): array
+{
+    $keys = array_keys($props);
+    sort($keys);
+
+    return $keys;
+}
+
+it('shares exactly the whitelisted props on the back-office, signed out', function (): void {
+    $props = inertiaProps('https://'.config('hosts.app').'/');
+
+    expect(shellKeys($props))->toBe(['auth', 'errors', 'name'])
+        ->and($props['auth'])->toBe(['user' => null]);
+});
+
+it('shares the user as a DTO with whitelisted fields only on the back-office', function (): void {
+    $user = User::factory()->create();
+
+    $props = inertiaProps('https://'.config('hosts.app').'/dashboard', $user);
+
+    expect(shellKeys($props))->toBe(['auth', 'errors', 'name'])
+        ->and(array_keys($props['auth']['user']))->toBe(['id', 'name', 'email', 'emailVerified'])
+        ->and(json_encode($props))->not->toContain('password')->not->toContain('remember_token');
+});
+
+it('shares only the app name and errors on a guest site', function (): void {
+    Wedding::factory()->create(['slug' => 'demo']);
+
+    $props = inertiaProps('https://demo.'.config('hosts.guest_domain').'/');
+
+    // `wedding` est une prop de la page d'accueil invité (DTO), pas une prop partagée.
+    expect(shellKeys($props))->toBe(['errors', 'name', 'wedding'])
+        ->and(array_keys($props['wedding']))->toBe(['slug']);
+});
+
+it('does not leak back-office props (auth) to guest sites even for a signed-in user', function (): void {
+    Wedding::factory()->create(['slug' => 'demo']);
+
+    $props = inertiaProps('https://demo.'.config('hosts.guest_domain').'/', User::factory()->create());
+
+    expect($props)->not->toHaveKeys(['auth']);
+});
+
+it('shares only the app name and errors on the admin host', function (): void {
+    $props = inertiaProps('https://'.config('hosts.admin').'/');
+
+    expect(shellKeys($props))->toBe(['errors', 'name']);
+});

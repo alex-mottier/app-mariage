@@ -1,0 +1,9 @@
+/* Entrée console plateforme (`admin.`). Le thème commun vit dans theme.css. */
+@import 'tailwindcss' source(none);
+
+@source '../views/admin.blade.php';
+@source '../views/partials';
+@source '../js/admin';
+@source '../js/admin.tsx';
+
+@import './theme.css';

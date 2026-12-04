@@ -58,7 +58,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->prependToPriorityList(before: SubstituteBindings::class, prepend: ResolveBackOfficeWedding::class);
         $middleware->prependToPriorityList(before: SubstituteBindings::class, prepend: ResolveGuestWedding::class);
 
-        $middleware->encryptCookies(except: ['appearance', 'sidebar_state']);
+        $middleware->encryptCookies(except: ['appearance']);
 
         $middleware->web(append: [
             HandleAppearance::class,
