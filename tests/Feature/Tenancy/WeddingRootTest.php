@@ -3,9 +3,12 @@
 declare(strict_types=1);
 
 use App\Domains\Core\Internal\Wedding;
+use App\Domains\Core\Public\Exceptions\WeddingSlugImmutable;
 use App\Support\Tenancy\UnscopedWeddingQuery;
 use App\Support\Tenancy\WeddingContext;
+use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 use Tests\Support\Tenancy\Note;
 use Tests\Support\Tenancy\TenantAB;
@@ -126,3 +129,92 @@ it('does not expose the scope markers to call forwarding (m12)', function (Closu
     'relation, markScoped' => fn () => fn () => test()->noteA->wedding()->markScoped(),
     'relation, forTrustedRowAccess' => fn () => fn () => test()->noteA->wedding()->forTrustedRowAccess(),
 ]);
+
+it('does not leave the write authorisation readable once the row is written (m15)', function (string $event, Closure $trigger): void {
+    $seen = [];
+    $listener = function (Wedding $wedding) use (&$seen): void {
+        $seen[] = (new ReflectionProperty(Wedding::class, 'authorizedQuery'))->getValue($wedding);
+    };
+    Wedding::{$event}($listener);
+
+    try {
+        $trigger()($this->ab->a);
+    } finally {
+        Wedding::getEventDispatcher()->forget("eloquent.{$event}: ".Wedding::class);
+    }
+
+    expect($seen)->toBe([null]);
+})->with([
+    'updated' => ['updated', fn () => fn (Wedding $a) => $a->forceFill(['updated_at' => now()->addDay()])->save()],
+    'created' => ['created', fn () => fn () => Wedding::create(['slug' => 'delta'])],
+]);
+
+it('does not arm the insert authorisation during creating (R1)', function (): void {
+    $seen = [];
+    Wedding::creating(function (Wedding $wedding) use (&$seen): void {
+        $armed = (new ReflectionProperty(Wedding::class, 'authorizedQuery'))->getValue($wedding);
+        $seen[] = $armed;
+        $query = $armed ?? (new ReflectionProperty(Wedding::class, 'insertQuery'))->getValue($wedding);
+
+        if ($query !== null) {
+            $query->where('slug', 'bravo')->update(['updated_at' => '2031-01-01 00:00:00']);
+        }
+    });
+
+    try {
+        expect(fn () => Wedding::create(['slug' => 'delta']))->toThrow(UnscopedWeddingQuery::class);
+    } finally {
+        Wedding::getEventDispatcher()->forget('eloquent.creating: '.Wedding::class);
+    }
+
+    expect($seen)->toBe([null])
+        ->and(DB::table('weddings')->where('updated_at', 'like', '2031%')->count())->toBe(0)
+        ->and(WeddingRows::slugs())->toBe(['alpha', 'bravo']);
+});
+
+it('refuses the authorised builder of a listener that reuses it after the write (m15 replay)', function (): void {
+    Wedding::updated(function (Wedding $wedding): void {
+        $query = (new ReflectionProperty(Wedding::class, 'authorizedQuery'))->getValue($wedding);
+
+        if ($query !== null) {
+            $query->orWhere('slug', 'bravo')->update(['updated_at' => '2031-01-01 00:00:00']);
+        }
+    });
+
+    try {
+        $this->ab->a->forceFill(['updated_at' => now()->addDay()])->save();
+    } finally {
+        Wedding::getEventDispatcher()->forget('eloquent.updated: '.Wedding::class);
+    }
+
+    expect(DB::table('weddings')->where('updated_at', 'like', '2031%')->count())->toBe(0);
+});
+
+it('applies the single-use write authorisation and the immutable slug to increment and decrement (m16)', function (string $method, array $args): void {
+    Schema::table('weddings', fn (Blueprint $table) => $table->unsignedInteger('visits')->default(0));
+    $this->ab->a->refresh();
+
+    expect(fn () => $this->ab->a->{$method}(...$args))->toThrow(WeddingSlugImmutable::class)
+        ->and(WeddingRows::slugs())->toBe(['alpha', 'bravo']);
+
+    $this->ab->a->increment('visits', 2);
+
+    expect(DB::table('weddings')->where('slug', 'alpha')->value('visits'))->toBe(2)
+        ->and((new ReflectionProperty(Wedding::class, 'authorizedQuery'))->getValue($this->ab->a))->toBeNull();
+})->with([
+    'increment' => ['increment', ['visits', 1, ['slug' => 'hacked']]],
+    'decrement' => ['decrement', ['visits', 1, ['slug' => 'hacked']]],
+    'incrementEach' => ['incrementEach', [['visits' => 1], ['slug' => 'hacked']]],
+    'decrementEach' => ['decrementEach', [['visits' => 1], ['slug' => 'hacked']]],
+    'increment, prefixed key' => ['increment', ['visits', 1, ['weddings.slug' => 'hacked']]],
+    'increment, aliased key' => ['increment', ['visits', 1, ['x.slug' => 'hacked']]],
+    'decrement, prefixed key' => ['decrement', ['visits', 1, ['weddings.slug' => 'hacked']]],
+    'incrementEach, prefixed key' => ['incrementEach', [['visits' => 1], ['x.slug' => 'hacked']]],
+    'decrementEach, prefixed key' => ['decrementEach', [['visits' => 1], ['weddings.slug' => 'hacked']]],
+    'increment, other extra column' => ['increment', ['visits', 1, ['updated_at' => '2031-01-01 00:00:00']]],
+    'increment of a prefixed slug column' => ['increment', ['weddings.slug', 1]],
+]);
+
+it('is final (m17)', function (): void {
+    expect((new ReflectionClass(Wedding::class))->isFinal())->toBeTrue();
+});

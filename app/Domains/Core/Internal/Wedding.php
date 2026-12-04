@@ -20,6 +20,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Str;
 
 /**
  * Un mariage = un locataire (S5). Racine du multi-mariages : non scopé (c'est lui qui définit le contexte).
@@ -43,14 +44,14 @@ use Illuminate\Support\Carbon;
  */
 #[Fillable(['slug'])]
 #[UseFactory(WeddingFactory::class)]
-class Wedding extends Model
+final class Wedding extends Model
 {
     /** @use HasFactory<WeddingFactory> */
     use HasFactory, HasUuids;
 
     protected static function booted(): void
     {
-        static::saving(function (self $wedding): void {
+        self::saving(function (self $wedding): void {
             if (! $wedding->isDirty('slug')) {
                 return;
             }
@@ -72,16 +73,20 @@ class Wedding extends Model
      */
     private ?QueryBuilder $authorizedQuery = null;
 
+    /** Requête reçue par `performInsert()`, pas encore autorisée (voir `getAttributesForInsert()`). */
+    private ?QueryBuilder $insertQuery = null;
+
     /**
      * Requête de base qui refuse de lister les mariages (S5, A1, A6) : voir `WeddingRootQueryBuilder`. Elle écrit
      * seulement si c'est **la requête autorisée par ce modèle** : l'autorisation n'est pas une méthode du builder (qu'un
-     * transfert d'appel atteindrait) mais cet état privé, comparé par identité d'objet.
+     * transfert d'appel atteindrait) mais cet état privé, comparé par identité d'objet. L'autorisation est **à usage
+     * unique** (m15) : elle est consommée par la première écriture, donc un listener `created`/`updated` ne la retrouve pas.
      */
     protected function newBaseQueryBuilder(): QueryBuilder
     {
         $connection = $this->getConnection();
 
-        return new WeddingRootQueryBuilder($connection, $connection->getQueryGrammar(), $connection->getPostProcessor(), fn (QueryBuilder $query): bool => $query === $this->authorizedQuery);
+        return new WeddingRootQueryBuilder($connection, $connection->getQueryGrammar(), $connection->getPostProcessor(), $this->consumeAuthorization(...));
     }
 
     /**
@@ -89,9 +94,29 @@ class Wedding extends Model
      */
     protected function performInsert($query)
     {
-        $this->authorizedQuery = $query->getQuery();
+        // Armée seulement par `getAttributesForInsert()`, après l'événement `creating` (relecture sécurité 18, R1).
+        $this->insertQuery = $query->getQuery();
 
-        return $this->writing(fn (): bool => parent::performInsert($query));
+        return $this->writing(function () use ($query): bool {
+            try {
+                return parent::performInsert($query);
+            } finally {
+                $this->insertQuery = null;
+            }
+        });
+    }
+
+    /**
+     * Appelée par `performInsert()` juste après `creating`, juste avant l'`insert` : c'est là, et pas avant, que la
+     * requête reçue est autorisée à écrire (aucun listener de `creating` ne la retrouve armée).
+     *
+     * @return array<string, mixed>
+     */
+    protected function getAttributesForInsert()
+    {
+        $this->authorizedQuery = $this->insertQuery;
+
+        return parent::getAttributesForInsert();
     }
 
     /**
@@ -128,6 +153,66 @@ class Wedding extends Model
         $this->authorizedQuery = $query->getQuery();
 
         return $query;
+    }
+
+    private function consumeAuthorization(QueryBuilder $query): bool
+    {
+        $authorized = $query === $this->authorizedQuery;
+        $this->authorizedQuery = null;
+
+        return $authorized;
+    }
+
+    /**
+     * `increment()` et `decrement()` passent par `setKeysForSaveQuery()` sans `writing()` et ne déclenchent pas `saving` :
+     * ils sont enveloppés comme les autres écritures, et le slug (colonne ou `$extra`) reste immuable (m16).
+     *
+     * @param  string  $column
+     * @param  float|int  $amount
+     * @param  array<string, mixed>  $extra
+     * @param  string  $method
+     */
+    protected function incrementOrDecrement($column, $amount, $extra, $method)
+    {
+        $this->assertSlugUntouched([$column => true], $extra);
+
+        return $this->writing(fn (): mixed => parent::incrementOrDecrement($column, $amount, $extra, $method));
+    }
+
+    /**
+     * @param  array<string, float|int>  $columns
+     * @param  array<string, mixed>  $extra
+     */
+    protected function incrementOrDecrementEach(array $columns, array $extra, string $method)
+    {
+        $this->assertSlugUntouched($columns, $extra);
+
+        return $this->writing(fn (): mixed => parent::incrementOrDecrementEach($columns, $extra, $method));
+    }
+
+    /**
+     * Aucun `$extra` : la grammaire ignore le préfixe d'une colonne (`weddings.slug`, `x.slug` écrivent `slug`), et
+     * aucune colonne de `weddings` ne justifie d'écrire autre chose que le compteur (relecture sécurité 18, R2). Une
+     * colonne incrémentée dont le dernier segment est `slug` est refusée aussi.
+     *
+     * @param  array<array-key, mixed>  $columns
+     * @param  array<array-key, mixed>  $extra
+     */
+    private function assertSlugUntouched(array $columns, array $extra): void
+    {
+        if (! $this->exists) {
+            return;
+        }
+
+        foreach (array_keys($columns) as $column) {
+            if (is_string($column) && strtolower(Str::afterLast($column, '.')) === 'slug') {
+                throw WeddingSlugImmutable::for($this->getOriginal('slug'));
+            }
+        }
+
+        if ($extra !== []) {
+            throw WeddingSlugImmutable::for($this->getOriginal('slug'));
+        }
     }
 
     /**

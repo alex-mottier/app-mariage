@@ -24,13 +24,14 @@ Route::middleware(['auth', 'verified'])->group(function () {
 // `local` passe avant `auth`, voir bootstrap/app.php).
 Route::middleware(['local', 'auth', 'verified'])->get('design', DesignReferenceController::class)->name('design.reference');
 
-// Back-office d'un mariage : `/w/{wedding}` (slug) fixe le mariage courant, après authentification (S5). Accès refusé
-// par défaut (ability `access-wedding`, tâche 20) ; un slug inconnu ou interdit répond 404. Toute route d'un mariage
+// Back-office d'un mariage : `/w/{wedding}` (slug) fixe le mariage courant, après authentification (S5). Accès réservé
+// aux comptes qui ont une appartenance (ability `access-wedding`, tâche 18) ; un slug inconnu ou interdit répond 404. Toute route d'un mariage
 // vit dans ce groupe : un test vérifie que `w/{wedding}` n'existe nulle part ailleurs.
 Route::prefix('w/{wedding}')
     ->middleware(['auth', 'verified', 'wedding.context'])
     ->group(function (): void {
-        // Routes des mariages : tâches suivantes.
+        // Accueil d'un mariage : cible du sélecteur de mariage. Les autres routes d'un mariage : tâches suivantes.
+        Route::inertia('/', 'dashboard')->name('wedding.home');
     });
 
 // Routes Passkeys du paquet : désactivées globalement (AppServiceProvider), chargées ici sous l'hôte du back-office.

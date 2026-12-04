@@ -16,7 +16,6 @@ use Spatie\TypeScriptTransformer\Attributes\TypeScript;
 final class UserData extends Data
 {
     public function __construct(
-        public int $id,
         public string $name,
         public string $email,
         public bool $emailVerified,
@@ -25,7 +24,6 @@ final class UserData extends Data
     public static function fromModel(User $user): self
     {
         return new self(
-            id: $user->id,
             name: $user->name,
             email: $user->email,
             emailVerified: $user->email_verified_at !== null,

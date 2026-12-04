@@ -82,6 +82,16 @@ const BYPASS_ALLOWLIST = [
         'scope' => 'getQuery() : identifie la requête précise que le modèle a reçue pour écrire sa propre ligne (B7)',
         'raw' => 'newBaseQueryBuilder() : la requête de base de Wedding refuse de lister les mariages',
     ],
+    'app/Domains/Access/Internal/MembershipIndex.php' => [
+        'raw' => 'newBaseQueryBuilder() : l\'index des appartenances est en lecture seule et ne lit que « un compte » (WeddingRootQueryBuilder)',
+    ],
+    'app/Domains/Access/Public/Queries/CanAccessWedding.php' => [
+        'wedding_id' => 'lit l\'index des appartenances (lecture seule, un compte) pour répondre à `access-wedding` avant tout contexte',
+    ],
+    'app/Domains/Access/Public/Queries/ListUserWeddings.php' => [
+        'wedding_id' => 'lit l\'index des appartenances (lecture seule, un compte) pour lister les mariages du sélecteur',
+        'wedding-query' => 'retrouve chaque mariage de l\'index par son id (lecture d\'un seul mariage, désigné)',
+    ],
     'app/Support/Tenancy/WeddingRule.php' => [
         'validation' => 'c\'est le helper : il construit Rule::exists/unique borné au mariage',
         'wedding_id' => 'borne la règle sur la colonne',
@@ -159,9 +169,9 @@ arch('the wedding scope and the wedding builders are only used by the tenancy su
     ->expect([WeddingScope::class, WeddingBuilder::class, WeddingQueryBuilder::class, WeddingBelongsToMany::class, WeddingPivotQueryBuilder::class, WeddingTables::class])
     ->toOnlyBeUsedIn(['App\Support\Tenancy', 'App\Providers']);
 
-arch('the root query builder of Wedding is only used by Wedding')
+arch('the root query builder is only used by Wedding and by the read-only memberships index')
     ->expect(WeddingRootQueryBuilder::class)
-    ->toOnlyBeUsedIn(['App\Domains\Core\Internal\Wedding', 'App\Support\Tenancy']);
+    ->toOnlyBeUsedIn(['App\Domains\Core\Internal\Wedding', 'App\Domains\Access\Internal\MembershipIndex', 'App\Support\Tenancy']);
 
 /*
  * Auto-tests : chaque règle rejette toutes ses écritures (alias, variantes) et accepte ce qui n'en est pas (faux positifs).

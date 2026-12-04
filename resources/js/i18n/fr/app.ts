@@ -28,6 +28,8 @@ export const app = {
     'shell.panel.label': 'Panneau latéral',
     'shell.panel.close': 'Fermer le panneau',
     'shell.panel.unknown': 'Ce panneau n’existe pas.',
+    'shell.weddings.label': 'Changer de mariage',
+    'shell.weddings.placeholder': 'Choisir un mariage',
     'shell.user.menu': 'Menu du compte',
     'shell.user.settings': 'Réglages',
     'shell.user.logout': 'Se déconnecter',

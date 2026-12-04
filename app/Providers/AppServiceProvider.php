@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Providers;
 
+use App\Domains\Access\Public\Queries\CanAccessWedding;
 use App\Domains\Core\Internal\Wedding;
 use App\Models\User;
 use App\Support\Hosts\HostBoundSsrGateway;
@@ -52,13 +53,15 @@ class AppServiceProvider extends ServiceProvider
     }
 
     /**
-     * `access-wedding` : refusé pour tous tant que les memberships n'existent pas (tâche 20, qui le remplace).
+     * `access-wedding` : accordé à un compte seulement s'il a une appartenance à ce mariage (tâche 18) ; refusé à
+     * un visiteur. Pas de `Gate::before` : aucun rôle global (administrateur de la plateforme compris, S11) n'ouvre un
+     * mariage. Les Policies par ressource et les permissions fines arrivent avec les tâches 19 et 20.
      * La liaison d'un `Wedding` à une route est dans `Wedding::resolveRouteBinding()`, pas ici : aucune closure ne
      * doit capturer `$this->app` (l'application de base d'Octane, pas celle de la requête).
      */
     protected function configureWeddingRouting(): void
     {
-        Gate::define('access-wedding', fn (?User $user, Wedding $wedding): bool => false);
+        Gate::define('access-wedding', fn (?User $user, Wedding $wedding): bool => $user instanceof User && app(CanAccessWedding::class)($user, $wedding));
     }
 
     /**

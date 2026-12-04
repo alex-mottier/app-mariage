@@ -4,16 +4,16 @@ Un dossier par domaine : `app/Domains/<Domaine>/{Public,Internal}` (ADR 002). R�
 
 Un domaine n'a de dossier que lorsqu'il reçoit son premier code (pas de dossier vide). Cette liste est la carte des domaines prévus :
 
-| Domaine      | Rôle                                                                        | Dossier                   |
-| ------------ | --------------------------------------------------------------------------- | ------------------------- |
-| `Core`       | noyau : Weddings, People, Events ; ouvert à tous, ne dépend d'aucun domaine | présent (`Wedding`)       |
-| `Access`     | comptes, groupes, permissions, jetons d'invitation                          | à venir                   |
-| `Guests`     | invités, foyers, RSVP (sous-ensemble `Rsvp`)                                | à venir                   |
-| `Site`       | site invité, blocs, publication                                             | à venir                   |
-| `Planning`   | tâches, budget, prestataires                                                | à venir                   |
-| `Search`     | recherche et ⌘K                                                             | à venir                   |
-| `Export`     | exports et PDF des QR                                                       | à venir                   |
-| `Compliance` | durées de conservation et purges                                            | présent (exemple minimal) |
+| Domaine      | Rôle                                                                        | Dossier                                    |
+| ------------ | --------------------------------------------------------------------------- | ------------------------------------------ |
+| `Core`       | noyau : Weddings, People, Events ; ouvert à tous, ne dépend d'aucun domaine | présent (`Wedding`, `Person`, `Household`) |
+| `Access`     | comptes, groupes, permissions, jetons d'invitation                          | présent (appartenances)                    |
+| `Guests`     | invités, foyers, RSVP (sous-ensemble `Rsvp`)                                | à venir                                    |
+| `Site`       | site invité, blocs, publication                                             | à venir                                    |
+| `Planning`   | tâches, budget, prestataires                                                | à venir                                    |
+| `Search`     | recherche et ⌘K                                                             | à venir                                    |
+| `Export`     | exports et PDF des QR                                                       | à venir                                    |
+| `Compliance` | durées de conservation et purges                                            | présent (exemple minimal)                  |
 
 - `Public` : Actions, Queries, Events, DTO (`Data`) : seule surface utilisable par un autre domaine, un contrôleur, un job ou une commande.
 - `Internal` : modèles, Policies, détails : jamais référencés hors du domaine.

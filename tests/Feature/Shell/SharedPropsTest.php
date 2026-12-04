@@ -2,9 +2,11 @@
 
 declare(strict_types=1);
 
+use App\Domains\Access\Internal\Membership;
 use App\Domains\Core\Internal\Wedding;
 use App\Models\User;
 use Inertia\Inertia;
+use Tests\Support\Tenancy\TenantAB;
 
 /*
  * S8 : props partagées Inertia = liste blanche minimale, distincte par hôte. Ces tests figent l'ensemble EXACT des
@@ -42,8 +44,9 @@ function shellKeys(array $props): array
 it('shares exactly the whitelisted props on the back-office, signed out', function (): void {
     $props = inertiaProps('https://'.config('hosts.app').'/');
 
-    expect(shellKeys($props))->toBe(['auth', 'errors', 'name'])
-        ->and($props['auth'])->toBe(['user' => null]);
+    expect(shellKeys($props))->toBe(['auth', 'errors', 'name', 'weddings'])
+        ->and($props['auth'])->toBe(['user' => null])
+        ->and($props['weddings'])->toBe([]);
 });
 
 it('shares the user as a DTO with whitelisted fields only on the back-office', function (): void {
@@ -51,9 +54,24 @@ it('shares the user as a DTO with whitelisted fields only on the back-office', f
 
     $props = inertiaProps('https://'.config('hosts.app').'/dashboard', $user);
 
-    expect(shellKeys($props))->toBe(['auth', 'errors', 'name'])
-        ->and(array_keys($props['auth']['user']))->toBe(['id', 'name', 'email', 'emailVerified'])
+    expect(shellKeys($props))->toBe(['auth', 'errors', 'name', 'weddings'])
+        ->and(array_keys($props['auth']['user']))->toBe(['name', 'email', 'emailVerified'])
         ->and(json_encode($props))->not->toContain('password')->not->toContain('remember_token');
+});
+
+it('shares the weddings of the account as slug-only DTOs, and nothing of the others', function (): void {
+    $ab = TenantAB::fresh();
+    $ab->seed(fn (string $label) => Membership::factory()->create());
+    $member = User::factory()->create();
+    $ab->inB(fn () => Membership::factory()->create(['user_id' => $member->id]));
+    $ab->inA(fn () => Membership::factory()->create(['user_id' => $member->id]));
+    $stranger = User::factory()->create();
+
+    $both = inertiaProps('https://'.config('hosts.app').'/dashboard', $member);
+    $none = inertiaProps('https://'.config('hosts.app').'/dashboard', $stranger);
+
+    expect($both['weddings'])->toBe([['slug' => 'alpha'], ['slug' => 'bravo']])
+        ->and($none['weddings'])->toBe([]);
 });
 
 it('shares only the app name and errors on a guest site', function (): void {

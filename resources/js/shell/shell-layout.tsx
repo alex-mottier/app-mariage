@@ -5,6 +5,7 @@ import { BottomBar } from '@/shell/bottom-bar';
 import { CommandSlot } from '@/shell/command-slot';
 import { SidePanel } from '@/shell/side-panel';
 import { Sidebar } from '@/shell/sidebar';
+import { WeddingSwitcher } from '@/shell/wedding-switcher-select';
 import type { BreadcrumbItem } from '@/types';
 
 /**
@@ -29,6 +30,7 @@ export function ShellLayout({
             <Sidebar />
             <div className="flex min-w-0 flex-1 flex-col">
                 <header className="flex h-14 shrink-0 items-center gap-3 border-b border-border px-4">
+                    <WeddingSwitcher />
                     <CommandSlot />
                 </header>
                 {breadcrumbs.length > 0 && (

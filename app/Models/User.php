@@ -18,6 +18,7 @@ use Laravel\Fortify\TwoFactorAuthenticatable;
 
 /**
  * @property int $id
+ * @property bool $is_platform_admin Jamais assignable en masse (S11) ; n'ouvre aucun mariage.
  * @property string $name
  * @property string $email
  * @property Carbon|null $email_verified_at
@@ -47,6 +48,7 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
             'two_factor_confirmed_at' => 'datetime',
+            'is_platform_admin' => 'boolean',
         ];
     }
 }

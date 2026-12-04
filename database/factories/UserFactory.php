@@ -49,6 +49,15 @@ class UserFactory extends Factory
     }
 
     /**
+     * Administrateur de la plateforme (S11). La colonne n'est pas assignable en masse : seule la factory (ou la console
+     * de la tâche 22) la pose.
+     */
+    public function platformAdmin(): static
+    {
+        return $this->state(['is_platform_admin' => true]);
+    }
+
+    /**
      * Indicate that the model has two-factor authentication configured.
      */
     public function withTwoFactor(): static

@@ -16,8 +16,8 @@ use Symfony\Component\HttpFoundation\Response;
  * `SubstituteBindings` (priorité déclarée dans bootstrap/app.php).
  *
  * Un slug inconnu et un mariage auquel l'utilisateur n'a pas accès répondent la même chose, 404 : on ne révèle pas
- * l'existence d'un mariage. L'accès passe par l'ability `access-wedding`, refusée par défaut (AppServiceProvider) ;
- * la tâche 20 la remplace par les memberships et Policies.
+ * l'existence d'un mariage. L'accès passe par l'ability `access-wedding` (AppServiceProvider), accordée par une appartenance du compte
+ * au mariage (domaine `Access`) ; les Policies par ressource arrivent avec la tâche 20.
  */
 final readonly class ResolveBackOfficeWedding
 {
