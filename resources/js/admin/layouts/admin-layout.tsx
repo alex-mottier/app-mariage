@@ -7,7 +7,13 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
             <a href="#content" className="sr-only focus:not-sr-only focus:p-3">
                 {t('common.skipToContent')}
             </a>
-            <header className="border-b border-border px-6 py-3 font-medium">
+            <div
+                data-test="platform-banner"
+                className="bg-accent px-6 py-1.5 text-xs font-medium text-accent-foreground"
+            >
+                {t('admin.banner')}
+            </div>
+            <header className="border-b border-border px-6 py-3 font-display text-lg/6 font-semibold">
                 {t('admin.title')}
             </header>
             <main id="content" className="flex-1 px-6 py-8">
