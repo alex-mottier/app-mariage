@@ -103,19 +103,23 @@ it('shows the platform banner on the admin entry only', function (): void {
         ->and(designBuiltJsFrom('resources/js/guest.tsx'))->not->toContain($marker);
 });
 
-it('serves the visual reference page in the local environment only', function (): void {
+it('serves the visual reference page in the local environment only, before authentication', function (): void {
     config(['inertia.ssr.enabled' => false, 'app.url' => 'https://'.config('hosts.app')]);
     $url = 'https://'.config('hosts.app').'/design';
     $user = User::factory()->create();
 
+    // Hors `local` : 404 pour tous, sans passer par la redirection de connexion.
+    foreach (['testing', 'production', 'staging'] as $environment) {
+        $this->app->detectEnvironment(fn (): string => $environment);
+
+        $this->get($url)->assertNotFound();
+        $this->actingAs($user)->get($url)->assertNotFound();
+    }
+
+    $this->app->detectEnvironment(fn (): string => 'local');
+
+    auth()->logout();
     $this->get($url)->assertRedirect();
-
-    $this->actingAs($user)->get($url)->assertNotFound();
-
-    $this->app['env'] = 'production';
-    $this->actingAs($user)->get($url)->assertNotFound();
-
-    $this->app['env'] = 'local';
     $this->actingAs($user)->get($url)->assertOk()
         ->assertInertia(fn ($page) => $page->component('design/reference'));
 });

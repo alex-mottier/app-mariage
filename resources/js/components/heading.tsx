@@ -12,8 +12,8 @@ export default function Heading({
             <h2
                 className={
                     variant === 'small'
-                        ? 'mb-0.5 text-base font-medium'
-                        : 'text-xl font-semibold tracking-tight'
+                        ? 'mb-0.5 font-display text-lg/6 font-semibold tracking-[-0.01em]'
+                        : 'font-display text-[1.375rem]/7 font-bold tracking-[-0.015em]'
                 }
             >
                 {title}

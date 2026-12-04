@@ -3,4 +3,5 @@ export const common = {
     'common.skipToContent': 'Aller au contenu',
     'common.close': 'Fermer',
     'common.loading': 'Chargement…',
+    'common.error.title': 'Une erreur est survenue.',
 } as const;
