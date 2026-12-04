@@ -27,6 +27,7 @@ import {
     sarah,
     unmount,
     visit,
+    waitFor,
 } from './test-support';
 import { Plus } from 'lucide-react';
 
@@ -137,18 +138,17 @@ describe('WeddingSwitcher (popover)', () => {
         const trigger = setup();
 
         click(trigger);
-        await settle();
+        await waitFor(() => expect(byRole('option')).toHaveLength(4));
 
         expect(byRole('dialog')).toHaveLength(1);
         expect(document.activeElement?.getAttribute('role')).toBe('combobox');
-        expect(byRole('option')).toHaveLength(4);
     });
 
     it('picks a wedding with the keyboard: opens its home and closes', async () => {
         const trigger = setup();
 
         click(trigger);
-        await settle();
+        await waitFor(() => expect(byRole('option')).toHaveLength(4));
         press(document.activeElement!, 'Enter');
         await settle();
 
@@ -163,7 +163,7 @@ describe('WeddingSwitcher (popover)', () => {
         const trigger = setup();
 
         click(trigger);
-        await settle();
+        await waitFor(() => expect(byRole('option')).toHaveLength(4));
         click(
             byRole('option').find((o) =>
                 o.textContent?.includes('Léa & Marc'),
@@ -178,7 +178,7 @@ describe('WeddingSwitcher (popover)', () => {
         const trigger = setup();
 
         click(trigger);
-        await settle();
+        await waitFor(() => expect(byRole('option')).toHaveLength(4));
         press(document.activeElement!, 'Escape');
         await settle();
 
@@ -193,12 +193,15 @@ describe('WeddingSwitcher (bottom sheet, mobile)', () => {
         mount(<WeddingSwitcher variant="mobile" wedding={lea} />);
 
         click(document.querySelector('[data-test="wedding-switcher-mobile"]')!);
-        await settle();
+        await waitFor(() =>
+            expect(
+                byRole('dialog')[0].querySelector('[role="combobox"]'),
+            ).not.toBeNull(),
+        );
 
         const dialog = byRole('dialog')[0];
 
         expect(dialog.textContent).toContain('Vos mariages');
-        expect(dialog.querySelector('[role="combobox"]')).not.toBeNull();
         expect(dialog.textContent).toContain('Tous les mariages');
     });
 });

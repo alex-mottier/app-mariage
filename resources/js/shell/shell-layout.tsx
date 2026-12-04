@@ -1,11 +1,10 @@
-import { useMemo } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
 import { Breadcrumbs } from '@/components/breadcrumbs';
 import { Search } from 'lucide-react';
 import { t } from '@/i18n';
 import { AddSheet } from '@/shell/quick-actions';
 import { BottomBar } from '@/shell/bottom-bar';
-import { CommandPalette } from '@/shell/command-palette';
 import { GoShortcutsHint, useGoShortcuts } from '@/shell/go-shortcuts';
 import { pagesFor } from '@/shell/nav';
 import { ShellProvider, useShell } from '@/shell/shell-context';
@@ -24,6 +23,13 @@ import AppLogo from '@/components/app-logo';
 import { home } from '@/routes/wedding';
 import { index as weddingsIndex } from '@/routes/weddings';
 import type { BreadcrumbItem } from '@/types';
+
+/** La palette ⌘K n'est chargée qu'à sa première ouverture (poids de l'entrée) : voir `PaletteLoader`. */
+const CommandPalette = lazy(() =>
+    import('@/shell/command-palette').then((module) => ({
+        default: module.CommandPalette,
+    })),
+);
 
 /**
  * Coquille du back-office, direction Carnet (design.md §11) : barre latérale avec l'identité du mariage (ordinateur),
@@ -63,7 +69,7 @@ export function ShellLayout({
                     </div>
                 </div>
                 <BottomBar />
-                <CommandPalette />
+                <PaletteLoader />
                 <GoShortcuts />
             </div>
         </ShellProvider>
@@ -154,4 +160,37 @@ function GoShortcuts() {
     ];
 
     return <GoShortcutsHint visible={armed} keys={keys} />;
+}
+
+/**
+ * Monte la palette à sa première ouverture, puis la garde montée (Radix anime la fermeture). Le morceau est aussi
+ * préchargé au repos du navigateur, pour que le premier ⌘K ne l'attende pas.
+ */
+function PaletteLoader() {
+    const { paletteOpen } = useShell();
+    const [wanted, setWanted] = useState(false);
+
+    if (paletteOpen && !wanted) {
+        setWanted(true);
+    }
+
+    useEffect(() => {
+        const preload = () => void import('@/shell/command-palette');
+
+        if ('requestIdleCallback' in window) {
+            const handle = window.requestIdleCallback(preload);
+
+            return () => window.cancelIdleCallback(handle);
+        }
+
+        const handle = setTimeout(preload, 2000);
+
+        return () => clearTimeout(handle);
+    }, []);
+
+    return wanted ? (
+        <Suspense fallback={null}>
+            <CommandPalette />
+        </Suspense>
+    ) : null;
 }

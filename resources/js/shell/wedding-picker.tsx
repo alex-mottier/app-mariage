@@ -84,6 +84,7 @@ export function WeddingPicker({ weddings, currentSlug, today, onPick }: Props) {
                     aria-label={t('shell.weddings.search')}
                     placeholder={t('shell.weddings.searchPlaceholder')}
                     autoComplete="off"
+                    autoFocus
                     value={query}
                     onChange={(event) => {
                         setQuery(event.target.value);

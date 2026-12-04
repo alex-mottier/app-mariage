@@ -1,5 +1,5 @@
 import { Link, router } from '@inertiajs/react';
-import { useState } from 'react';
+import { lazy, Suspense, useState } from 'react';
 import { toast } from 'sonner';
 import {
     Popover,
@@ -20,9 +20,15 @@ import { index as weddingsIndex } from '@/routes/weddings';
 import { home } from '@/routes/wedding';
 import { switcherLabel } from '@/shell/wedding-labels';
 import { WeddingIdentityContent } from '@/shell/wedding-identity';
-import { WeddingPicker } from '@/shell/wedding-picker';
 import { useShellWeddings } from '@/shell/use-shell-weddings';
 import { weddingNames, type ShellWedding } from '@/shell/weddings';
+
+/** La liste n'est chargée qu'à la première ouverture du sélecteur (poids de l'entrée). */
+const WeddingPicker = lazy(() =>
+    import('@/shell/wedding-picker').then((module) => ({
+        default: module.WeddingPicker,
+    })),
+);
 
 const triggerClasses =
     'flex w-full items-center gap-3 rounded-md text-left transition-colors duration-[120ms] hover:bg-sidebar-accent/70 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background focus-visible:outline-none';
@@ -52,12 +58,14 @@ export function WeddingSwitcher({
         }
     };
     const picker = (
-        <WeddingPicker
-            weddings={weddings}
-            currentSlug={currentSlug}
-            today={today}
-            onPick={pick}
-        />
+        <Suspense fallback={<div className="h-28" aria-hidden="true" />}>
+            <WeddingPicker
+                weddings={weddings}
+                currentSlug={currentSlug}
+                today={today}
+                onPick={pick}
+            />
+        </Suspense>
     );
 
     if (variant === 'mobile') {

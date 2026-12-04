@@ -188,3 +188,24 @@ export function byRole(role: string, name?: string | RegExp): HTMLElement[] {
             : name.test(label);
     });
 }
+
+/** Attend qu'une assertion passe (chargements paresseux, `import()` dynamique), au plus `timeout` ms. */
+export async function waitFor(assertion: () => void, timeout = 2000) {
+    const start = Date.now();
+
+    for (;;) {
+        try {
+            assertion();
+
+            return;
+        } catch (error) {
+            if (Date.now() - start > timeout) {
+                throw error;
+            }
+
+            await act(async () => {
+                await new Promise((resolve) => setTimeout(resolve, 10));
+            });
+        }
+    }
+}
