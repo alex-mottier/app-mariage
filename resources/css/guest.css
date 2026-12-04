@@ -1,0 +1,12 @@
+/*
+ * Entrée site invité (`<slug>.invites.`) : légère par construction (4G). Elle ne scanne que le code invité
+ * et n'importe pas tw-animate-css. Le thème commun vit dans theme.css.
+ */
+@import 'tailwindcss' source(none);
+
+@source '../views/guest.blade.php';
+@source '../views/partials';
+@source '../js/guest';
+@source '../js/guest.tsx';
+
+@import './theme.css';
