@@ -36,7 +36,7 @@ use RecursiveIteratorIterator;
  *   `scope`/`quiet`/`bulk` distinctifs (`call_user_func([$q, 'withoutGlobalScopes'])`) : il cacherait un des appels ci-dessus ;
  * - `wedding-query` : toute requête directe sur `Wedding` (`Wedding::query()`, `where`, `find*`, `create`, `on`…,
  *   `new Wedding`), sauf `Wedding::class` et `Wedding::factory()`, et tout `->query()` appelé sur une instance ;
- *   à l'exécution, `WeddingRootQueryBuilder` refuse de toute façon de lister les mariages ;
+ *   à l'exécution, `RootQueryBuilder` refuse de toute façon de lister les mariages ;
  * - `table` : `setTable()`, l'affectation `->from =` ou `->table =`, `new class extends …` : changer de table sans `from()`
  *   (un modèle sans trait sur une table de mariage, que `WeddingModelCoverageTest` ne voit pas) ;
  * - `subquery` : `from`, `fromSub`, `fromRaw`, `selectSub`, `union(All)`, `where(Not)Exists` : une sous-requête ou un changement de

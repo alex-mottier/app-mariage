@@ -8,7 +8,6 @@ use App\Domains\Access\Public\MembershipPreset;
 use App\Domains\Core\Internal\Person;
 use App\Models\User;
 use App\Support\Tenancy\BelongsToWedding;
-use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\UseFactory;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -21,7 +20,8 @@ use Illuminate\Support\Carbon;
  * `BelongsToWedding`, donc toute lecture ou écriture se fait dans le contexte du mariage. La question « quels mariages
  * pour ce compte ? » traverse les mariages et passe par `MembershipIndex` (lecture seule), jamais par ce modèle.
  *
- * `wedding_id` n'est pas assignable en masse : il vient du contexte.
+ * Aucun attribut n'est assignable en masse (`wedding_id` vient du contexte ; `user_id`, `person_id` et surtout `preset`,
+ * qui porte les droits, sont posés par code dans les Actions : S9).
  *
  * @property string $id UUIDv7
  * @property string $wedding_id
@@ -33,7 +33,6 @@ use Illuminate\Support\Carbon;
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  */
-#[Fillable(['user_id', 'person_id', 'preset'])]
 #[UseFactory(MembershipFactory::class)]
 final class Membership extends Model
 {

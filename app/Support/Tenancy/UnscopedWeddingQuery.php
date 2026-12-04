@@ -43,8 +43,8 @@ final class UnscopedWeddingQuery extends LogicException
         return new self("Refusing to change the table of a wedding query: {$reason}.");
     }
 
-    public static function forWeddingListing(string $operation): self
+    public static function forRootListing(string $operation, string $table): self
     {
-        return new self("Refusing [{$operation}] on weddings: a query on Wedding must designate one wedding (where slug = … or id = …, no or). The list of weddings is not available to the application.");
+        return new self("Refusing [{$operation}] on [{$table}]: a query on this table must designate its owner (weddings: where slug = … or id = …; memberships: where user_id = …), without or, and only reads. The list of rows is not available to the application.");
     }
 }

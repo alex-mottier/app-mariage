@@ -24,7 +24,7 @@ use Tests\Support\Tenancy\TenantAB;
 function joinWedding(User $user, string $slug, array $attributes = []): Wedding
 {
     $wedding = Wedding::query()->where('slug', $slug)->first() ?? Wedding::factory()->create(['slug' => $slug, ...$attributes]);
-    app(WeddingContext::class)->run($wedding, fn () => Membership::query()->firstOrCreate(['user_id' => $user->id], ['preset' => 'couple']));
+    app(WeddingContext::class)->run($wedding, fn () => Membership::query()->where('user_id', $user->id)->exists() || Membership::factory()->create(['user_id' => $user->id]));
 
     return $wedding;
 }

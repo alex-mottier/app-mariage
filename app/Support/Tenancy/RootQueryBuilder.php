@@ -12,8 +12,10 @@ use Illuminate\Database\Query\Processors\Processor;
 use Illuminate\Support\Collection;
 
 /**
- * Requête de base de `Wedding`, la racine non scopée (S5, relectures sécurité tâche 16 : A1, A6). `Wedding` n'a pas de
- * scope : sans garde, `$wedding->query()`, `->where()` ou `Wedding::all()` listeraient tous les mariages.
+ * Requête de base d'une **racine** non scopée (S5, relectures sécurité tâche 16 : A1, A6) : `weddings` (modèle `Wedding`)
+ * et l'index `memberships` (modèle `MembershipIndex`, en lecture seule). Ces tables n'ont pas de scope : sans garde,
+ * `$wedding->query()`, `->where()` ou `Wedding::all()` listeraient tous les mariages, et l'index tous les comptes.
+ * Le nom de la table est donné au constructeur ; les messages d'erreur la nomment.
  *
  * **Liste d'autorisations** (tout le reste lève `UnscopedWeddingQuery`) :
  *
@@ -32,7 +34,7 @@ use Illuminate\Support\Collection;
  *
  * La liste des mariages n'existe que pour la console de la plateforme (S11), qui y passera par une porte auditée.
  */
-final class WeddingRootQueryBuilder extends Builder
+final class RootQueryBuilder extends Builder
 {
     /** Nombre maximal d'identifiants d'un `whereIn` (un compte n'a pas des centaines de mariages). */
     public const int MAX_IDS = 200;
@@ -149,7 +151,7 @@ final class WeddingRootQueryBuilder extends Builder
      */
     public function upsert(array $values, array|string $uniqueBy, ?array $update = null)
     {
-        throw UnscopedWeddingQuery::forWeddingListing('upsert');
+        throw UnscopedWeddingQuery::forRootListing('upsert', $this->rootTable);
     }
 
     /**
@@ -157,7 +159,7 @@ final class WeddingRootQueryBuilder extends Builder
      */
     public function insertOrIgnore(array $values)
     {
-        throw UnscopedWeddingQuery::forWeddingListing('insertOrIgnore');
+        throw UnscopedWeddingQuery::forRootListing('insertOrIgnore', $this->rootTable);
     }
 
     /**
@@ -168,7 +170,7 @@ final class WeddingRootQueryBuilder extends Builder
      */
     public function insertOrIgnoreReturning(array $values, array $returning = ['*'], array|string|null $uniqueBy = null)
     {
-        throw UnscopedWeddingQuery::forWeddingListing('insertOrIgnoreReturning');
+        throw UnscopedWeddingQuery::forRootListing('insertOrIgnoreReturning', $this->rootTable);
     }
 
     /**
@@ -176,7 +178,7 @@ final class WeddingRootQueryBuilder extends Builder
      */
     public function insertUsing(array $columns, $query)
     {
-        throw UnscopedWeddingQuery::forWeddingListing('insertUsing');
+        throw UnscopedWeddingQuery::forRootListing('insertUsing', $this->rootTable);
     }
 
     /**
@@ -184,7 +186,7 @@ final class WeddingRootQueryBuilder extends Builder
      */
     public function insertOrIgnoreUsing(array $columns, $query)
     {
-        throw UnscopedWeddingQuery::forWeddingListing('insertOrIgnoreUsing');
+        throw UnscopedWeddingQuery::forRootListing('insertOrIgnoreUsing', $this->rootTable);
     }
 
     /**
@@ -192,7 +194,7 @@ final class WeddingRootQueryBuilder extends Builder
      */
     public function updateFrom(array $values)
     {
-        throw UnscopedWeddingQuery::forWeddingListing('updateFrom');
+        throw UnscopedWeddingQuery::forRootListing('updateFrom', $this->rootTable);
     }
 
     /**
@@ -201,12 +203,12 @@ final class WeddingRootQueryBuilder extends Builder
      */
     public function updateOrInsert(array $attributes, array|callable $values = [])
     {
-        throw UnscopedWeddingQuery::forWeddingListing('updateOrInsert');
+        throw UnscopedWeddingQuery::forRootListing('updateOrInsert', $this->rootTable);
     }
 
     public function truncate()
     {
-        throw UnscopedWeddingQuery::forWeddingListing('truncate');
+        throw UnscopedWeddingQuery::forRootListing('truncate', $this->rootTable);
     }
 
     private function columnPattern(): string
@@ -225,7 +227,7 @@ final class WeddingRootQueryBuilder extends Builder
     private function consumeInstanceWrite(string $operation): void
     {
         if (! ($this->instanceIsWriting)($this)) {
-            throw UnscopedWeddingQuery::forWeddingListing($operation);
+            throw UnscopedWeddingQuery::forRootListing($operation, $this->rootTable);
         }
     }
 
@@ -235,18 +237,18 @@ final class WeddingRootQueryBuilder extends Builder
 
         foreach ($columns as $column) {
             if (! is_string($column) || preg_match($this->columnPattern(), $column) !== 1) {
-                throw UnscopedWeddingQuery::forWeddingListing($operation);
+                throw UnscopedWeddingQuery::forRootListing($operation, $this->rootTable);
             }
         }
 
         foreach ($this->orders ?? [] as $order) {
             if (! is_string($order['column'] ?? null) || preg_match($this->columnPattern(), $order['column']) !== 1) {
-                throw UnscopedWeddingQuery::forWeddingListing($operation);
+                throw UnscopedWeddingQuery::forRootListing($operation, $this->rootTable);
             }
         }
 
         if (($this->unions ?? []) !== [] || ($this->joins ?? []) !== [] || ($this->groups ?? []) !== [] || ($this->havings ?? []) !== [] || ! $this->pinsOneRoot($this->wheres)) {
-            throw UnscopedWeddingQuery::forWeddingListing($operation);
+            throw UnscopedWeddingQuery::forRootListing($operation, $this->rootTable);
         }
     }
 
@@ -268,11 +270,12 @@ final class WeddingRootQueryBuilder extends Builder
             if ($type === 'Nested') {
                 $nested = $where['query'] ?? null;
 
-                if (! $nested instanceof Builder) {
+                if (! $nested instanceof Builder || ! $this->isSimple($nested->wheres)) {
                     return false;
                 }
 
-                // Un groupe désigne un mariage seulement s'il est en `and` partout et simple partout.
+                // Un groupe est accepté seulement simple partout (m19 : ni SQL brut ni sous-requête à côté de la borne) ;
+                // il désigne une racine s'il la borne lui-même.
                 $pinned = $this->pinsOneRoot($nested->wheres) || $pinned;
 
                 continue;
@@ -306,6 +309,53 @@ final class WeddingRootQueryBuilder extends Builder
         }
 
         return $pinned;
+    }
+
+    /**
+     * Un groupe est simple si chacune de ses conditions (groupes imbriqués compris) est en `and` et d'un type accepté :
+     * comparaison, nullité, liste nommée. Tout autre type (`raw`, `Exists`, `Sub`, `Column`, `Date`…) est refusé, même
+     * s'il n'est pas lui-même la borne : il servirait d'oracle booléen à côté d'elle (m19).
+     *
+     * @param  array<int, array<string, mixed>>  $wheres
+     */
+    private function isSimple(array $wheres): bool
+    {
+        foreach ($wheres as $where) {
+            if (($where['boolean'] ?? 'and') !== 'and') {
+                return false;
+            }
+
+            $type = $where['type'] ?? null;
+            $column = $where['column'] ?? null;
+
+            if ($type === 'Nested') {
+                $nested = $where['query'] ?? null;
+
+                if (! $nested instanceof Builder || ! $this->isSimple($nested->wheres)) {
+                    return false;
+                }
+
+                continue;
+            }
+
+            if ($type === 'In') {
+                if (! $this->isNamedList($column, $where['values'] ?? null)) {
+                    return false;
+                }
+
+                continue;
+            }
+
+            if (! in_array($type, ['Basic', 'Null', 'NotNull'], true) || ! is_string($column) || preg_match($this->columnPattern(), $column) !== 1) {
+                return false;
+            }
+
+            if ($type === 'Basic' && ! is_scalar($where['value'] ?? null) && ($where['value'] ?? null) !== null) {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     /**

@@ -25,7 +25,14 @@ final readonly class EnsureMembership
     public function __invoke(Wedding $wedding, User $user, MembershipPreset $preset): void
     {
         $this->context->run($wedding, static function () use ($user, $preset): void {
-            Membership::query()->firstOrCreate(['user_id' => $user->getKey()], ['preset' => $preset]);
+            if (Membership::query()->where('user_id', $user->id)->exists()) {
+                return;
+            }
+
+            $membership = new Membership;
+            $membership->user_id = $user->id;
+            $membership->preset = $preset;
+            $membership->save();
         });
     }
 }
