@@ -25,7 +25,7 @@ use Illuminate\Support\Carbon;
  *
  * @property string $id UUIDv7
  * @property string $wedding_id
- * @property int $user_id
+ * @property string $user_id
  * @property string|null $person_id
  * @property MembershipPreset $preset
  * @property Carbon|null $created_at

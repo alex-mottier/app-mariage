@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Providers;
 
+use App\Auth\UuidUserProvider;
 use App\Domains\Access\Public\Queries\CanAccessWedding;
 use App\Domains\Core\Internal\Wedding;
 use App\Models\User;
@@ -12,6 +13,7 @@ use App\Support\Hosts\HostGroup;
 use App\Support\Tenancy\WeddingContext;
 use App\Support\Tenancy\WeddingTables;
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
@@ -47,6 +49,8 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        // Comptes à clé UUID : un identifiant non UUID (ancien cookie, ancienne session) est « inconnu », jamais un 500.
+        Auth::provider('eloquent-uuid', fn ($app, array $config): UuidUserProvider => new UuidUserProvider($app['hash'], $config['model']));
         $this->configureDefaults();
         $this->configureWeddingRouting();
         $this->configureSsr();

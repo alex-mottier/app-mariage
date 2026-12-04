@@ -65,7 +65,7 @@ return [
 
     'providers' => [
         'users' => [
-            'driver' => 'eloquent',
+            'driver' => 'eloquent-uuid',
             'model' => env('AUTH_MODEL', User::class),
         ],
 

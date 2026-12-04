@@ -157,10 +157,10 @@ describe('memberships index (read-only, across weddings)', function (): void {
     })->with([
         'all' => fn () => fn () => MembershipIndex::query()->get(),
         'by wedding only (every member of B)' => fn () => fn (TenantAB $ab) => MembershipIndex::query()->where('wedding_id', $ab->b->id)->get(),
-        'or condition' => fn () => fn (TenantAB $ab) => MembershipIndex::query()->where('user_id', 1)->orWhere('wedding_id', $ab->b->id)->get(),
+        'or condition' => fn () => fn (TenantAB $ab) => MembershipIndex::query()->where('user_id', '01900000-0000-7000-8000-000000000000')->orWhere('wedding_id', $ab->b->id)->get(),
         'count' => fn () => fn () => MembershipIndex::query()->count(),
-        'sub-query' => fn () => fn (TenantAB $ab) => MembershipIndex::query()->where('user_id', 1)->whereIn('wedding_id', fn ($q) => $q->from('weddings')->select('id'))->get(),
-        'join' => fn () => fn (TenantAB $ab) => MembershipIndex::query()->where('user_id', 1)->join('users', 'users.id', '=', 'memberships.user_id')->get(),
+        'sub-query' => fn () => fn (TenantAB $ab) => MembershipIndex::query()->where('user_id', '01900000-0000-7000-8000-000000000000')->whereIn('wedding_id', fn ($q) => $q->from('weddings')->select('id'))->get(),
+        'join' => fn () => fn (TenantAB $ab) => MembershipIndex::query()->where('user_id', '01900000-0000-7000-8000-000000000000')->join('users', 'users.id', '=', 'memberships.user_id')->get(),
         'raw' => fn () => fn () => MembershipIndex::query()->whereRaw('1 = 1')->get(),
     ]);
 
@@ -168,8 +168,8 @@ describe('memberships index (read-only, across weddings)', function (): void {
         $this->ab->assertBlocked($write(), UnscopedWeddingQuery::class);
     })->with([
         'create' => fn () => fn (TenantAB $ab) => MembershipIndex::query()->forceCreate(['wedding_id' => $ab->b->id, 'user_id' => User::factory()->create()->id, 'preset' => 'couple']),
-        'update' => fn () => fn () => MembershipIndex::query()->where('user_id', 1)->update(['preset' => 'couple']),
-        'delete' => fn () => fn () => MembershipIndex::query()->where('user_id', 1)->delete(),
+        'update' => fn () => fn () => MembershipIndex::query()->where('user_id', '01900000-0000-7000-8000-000000000000')->update(['preset' => 'couple']),
+        'delete' => fn () => fn () => MembershipIndex::query()->where('user_id', '01900000-0000-7000-8000-000000000000')->delete(),
         'truncate' => fn () => fn () => MembershipIndex::query()->truncate(),
     ]);
 });
