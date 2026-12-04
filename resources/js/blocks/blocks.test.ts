@@ -131,6 +131,7 @@ describe('Puck fields derived from the Zod schema', () => {
     it('exposes every stored field except id and enabled, with French labels', () => {
         expect(Object.keys(fields)).toEqual([
             'audience',
+            'reveal',
             'title',
             'intro',
             'showVenues',
@@ -180,11 +181,7 @@ describe('one locale at a time', () => {
 
         expect(
             loadLocale(document, 'fr').content.map((block) => block.props.id),
-        ).toEqual([
-            'programme-public',
-            'programme-famille',
-            'programme-brouillon',
-        ]);
+        ).toEqual(['s-main', 's-off', 's-famille']);
     });
 
     it('saves fr back without touching another locale', () => {
@@ -207,7 +204,7 @@ describe('one locale at a time', () => {
         const document = parseDocument(fixture());
         const broken = {
             ...loadLocale(document, 'fr'),
-            content: [{ type: 'programme', props: { id: 'x' } }],
+            content: [{ type: 'section', props: { id: 'x' } }],
         };
 
         expect(() => saveLocale(document, 'fr', broken as never)).toThrow();

@@ -67,11 +67,11 @@ describe('simple mode on Puck', () => {
 
         expect(switches().map((toggle) => toggle.checked)).toEqual([
             true,
-            true,
             false,
+            true,
         ]);
-        expect(container.textContent).toContain('Réservé à la famille');
-        expect(container.textContent).toContain('Brouillon désactivé');
+        expect(container.textContent).toContain('Section cachée');
+        expect(container.textContent).toContain('Famille');
     });
 
     it('mounts no drag and drop surface (no canvas, no component drawer, no outline)', async () => {
@@ -96,8 +96,8 @@ describe('simple mode on Puck', () => {
         await act(async () => switches()[0]?.click());
         expect(switches().map((toggle) => toggle.checked)).toEqual([
             false,
-            true,
             false,
+            true,
         ]);
 
         await act(async () => button(/Enregistrer/)?.click());
@@ -105,8 +105,8 @@ describe('simple mode on Puck', () => {
         const saved = onSave.mock.calls[0]?.[0] as SiteDocument;
         expect(saved.fr?.content.map((block) => block.props.enabled)).toEqual([
             false,
-            true,
             false,
+            true,
         ]);
         expect(saved.en).toEqual(withEnglish.en);
         // Le document enregistré passe la même validation que celle de PHP.
@@ -126,7 +126,7 @@ describe('simple mode on Puck', () => {
                 'input[type="text"]',
             ),
         ].find((input) => input.value === 'Programme');
-        expect(title, 'the title field of the selected section').toBeDefined();
+        expect(title, 'the name field of the selected section').toBeDefined();
 
         await act(async () => {
             const setter = Object.getOwnPropertyDescriptor(
@@ -140,8 +140,8 @@ describe('simple mode on Puck', () => {
 
         const saved = onSave.mock.calls[0]?.[0] as SiteDocument;
         expect(saved.fr?.content[0]?.props).toMatchObject({
-            id: 'programme-public',
-            title: 'Notre programme',
+            id: 's-main',
+            name: 'Notre programme',
         });
     });
 });
