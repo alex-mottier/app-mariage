@@ -85,6 +85,7 @@
             "phpstan analyse --memory-limit=1G"
         ],
         "test": [
+            "composer validate --no-check-publish",
             "@php artisan config:clear --ansi",
             "@lint:check",
             "@types:check",
