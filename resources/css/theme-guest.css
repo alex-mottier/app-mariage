@@ -1,0 +1,61 @@
+/* Thème de base neutre du site du mariage (entrée guest). Remplacé par le thème du mariage (tâche 39), qui redéfinit
+   les mêmes variables. Aucune police téléchargée, pas de mode sombre (2-conception/design.md, §3). */
+@theme {
+    --font-sans:
+        ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto,
+        'Helvetica Neue', Arial, sans-serif, 'Apple Color Emoji',
+        'Segoe UI Emoji', 'Segoe UI Symbol', 'Noto Color Emoji';
+    --font-display: var(
+        --font-sans
+    ); /* ajout : un thème de mariage peut le redéfinir */
+}
+
+:root {
+    color-scheme: light;
+    --background: oklch(1 0 0);
+    --foreground: oklch(0.21 0 0);
+    --card: oklch(1 0 0);
+    --card-foreground: oklch(0.21 0 0);
+    --popover: oklch(1 0 0);
+    --popover-foreground: oklch(0.21 0 0);
+    --primary: oklch(0.27 0 0);
+    --primary-foreground: oklch(0.985 0 0);
+    --secondary: oklch(0.96 0 0);
+    --secondary-foreground: oklch(0.27 0 0);
+    --muted: oklch(0.965 0 0);
+    --muted-foreground: oklch(0.5 0 0);
+    --accent: oklch(0.95 0 0);
+    --accent-foreground: oklch(0.27 0 0);
+    --destructive: oklch(0.55 0.2 27);
+    --destructive-foreground: oklch(0.5 0.19 27);
+    --success: oklch(0.6 0.12 155); /* ajout */
+    --success-foreground: oklch(0.44 0.1 155); /* ajout */
+    --warning: oklch(0.76 0.14 75); /* ajout */
+    --warning-foreground: oklch(0.48 0.1 60); /* ajout */
+    --border: oklch(0.91 0 0);
+    --input: oklch(0.63 0 0);
+    --ring: oklch(0.45 0 0);
+    --chart-1: oklch(0.45 0 0);
+    --chart-2: oklch(0.55 0 0);
+    --chart-3: oklch(0.35 0 0);
+    --chart-4: oklch(0.6 0 0);
+    --chart-5: oklch(0.3 0 0);
+    --radius: 0.5rem;
+    --sidebar: oklch(0.985 0 0);
+    --sidebar-foreground: oklch(0.21 0 0);
+    --sidebar-primary: oklch(0.27 0 0);
+    --sidebar-primary-foreground: oklch(0.985 0 0);
+    --sidebar-accent: oklch(0.95 0 0);
+    --sidebar-accent-foreground: oklch(0.27 0 0);
+    --sidebar-border: oklch(0.91 0 0);
+    --sidebar-ring: oklch(0.45 0 0);
+    --float-shadow: 0 12px 32px -12px oklch(0 0 0 / 0.25); /* ajout */
+}
+
+@layer base {
+    /* Règles UX du site du mariage : texte 18 px (le thème du mariage ne descend pas en dessous). */
+    body {
+        font-size: 1.125rem;
+        line-height: 1.6;
+    }
+}

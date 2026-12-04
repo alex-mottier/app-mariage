@@ -9,3 +9,4 @@
 @source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';
 
 @import './theme.css';
+@import './theme-backoffice.css';
