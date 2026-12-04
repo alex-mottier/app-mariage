@@ -303,7 +303,7 @@ describe('AddSheet', () => {
             />,
         );
 
-        click(document.querySelector('button[aria-label="Ajouter"]')!);
+        click(document.querySelector('button')!);
         await settle();
 
         const link = byRole('dialog')[0].querySelector('a')!;

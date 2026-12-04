@@ -24,7 +24,7 @@ function Harness() {
 
     return (
         <>
-            <input aria-label="champ" />
+            <input type="text" />
             <GoShortcutsHint visible={armed} keys={['M mes mariages']} />
         </>
     );

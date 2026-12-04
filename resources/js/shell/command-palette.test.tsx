@@ -8,6 +8,7 @@ import {
     it,
     vi,
 } from 'vite-plus/test';
+import { t } from '@/i18n';
 import { CommandPalette } from './command-palette';
 import { ShellProvider } from './shell-context';
 import {
@@ -27,6 +28,17 @@ import {
 vi.mock('@inertiajs/react', () =>
     import('./test-support').then((m) => m.inertiaMock),
 );
+
+/** Le bouton qui retire le filtre `@` : trouvé par son nom accessible, qui vient du dictionnaire. */
+function removeScopeButton() {
+    return (
+        [...document.querySelectorAll('button')].find(
+            (button) =>
+                button.getAttribute('aria-label') ===
+                t('shell.search.scopeRemove'),
+        ) ?? null
+    );
+}
 
 function open() {
     press(window, 'k', { ctrlKey: true });
@@ -146,24 +158,18 @@ describe('CommandPalette (keyboard)', () => {
         const input = open()();
 
         type(input, '@');
-        const remove = document.querySelector<HTMLButtonElement>(
-            '[aria-label="Retirer le filtre Mariages"]',
-        )!;
+        const remove = removeScopeButton()!;
 
         expect(remove).not.toBeNull();
 
         act(() => remove.click());
 
-        expect(
-            document.querySelector('[aria-label="Retirer le filtre Mariages"]'),
-        ).toBeNull();
+        expect(removeScopeButton()).toBeNull();
 
         type(input, '@');
         press(input, 'Backspace');
 
-        expect(
-            document.querySelector('[aria-label="Retirer le filtre Mariages"]'),
-        ).toBeNull();
+        expect(removeScopeButton()).toBeNull();
     });
 
     it('does not treat @ as a filter for an account with a single wedding', () => {
@@ -172,9 +178,7 @@ describe('CommandPalette (keyboard)', () => {
 
         type(input, '@');
 
-        expect(
-            document.querySelector('[aria-label="Retirer le filtre Mariages"]'),
-        ).toBeNull();
+        expect(removeScopeButton()).toBeNull();
         expect(byRole('option')).toHaveLength(0);
         expect(byRole('status')[0].textContent).toContain('Rien ne correspond');
     });
@@ -208,9 +212,7 @@ describe('CommandPalette (keyboard)', () => {
             document.querySelector<HTMLInputElement>('[role="combobox"]')!
                 .value,
         ).toBe('');
-        expect(
-            document.querySelector('[aria-label="Retirer le filtre Mariages"]'),
-        ).toBeNull();
+        expect(removeScopeButton()).toBeNull();
         expect(pageState.url).toBe('/w/lea-marc');
     });
 });

@@ -48,8 +48,15 @@ import {
     SheetTitle,
     SheetTrigger,
 } from '@/components/ui/sheet';
+import {
+    Popover,
+    PopoverContent,
+    PopoverTrigger,
+} from '@/components/ui/popover';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Spinner } from '@/components/ui/spinner';
+import { WeddingMonogram } from '@/shell/wedding-monogram';
+import { useState } from 'react';
 import {
     Table,
     TableBody,
@@ -81,6 +88,49 @@ const swatches = [
     ['bg-border', 'design.color.border'],
     ['bg-ring', 'design.color.ring'],
 ] as const;
+
+const monogramSamples = [
+    { slug: 'lea-marc', partnerOne: 'Léa', partnerTwo: 'Marc', date: null },
+    {
+        slug: 'sofia-nathan',
+        partnerOne: 'Sofia',
+        partnerTwo: 'Nathan',
+        date: null,
+    },
+    {
+        slug: 'camille-jonas',
+        partnerOne: 'Camille',
+        partnerTwo: 'Jonas',
+        date: null,
+    },
+    { slug: 'manon-remi', partnerOne: 'Manon', partnerTwo: 'Rémi', date: null },
+    { slug: 'zoe-adrien', partnerOne: 'Zoé', partnerTwo: 'Adrien', date: null },
+    { slug: 'demo', partnerOne: null, partnerTwo: null, date: null },
+] as const;
+
+const motionTokens = [
+    ['--d-fast', 'design.motion.fast'],
+    ['--d-in', 'design.motion.in'],
+    ['--d-slide', 'design.motion.slide'],
+] as const;
+
+function MotionDemo() {
+    const [played, setPlayed] = useState(0);
+
+    return (
+        <div className="flex flex-wrap items-start gap-4">
+            <Button variant="outline" onClick={() => setPlayed(played + 1)}>
+                {t('design.motion.replay')}
+            </Button>
+            <div
+                key={played}
+                className="animate-in rounded-float border border-border bg-popover px-4 py-3 text-sm shadow-float duration-200 fade-in-0 slide-in-from-bottom-4"
+            >
+                {t('design.motion.sample')}
+            </div>
+        </div>
+    );
+}
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
     return (
@@ -467,6 +517,16 @@ export default function DesignReference() {
                                 </DialogFooter>
                             </DialogContent>
                         </Dialog>
+                        <Popover>
+                            <PopoverTrigger asChild>
+                                <Button variant="outline">
+                                    {t('design.float.popover')}
+                                </Button>
+                            </PopoverTrigger>
+                            <PopoverContent className="p-4 text-sm">
+                                {t('design.float.popoverBody')}
+                            </PopoverContent>
+                        </Popover>
                         <Sheet>
                             <SheetTrigger asChild>
                                 <Button variant="outline">
@@ -524,6 +584,38 @@ export default function DesignReference() {
                             </TooltipContent>
                         </Tooltip>
                     </div>
+                </Section>
+
+                <Section title={t('design.section.weddings')}>
+                    <p className="max-w-prose text-[0.9375rem]/6 text-muted-foreground">
+                        {t('design.weddings.intro')}
+                    </p>
+                    <ul className="flex flex-wrap gap-6">
+                        {monogramSamples.map((wedding) => (
+                            <li
+                                key={wedding.slug}
+                                className="flex items-center gap-3"
+                            >
+                                <WeddingMonogram wedding={wedding} size="xs" />
+                                <WeddingMonogram wedding={wedding} size="sm" />
+                                <WeddingMonogram wedding={wedding} />
+                            </li>
+                        ))}
+                    </ul>
+                </Section>
+
+                <Section title={t('design.section.motion')}>
+                    <p className="max-w-prose text-[0.9375rem]/6 text-muted-foreground">
+                        {t('design.motion.intro')}
+                    </p>
+                    <ul className="flex flex-col gap-1 text-sm">
+                        {motionTokens.map(([token, label]) => (
+                            <li key={token} className="tabular-nums">
+                                <code>{token}</code> {t(label)}
+                            </li>
+                        ))}
+                    </ul>
+                    <MotionDemo />
                 </Section>
 
                 <Section title={t('design.section.loading')}>
