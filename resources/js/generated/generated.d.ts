@@ -62,7 +62,8 @@ data: Record<string, any> | null,
 columns: App.Http.Data.GuestBlockData[][] | null,
 };
 export type GuestWeddingData = {
-slug: string,
+partnerOne: string | null,
+partnerTwo: string | null,
 };
 export type UserData = {
 name: string,

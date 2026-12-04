@@ -18,6 +18,7 @@ services:
             - caddy-data:/data
     worker: *dev-mounts
     ssr: *dev-mounts
+    ssr-guest: *dev-mounts
 
 volumes:
     vendor:

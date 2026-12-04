@@ -50,8 +50,8 @@ beforeEach(function (): void {
         // Le serveur du back-office n'existe pas dans ce test : toute requête vers lui échouerait.
         'inertia.ssr.url' => 'http://127.0.0.1:1',
     ]);
-    Wedding::factory()->create(['slug' => 'demo']);
-    Wedding::factory()->create(['slug' => 'autre']);
+    Wedding::factory()->published()->create(['slug' => 'demo']);
+    Wedding::factory()->published()->create(['slug' => 'autre']);
 });
 
 it('renders the household events on the server, readable with JavaScript disabled', function (): void {

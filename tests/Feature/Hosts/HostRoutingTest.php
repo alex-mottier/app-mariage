@@ -60,11 +60,11 @@ it('serves the admin home only on the admin host', function (): void {
 });
 
 it('serves a guest site on the slug of an existing wedding and binds the slug', function (): void {
-    Wedding::factory()->create(['slug' => 'demo']);
-    Wedding::factory()->create(['slug' => 'marie-et-paul-2027']);
+    Wedding::factory()->published()->create(['slug' => 'demo', 'partner_one' => 'Demo']);
+    Wedding::factory()->published()->create(['slug' => 'marie-et-paul-2027', 'partner_one' => 'Marie']);
 
-    $this->get(guestUrl('demo'))->assertOk()->assertInertia(fn ($page) => $page->component('home', false)->where('wedding.slug', 'demo'));
-    $this->get(guestUrl('marie-et-paul-2027'))->assertOk()->assertInertia(fn ($page) => $page->where('wedding.slug', 'marie-et-paul-2027'));
+    $this->get(guestUrl('demo'))->assertOk()->assertInertia(fn ($page) => $page->component('home', false)->where('wedding.partnerOne', 'Demo'));
+    $this->get(guestUrl('marie-et-paul-2027'))->assertOk()->assertInertia(fn ($page) => $page->where('wedding.partnerOne', 'Marie'));
 });
 
 it('does not serve back-office or authentication routes on the admin host or on guest sites', function (string $path): void {
@@ -85,8 +85,8 @@ it('does not serve admin or guest pages on the other hosts', function (): void {
     $this->get(backOfficeUrl('/'))->assertInertia(fn ($page) => $page->component('welcome')->missing('wedding'));
     $this->get(adminUrl('/'))->assertInertia(fn ($page) => $page->component('home', false)->missing('wedding'));
 
-    Wedding::factory()->create(['slug' => 'demo']);
-    $this->get(guestUrl('demo'))->assertInertia(fn ($page) => $page->where('wedding.slug', 'demo'));
+    Wedding::factory()->published()->create(['slug' => 'demo', 'partner_one' => 'Demo']);
+    $this->get(guestUrl('demo'))->assertInertia(fn ($page) => $page->where('wedding.partnerOne', 'Demo'));
 });
 
 it('refuses reserved and IDN-looking slugs on the guest domain', function (string $slug): void {
@@ -94,7 +94,7 @@ it('refuses reserved and IDN-looking slugs on the guest domain', function (strin
 })->with(['www', 'app', 'admin', 'api', 'mail', 'staging', 'xn--mller-kva', 'ab--cd']);
 
 it('still accepts ordinary slugs close to the reserved ones', function (string $slug): void {
-    Wedding::factory()->create(['slug' => $slug]);
+    Wedding::factory()->published()->create(['slug' => $slug]);
 
     $this->get(guestUrl($slug))->assertOk();
 })->with(['apple', 'admin-paul', 'my-app', 'a-b', 'paul-et-marie', 'x1']);

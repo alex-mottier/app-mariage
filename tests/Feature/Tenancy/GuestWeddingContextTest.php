@@ -22,8 +22,8 @@ it('answers 404 for a slug that is valid but has no wedding', function (): void 
 });
 
 it('sets the wedding of the sub-domain as the current context', function (): void {
-    $a = Wedding::factory()->create(['slug' => 'alpha']);
-    $b = Wedding::factory()->create(['slug' => 'bravo']);
+    $a = Wedding::factory()->published()->create(['slug' => 'alpha']);
+    $b = Wedding::factory()->published()->create(['slug' => 'bravo']);
     app(WeddingContext::class)->run($a, fn () => Note::create(['body' => 'secret A']));
     app(WeddingContext::class)->run($b, fn () => Note::create(['body' => 'secret B']));
 

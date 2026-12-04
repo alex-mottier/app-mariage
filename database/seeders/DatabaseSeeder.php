@@ -63,6 +63,10 @@ class DatabaseSeeder extends Seeder
             app(WeddingContext::class)->run($wedding, fn (): bool => $wedding->forceFill(['venue' => $venue])->save());
         }
 
+        if (! $wedding->isPublished()) {
+            app(WeddingContext::class)->run($wedding, fn (): bool => $wedding->forceFill(['published_at' => now()])->save());
+        }
+
         return $wedding;
     }
 }

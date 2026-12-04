@@ -16,8 +16,8 @@ use Tests\Support\Blocks\DemoSite;
 beforeEach(function (): void {
     config(['inertia.ssr.enabled' => false]);
     DemoSite::register(app());
-    Wedding::factory()->create(['slug' => 'demo']);
-    Wedding::factory()->create(['slug' => 'autre']);
+    Wedding::factory()->published()->create(['slug' => 'demo']);
+    Wedding::factory()->published()->create(['slug' => 'autre']);
 });
 
 function programme(string $slug, ?string $foyer): TestResponse

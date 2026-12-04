@@ -26,7 +26,7 @@ beforeEach(function (): void {
         'inertia.ssr.guest_url' => GUEST_SSR,
     ]);
     Http::fake(['*' => Http::response(['head' => [], 'body' => '<div>ssr</div>'])]);
-    Wedding::factory()->create(['slug' => 'demo']);
+    Wedding::factory()->published()->create(['slug' => 'demo']);
 });
 
 /** @return list<string> URL des requêtes envoyées aux serveurs SSR */

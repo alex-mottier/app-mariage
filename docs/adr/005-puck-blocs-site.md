@@ -66,7 +66,7 @@ Le plan retient Puck pour l'éditeur du site et demande une source unique pour c
 
 ## Suites à prévoir hors de cette tâche
 
-- **Docker** (tâche 30 / infra) : `Dockerfile` : copier `bootstrap/ssr-guest` dans l'image `prod` ; `compose.yaml` : un service `ssr-guest` (`node bootstrap/ssr-guest/guest.js`, vérification `curl 127.0.0.1:13715/health`) ou un second processus dans `ssr`. Ni l'un ni l'autre n'est fait ici. Sans serveur invité, la page invité se rend côté navigateur (le code retombe sur le rendu client, testé), jamais avec le bundle du back-office.
+- **Docker** (tâche 30 / infra) : `Dockerfile` : copier `bootstrap/ssr-guest` dans l'image `prod` ; `compose.yaml` : un service `ssr-guest` (`node bootstrap/ssr-guest/guest.js`, vérification `curl 127.0.0.1:13715/health`) ou un second processus dans `ssr`. Fait par la tâche 30 (service `ssr-guest`). Sans serveur invité, la page invité se rend côté navigateur (le code retombe sur le rendu client, testé), jamais avec le bundle du back-office.
 - **CSP** (tâche 37) : l'éditeur ne doit être chargé que sur le back-office ; aucune URL tierce dans le build (testé).
 - **Tests de bout en bout dans un navigateur** (Playwright, idée parquée) : le mode simple, le chargement de l'éditeur et l'absence de requête vers un CDN y seront vus pour de vrai.
 

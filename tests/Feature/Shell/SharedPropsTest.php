@@ -73,7 +73,7 @@ it('shares the weddings of the account as identity DTOs (slug, names, date), and
 
     expect($both['weddings'])->toBe([
         ['slug' => 'alpha', 'partnerOne' => null, 'partnerTwo' => null, 'date' => null, 'pinRank' => null, 'recentRank' => null, 'venue' => null],
-        ['slug' => 'bravo', 'partnerOne' => null, 'partnerTwo' => null, 'date' => null, 'pinRank' => null, 'recentRank' => null, 'venue' => null],
+        ['slug' => 'bravo', 'partnerOne' => $ab->b->partner_one, 'partnerTwo' => $ab->b->partner_two, 'date' => null, 'pinRank' => null, 'recentRank' => null, 'venue' => null],
     ])
         ->and($none['weddings'])->toBe([]);
 });
@@ -124,17 +124,17 @@ it('shares `can` as one boolean per catalogue permission: all false outside a we
 });
 
 it('shares only the app name and errors on a guest site', function (): void {
-    Wedding::factory()->create(['slug' => 'demo']);
+    Wedding::factory()->published()->create(['slug' => 'demo']);
 
     $props = inertiaProps('https://demo.'.config('hosts.guest_domain').'/');
 
     // `wedding` est une prop de la page d'accueil invité (DTO), pas une prop partagée.
     expect(shellKeys($props))->toBe(['errors', 'name', 'wedding'])
-        ->and(array_keys($props['wedding']))->toBe(['slug']);
+        ->and(array_keys($props['wedding']))->toBe(['partnerOne', 'partnerTwo']);
 });
 
 it('does not leak back-office props (auth) to guest sites even for a signed-in user', function (): void {
-    Wedding::factory()->create(['slug' => 'demo']);
+    Wedding::factory()->published()->create(['slug' => 'demo']);
 
     $props = inertiaProps('https://demo.'.config('hosts.guest_domain').'/', User::factory()->create());
 
