@@ -52,7 +52,7 @@ function octane(): OctaneServer
         $context = app(WeddingContext::class);
 
         foreach (['demo', 'autre'] as $slug) {
-            $context->run(Wedding::factory()->published()->create(['slug' => $slug]), function () use ($slug): void {
+            $context->run(Wedding::factory()->published()->create(['slug' => $slug, 'partner_one' => "one-{$slug}", 'partner_two' => "two-{$slug}"]), function () use ($slug): void {
                 Note::create(['body' => "{$slug}-1"]);
                 Note::create(['body' => "{$slug}-2"]);
             });
@@ -134,16 +134,16 @@ it('answers 404 for an unknown guest site, then serves the next one normally', f
 });
 
 it('serves the real guest home of each wedding from the same worker', function (): void {
-    // Page Inertia : le slug du mariage est dans la prop `wedding` du JSON de la page (`<script data-page>`).
+    // Page Inertia : le premier prénom du mariage est dans la prop `wedding` du JSON de la page (`<script data-page>`).
     $slugOf = function (string $slug): ?string {
         $html = (string) onWorker(octaneGuestHost($slug), '/')->getBody();
 
-        return preg_match('/"wedding":\{"slug":"([^"]+)"\}/', $html, $match) === 1 ? $match[1] : null;
+        return preg_match('/"wedding":\{"partnerOne":"([^"]+)"/', $html, $match) === 1 ? $match[1] : null;
     };
 
-    expect($slugOf('demo'))->toBe('demo')
-        ->and($slugOf('autre'))->toBe('autre')
-        ->and($slugOf('demo'))->toBe('demo');
+    expect($slugOf('demo'))->toBe('one-demo')
+        ->and($slugOf('autre'))->toBe('one-autre')
+        ->and($slugOf('demo'))->toBe('one-demo');
 });
 
 describe('back-office /w/{wedding}', function (): void {
