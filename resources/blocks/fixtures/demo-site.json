@@ -1,0 +1,44 @@
+{
+    "fr": {
+        "root": { "props": { "title": "Notre mariage" } },
+        "content": [
+            {
+                "type": "programme",
+                "props": {
+                    "id": "programme-public",
+                    "enabled": true,
+                    "audience": { "kind": "public", "groups": [] },
+                    "title": "Programme",
+                    "intro": "Les événements auxquels votre foyer est invité.",
+                    "showVenues": true,
+                    "mapUrl": "https://www.openstreetmap.org/?mlat=46.5197&mlon=6.6323"
+                }
+            },
+            {
+                "type": "programme",
+                "props": {
+                    "id": "programme-famille",
+                    "enabled": true,
+                    "audience": { "kind": "groups", "groups": [{ "groupId": "0194f0aa-0000-7000-8000-000000000001" }] },
+                    "title": "Réservé à la famille",
+                    "intro": "Le brunch du lendemain.",
+                    "showVenues": false,
+                    "mapUrl": ""
+                }
+            },
+            {
+                "type": "programme",
+                "props": {
+                    "id": "programme-brouillon",
+                    "enabled": false,
+                    "audience": { "kind": "public", "groups": [] },
+                    "title": "Brouillon désactivé",
+                    "intro": "",
+                    "showVenues": true,
+                    "mapUrl": ""
+                }
+            }
+        ],
+        "zones": {}
+    }
+}

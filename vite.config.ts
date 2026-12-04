@@ -6,6 +6,13 @@ import laravel from 'laravel-vite-plugin';
 import { defineConfig, lazyPlugins } from 'vite-plus';
 import legacyEnglish from './resources/js/i18n/legacy-english.json' with { type: 'json' };
 
+// Port et hôte du serveur SSR, fixés à la compilation du bundle (le plugin Inertia les écrit dans le bundle) : le bundle du
+// back-office garde le défaut (13714), celui du site invité est compilé avec 13715 (`pnpm build:ssr:guest`, ADR 005).
+const ssrPort = process.env.INERTIA_SSR_PORT
+    ? Number(process.env.INERTIA_SSR_PORT)
+    : undefined;
+const ssrHost = process.env.INERTIA_SSR_HOST || undefined;
+
 export default defineConfig({
     // Vitest (tests JS purs, `vp test run`) n'a besoin d'aucun plugin ; laravel-vite-plugin refuse de se charger en CI.
     plugins: lazyPlugins(() =>
@@ -23,7 +30,7 @@ export default defineConfig({
                       ],
                       refresh: true,
                   }),
-                  inertia(),
+                  inertia({ ssr: { port: ssrPort, host: ssrHost } }),
                   react({ compiler: true }),
                   tailwindcss(),
                   wayfinder({
@@ -31,8 +38,16 @@ export default defineConfig({
                   }),
               ],
     ),
+    // Sans plugins (Vitest), l'alias `@` que pose laravel-vite-plugin manque : on le remet pour les tests.
+    resolve: process.env.VITEST
+        ? {
+              alias: {
+                  '@': new URL('./resources/js', import.meta.url).pathname,
+              },
+          }
+        : undefined,
     test: {
-        include: ['resources/js/**/*.test.ts'],
+        include: ['resources/js/**/*.test.{ts,tsx}'],
         environment: 'node',
     },
     server: {
@@ -88,6 +103,8 @@ export default defineConfig({
             'resources/js/generated/**',
             'resources/js/components/ui/*',
             'resources/views/mail/*',
+            // JSON Schema généré (scripts/generate-block-schemas.mjs) et fixtures : octet pour octet, pas reformatés.
+            'resources/blocks/**',
         ],
         sortTailwindcss: {
             functions: ['clsx', 'cn', 'cva'],

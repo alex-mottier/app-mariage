@@ -1,0 +1,307 @@
+{
+    "$id": "https://app-mariage.invalid/schemas/site-document/v1.json",
+    "x-schemaVersion": 1,
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+        "fr": {
+            "type": "object",
+            "properties": {
+                "root": {
+                    "type": "object",
+                    "properties": {
+                        "props": {
+                            "type": "object",
+                            "properties": {
+                                "title": {
+                                    "type": "string",
+                                    "maxLength": 200
+                                }
+                            },
+                            "additionalProperties": false
+                        }
+                    },
+                    "required": [
+                        "props"
+                    ],
+                    "additionalProperties": false
+                },
+                "content": {
+                    "maxItems": 100,
+                    "type": "array",
+                    "items": {
+                        "oneOf": [
+                            {
+                                "type": "object",
+                                "properties": {
+                                    "type": {
+                                        "type": "string",
+                                        "const": "programme"
+                                    },
+                                    "props": {
+                                        "type": "object",
+                                        "properties": {
+                                            "id": {
+                                                "type": "string",
+                                                "minLength": 1,
+                                                "maxLength": 64
+                                            },
+                                            "enabled": {
+                                                "type": "boolean",
+                                                "x-label": "blocks.enabled.label"
+                                            },
+                                            "audience": {
+                                                "type": "object",
+                                                "properties": {
+                                                    "kind": {
+                                                        "type": "string",
+                                                        "enum": [
+                                                            "public",
+                                                            "guests",
+                                                            "groups"
+                                                        ],
+                                                        "x-label": "blocks.audience.kind"
+                                                    },
+                                                    "groups": {
+                                                        "maxItems": 50,
+                                                        "type": "array",
+                                                        "items": {
+                                                            "type": "object",
+                                                            "properties": {
+                                                                "groupId": {
+                                                                    "type": "string",
+                                                                    "format": "uuid",
+                                                                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                                                                    "x-label": "blocks.audience.groupId"
+                                                                }
+                                                            },
+                                                            "required": [
+                                                                "groupId"
+                                                            ],
+                                                            "additionalProperties": false
+                                                        },
+                                                        "x-label": "blocks.audience.groups"
+                                                    }
+                                                },
+                                                "required": [
+                                                    "kind",
+                                                    "groups"
+                                                ],
+                                                "additionalProperties": false,
+                                                "x-label": "blocks.audience.label"
+                                            },
+                                            "title": {
+                                                "type": "string",
+                                                "minLength": 1,
+                                                "maxLength": 120,
+                                                "x-label": "blocks.programme.title"
+                                            },
+                                            "intro": {
+                                                "type": "string",
+                                                "maxLength": 500,
+                                                "x-label": "blocks.programme.intro",
+                                                "x-widget": "textarea"
+                                            },
+                                            "showVenues": {
+                                                "type": "boolean",
+                                                "x-label": "blocks.programme.showVenues"
+                                            },
+                                            "mapUrl": {
+                                                "type": "string",
+                                                "maxLength": 500,
+                                                "pattern": "^(https:\\/\\/\\S+|mailto:\\S+)?$",
+                                                "x-label": "blocks.programme.mapUrl"
+                                            }
+                                        },
+                                        "required": [
+                                            "id",
+                                            "enabled",
+                                            "audience",
+                                            "title",
+                                            "intro",
+                                            "showVenues",
+                                            "mapUrl"
+                                        ],
+                                        "additionalProperties": false
+                                    }
+                                },
+                                "required": [
+                                    "type",
+                                    "props"
+                                ],
+                                "additionalProperties": false,
+                                "x-block": {
+                                    "type": "programme",
+                                    "version": 1,
+                                    "dataProvider": "household_events"
+                                }
+                            }
+                        ]
+                    }
+                },
+                "zones": {
+                    "type": "object",
+                    "properties": {},
+                    "additionalProperties": false
+                }
+            },
+            "required": [
+                "root",
+                "content",
+                "zones"
+            ],
+            "additionalProperties": false
+        }
+    },
+    "required": [
+        "fr"
+    ],
+    "additionalProperties": {
+        "type": "object",
+        "properties": {
+            "root": {
+                "type": "object",
+                "properties": {
+                    "props": {
+                        "type": "object",
+                        "properties": {
+                            "title": {
+                                "type": "string",
+                                "maxLength": 200
+                            }
+                        },
+                        "additionalProperties": false
+                    }
+                },
+                "required": [
+                    "props"
+                ],
+                "additionalProperties": false
+            },
+            "content": {
+                "maxItems": 100,
+                "type": "array",
+                "items": {
+                    "oneOf": [
+                        {
+                            "type": "object",
+                            "properties": {
+                                "type": {
+                                    "type": "string",
+                                    "const": "programme"
+                                },
+                                "props": {
+                                    "type": "object",
+                                    "properties": {
+                                        "id": {
+                                            "type": "string",
+                                            "minLength": 1,
+                                            "maxLength": 64
+                                        },
+                                        "enabled": {
+                                            "type": "boolean",
+                                            "x-label": "blocks.enabled.label"
+                                        },
+                                        "audience": {
+                                            "type": "object",
+                                            "properties": {
+                                                "kind": {
+                                                    "type": "string",
+                                                    "enum": [
+                                                        "public",
+                                                        "guests",
+                                                        "groups"
+                                                    ],
+                                                    "x-label": "blocks.audience.kind"
+                                                },
+                                                "groups": {
+                                                    "maxItems": 50,
+                                                    "type": "array",
+                                                    "items": {
+                                                        "type": "object",
+                                                        "properties": {
+                                                            "groupId": {
+                                                                "type": "string",
+                                                                "format": "uuid",
+                                                                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                                                                "x-label": "blocks.audience.groupId"
+                                                            }
+                                                        },
+                                                        "required": [
+                                                            "groupId"
+                                                        ],
+                                                        "additionalProperties": false
+                                                    },
+                                                    "x-label": "blocks.audience.groups"
+                                                }
+                                            },
+                                            "required": [
+                                                "kind",
+                                                "groups"
+                                            ],
+                                            "additionalProperties": false,
+                                            "x-label": "blocks.audience.label"
+                                        },
+                                        "title": {
+                                            "type": "string",
+                                            "minLength": 1,
+                                            "maxLength": 120,
+                                            "x-label": "blocks.programme.title"
+                                        },
+                                        "intro": {
+                                            "type": "string",
+                                            "maxLength": 500,
+                                            "x-label": "blocks.programme.intro",
+                                            "x-widget": "textarea"
+                                        },
+                                        "showVenues": {
+                                            "type": "boolean",
+                                            "x-label": "blocks.programme.showVenues"
+                                        },
+                                        "mapUrl": {
+                                            "type": "string",
+                                            "maxLength": 500,
+                                            "pattern": "^(https:\\/\\/\\S+|mailto:\\S+)?$",
+                                            "x-label": "blocks.programme.mapUrl"
+                                        }
+                                    },
+                                    "required": [
+                                        "id",
+                                        "enabled",
+                                        "audience",
+                                        "title",
+                                        "intro",
+                                        "showVenues",
+                                        "mapUrl"
+                                    ],
+                                    "additionalProperties": false
+                                }
+                            },
+                            "required": [
+                                "type",
+                                "props"
+                            ],
+                            "additionalProperties": false,
+                            "x-block": {
+                                "type": "programme",
+                                "version": 1,
+                                "dataProvider": "household_events"
+                            }
+                        }
+                    ]
+                }
+            },
+            "zones": {
+                "type": "object",
+                "properties": {},
+                "additionalProperties": false
+            }
+        },
+        "required": [
+            "root",
+            "content",
+            "zones"
+        ],
+        "additionalProperties": false
+    }
+}

@@ -4,7 +4,10 @@
     "type": "module",
     "scripts": {
         "build": "vp build",
-        "build:ssr": "vp build && vp build --ssr",
+        "build:ssr": "vp build && vp build --ssr && pnpm build:ssr:guest",
+        "build:ssr:guest": "INERTIA_SSR_PORT=${INERTIA_SSR_PORT:-13715} vp build --ssr resources/js/guest.tsx --outDir bootstrap/ssr-guest",
+        "blocks:schemas": "node scripts/generate-block-schemas.mjs",
+        "blocks:check": "node scripts/generate-block-schemas.mjs --check",
         "dev": "vp dev",
         "check": "vp check && vp test run",
         "check:fix": "vp check --fix",

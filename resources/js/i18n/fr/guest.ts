@@ -8,4 +8,9 @@ export const guest = {
     'guest.home.intro':
         'Le site de notre mariage est en préparation. Revenez bientôt.',
     'guest.home.wedding': 'Site de {slug}',
+    'guest.programme.empty': 'Aucun événement ne vous est encore attribué.',
+    'guest.programme.when': '{day} à {hour}',
+    'guest.programme.venue': '{name} · {address}',
+    'guest.programme.map': 'Voir le plan d’accès',
+    'guest.site.title': 'Notre mariage',
 } as const;
