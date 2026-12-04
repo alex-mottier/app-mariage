@@ -3,6 +3,7 @@
 // Lit bundle-budget.json et public/build/manifest.json (donc après `pnpm build`).
 // Trois mesures par entrée : entrée seule (imports statiques) ; total (statiques + dynamiques, pages comprises) ;
 // page la plus lourde (entrée + page + ses imports statiques) ; plus le CSS de l'entrée, tout en gzip. Échec (code 1) si un seuil est dépassé, si une entrée requise manque du manifeste.
+// `optional: true` ignore une entrée absente du manifeste ; `requirePages: true` exige au moins une page dynamique.
 // Usage : node scripts/check-bundle-budget.mjs [--config <fichier>] [--manifest <fichier>]
 import { readFileSync, existsSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -106,6 +107,15 @@ for (const [entry, budget] of Object.entries(config.entries)) {
         sum(all.js),
         budget.maxTotalJsGzipKb,
     );
+
+    // `requirePages` : une entrée Inertia sans aucun import dynamique ne mesure aucune page (glob de pages cassé,
+    // page déplacée hors du dossier de l'entrée) : le budget passerait vert sans rien contrôler (relecture tâche 6, A1).
+    if (budget.requirePages && !(manifest[entry].dynamicImports ?? []).length) {
+        console.error(
+            `FAIL  ${entry} : aucune page chargée dynamiquement (requirePages) : le budget ne mesurerait aucune page`,
+        );
+        failed = true;
+    }
 
     // 3. Page la plus lourde : entrée + page + les imports statiques de la page (ce que le navigateur télécharge).
     let heaviest = { size: 0, page: '(aucune page dynamique)' };
