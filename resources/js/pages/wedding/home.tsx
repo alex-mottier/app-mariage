@@ -1,5 +1,5 @@
 import { Head, usePage } from '@inertiajs/react';
-import { CalendarDays } from 'lucide-react';
+import { CalendarDays, MapPin } from 'lucide-react';
 import { useState } from 'react';
 import { Frise } from '@/home/frise';
 import { HomeSections } from '@/home/home-sections';
@@ -72,13 +72,26 @@ export default function WeddingHome() {
                         )}
                         {title.after}
                     </h1>
-                    {weddingDate !== null && (
-                        <p className="mt-2 flex items-center gap-1.5 text-sm text-muted-foreground">
-                            <CalendarDays
-                                className="size-4"
-                                aria-hidden="true"
-                            />
-                            <span>{weddingDate}</span>
+                    {(weddingDate !== null || home.venue !== null) && (
+                        <p className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted-foreground">
+                            {weddingDate !== null && (
+                                <span className="flex items-center gap-1.5">
+                                    <CalendarDays
+                                        className="size-4"
+                                        aria-hidden="true"
+                                    />
+                                    {weddingDate}
+                                </span>
+                            )}
+                            {home.venue !== null && (
+                                <span className="flex items-center gap-1.5">
+                                    <MapPin
+                                        className="size-4"
+                                        aria-hidden="true"
+                                    />
+                                    {home.venue}
+                                </span>
+                            )}
                         </p>
                     )}
                     {timeline !== null && <Frise timeline={timeline} />}

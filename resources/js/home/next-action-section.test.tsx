@@ -54,6 +54,8 @@ describe('NextActionSection', () => {
         expect(text()).toContain('Cette étape arrivera bientôt');
         expect(document.querySelectorAll('a')).toHaveLength(0);
         expect(button('Plus tard')).toBeDefined();
+        // Comme la maquette : un bouton avec un chevron, pas un texte nu.
+        expect(button('Plus tard').querySelector('svg')).not.toBeNull();
     });
 
     it('moves to the next action on « Plus tard », announces it and puts the focus back on the heading', () => {

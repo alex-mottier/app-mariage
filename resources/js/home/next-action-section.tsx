@@ -1,5 +1,5 @@
 import { Link } from '@inertiajs/react';
-import { Info } from 'lucide-react';
+import { ChevronDown, Info } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { actionHref } from '@/home/next-action-targets';
@@ -164,6 +164,7 @@ export function NextActionSection({
                             onClick={() => later(choice.key)}
                         >
                             {t('home.next.later')}
+                            <ChevronDown aria-hidden="true" />
                         </Button>
                     </div>
                 </div>

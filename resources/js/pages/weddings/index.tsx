@@ -154,104 +154,118 @@ export default function WeddingsIndex() {
                                 </p>
                             </div>
                         ) : (
-                            <ul className="grid gap-4 min-[1100px]:grid-cols-3 sm:grid-cols-2">
-                                {list.map((wedding) => (
-                                    <li
-                                        key={wedding.slug}
-                                        className={cn(
-                                            'relative flex flex-col gap-4 rounded-lg border border-border bg-card p-4 transition-colors duration-[120ms] focus-within:ring-2 focus-within:ring-ring focus-within:ring-offset-2 focus-within:ring-offset-background hover:bg-accent/40',
-                                            isCelebrated(wedding, today) &&
-                                                'opacity-80',
-                                        )}
-                                    >
-                                        <div className="flex items-start gap-3">
-                                            <WeddingMonogram
-                                                wedding={wedding}
-                                            />
-                                            <div className="min-w-0 flex-1">
-                                                <h2 className="truncate font-display text-lg leading-tight font-bold tracking-tight">
-                                                    <Link
-                                                        href={home(
-                                                            wedding.slug,
-                                                        )}
-                                                        prefetch
-                                                        className="outline-none after:absolute after:inset-0"
-                                                    >
-                                                        {weddingNames(wedding)}
-                                                    </Link>
-                                                </h2>
-                                                <p className="text-sm text-muted-foreground tabular-nums">
-                                                    {[
-                                                        formatWeddingDate(
-                                                            wedding.date,
-                                                        ) ??
-                                                            t(
-                                                                'shell.wedding.dateToBeSet',
+                            <div className="@container">
+                                <ul className="grid gap-4 @xl:grid-cols-2 @[68rem]:grid-cols-3">
+                                    {list.map((wedding) => (
+                                        <li
+                                            key={wedding.slug}
+                                            className={cn(
+                                                'relative flex flex-col gap-3 rounded-lg border border-border bg-card p-4 transition-colors duration-[120ms] focus-within:ring-2 focus-within:ring-ring focus-within:ring-offset-2 focus-within:ring-offset-background hover:bg-accent/40',
+                                                isCelebrated(wedding, today) &&
+                                                    'opacity-80',
+                                            )}
+                                        >
+                                            <div className="flex items-start gap-3">
+                                                <WeddingMonogram
+                                                    wedding={wedding}
+                                                />
+                                                <div className="min-w-0 flex-1">
+                                                    <h2 className="truncate font-display text-lg leading-tight font-bold tracking-tight">
+                                                        <Link
+                                                            href={home(
+                                                                wedding.slug,
+                                                            )}
+                                                            prefetch
+                                                            className="outline-none after:absolute after:inset-0"
+                                                        >
+                                                            {weddingNames(
+                                                                wedding,
+                                                            )}
+                                                        </Link>
+                                                    </h2>
+                                                    <p className="text-sm text-muted-foreground tabular-nums">
+                                                        {[
+                                                            formatWeddingDate(
+                                                                wedding.date,
+                                                            ) ??
+                                                                t(
+                                                                    'shell.wedding.dateToBeSet',
+                                                                ),
+                                                            wedding.venue,
+                                                        ]
+                                                            .filter(Boolean)
+                                                            .join(', ')}
+                                                    </p>
+                                                </div>
+                                                <button
+                                                    type="button"
+                                                    aria-pressed={
+                                                        wedding.pinRank !== null
+                                                    }
+                                                    aria-label={t(
+                                                        wedding.pinRank === null
+                                                            ? 'shell.launcher.pin'
+                                                            : 'shell.launcher.unpin',
+                                                        {
+                                                            names: weddingNames(
+                                                                wedding,
                                                             ),
-                                                        wedding.venue,
-                                                    ]
-                                                        .filter(Boolean)
-                                                        .join(', ')}
+                                                        },
+                                                    )}
+                                                    onClick={() =>
+                                                        togglePin(wedding)
+                                                    }
+                                                    className="relative z-10 -mt-1 -mr-1 flex size-11 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors duration-[120ms] hover:bg-accent hover:text-accent-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background focus-visible:outline-none md:size-9"
+                                                >
+                                                    <Pin
+                                                        className={cn(
+                                                            'size-4',
+                                                            wedding.pinRank !==
+                                                                null &&
+                                                                'fill-current text-primary',
+                                                        )}
+                                                        aria-hidden="true"
+                                                    />
+                                                </button>
+                                            </div>
+                                            <div className="flex items-center gap-3 text-sm">
+                                                <span className="text-muted-foreground">
+                                                    {t(
+                                                        'shell.launcher.answers',
+                                                    )}
+                                                </span>
+                                                <span
+                                                    aria-hidden="true"
+                                                    className="h-1.5 min-w-8 flex-1 rounded-full bg-muted"
+                                                />
+                                                <span className="text-muted-foreground">
+                                                    {t(
+                                                        'shell.launcher.noGuests',
+                                                    )}
+                                                </span>
+                                            </div>
+                                            <div className="mt-auto flex items-end justify-between gap-3">
+                                                <p className="text-sm text-muted-foreground">
+                                                    {t(
+                                                        isCelebrated(
+                                                            wedding,
+                                                            today,
+                                                        )
+                                                            ? 'shell.launcher.celebrated'
+                                                            : 'shell.launcher.invitesNotSent',
+                                                    )}
+                                                </p>
+                                                <p className="font-display text-lg font-bold tabular-nums">
+                                                    {countdownLabel(
+                                                        wedding,
+                                                        today,
+                                                    )}
                                                 </p>
                                             </div>
-                                            <button
-                                                type="button"
-                                                aria-pressed={
-                                                    wedding.pinRank !== null
-                                                }
-                                                aria-label={t(
-                                                    wedding.pinRank === null
-                                                        ? 'shell.launcher.pin'
-                                                        : 'shell.launcher.unpin',
-                                                    {
-                                                        names: weddingNames(
-                                                            wedding,
-                                                        ),
-                                                    },
-                                                )}
-                                                onClick={() =>
-                                                    togglePin(wedding)
-                                                }
-                                                className="relative z-10 -mt-1 -mr-1 flex size-11 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors duration-[120ms] hover:bg-accent hover:text-accent-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background focus-visible:outline-none md:size-9"
-                                            >
-                                                <Pin
-                                                    className={cn(
-                                                        'size-4',
-                                                        wedding.pinRank !==
-                                                            null &&
-                                                            'fill-current text-primary',
-                                                    )}
-                                                    aria-hidden="true"
-                                                />
-                                            </button>
-                                        </div>
-                                        <div className="flex items-center gap-3 text-sm">
-                                            <span className="text-muted-foreground">
-                                                {t('shell.launcher.answers')}
-                                            </span>
-                                            <span
-                                                aria-hidden="true"
-                                                className="h-1.5 min-w-8 flex-1 rounded-full bg-muted"
-                                            />
-                                            <span className="text-muted-foreground">
-                                                {t('shell.launcher.noGuests')}
-                                            </span>
-                                        </div>
-                                        <div className="mt-auto flex items-end justify-between gap-3">
-                                            <p className="text-sm text-muted-foreground">
-                                                {t(
-                                                    isCelebrated(wedding, today)
-                                                        ? 'shell.launcher.celebrated'
-                                                        : 'shell.launcher.invitesNotSent',
-                                                )}
-                                            </p>
-                                            <p className="font-display text-lg font-bold tabular-nums">
-                                                {countdownLabel(wedding, today)}
-                                            </p>
-                                        </div>
-                                    </li>
-                                ))}
-                            </ul>
+                                        </li>
+                                    ))}
+                                </ul>
+                            </div>
                         )}
                     </>
                 )}

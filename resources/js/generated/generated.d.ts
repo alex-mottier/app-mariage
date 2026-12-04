@@ -37,6 +37,7 @@ partnerOne: string | null,
 partnerTwo: string | null,
 date: string | null,
 createdOn: string | null,
+venue: string | null,
 nextActions: App.Domains.Home.Public.Data.NextActionKey[],
 };
 }

@@ -13,6 +13,9 @@ const lea = {
     partnerOne: 'Léa',
     partnerTwo: 'Marc',
     date: '2027-06-13',
+    venue: null,
+    pinRank: null,
+    recentRank: null,
 };
 
 beforeEach(() => {
