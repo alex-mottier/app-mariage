@@ -2,32 +2,28 @@
 
 declare(strict_types=1);
 
-namespace App\Http\Controllers\Guest;
+namespace Tests\Support\Blocks;
 
 use App\Http\Controllers\Controller;
 use App\Support\Blocks\BlockValidator;
 use App\Support\Blocks\SiteRenderer;
-use App\Support\Blocks\Spike\SpikeHouseholdDirectory;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
- * JETABLE (spike tâche 17, ADR 005) : page invité du bloc « Programme », réservée à `local` et `testing` (404 ailleurs,
- * même si la route est en cache). Le foyer vient de `?foyer=` faute de session foyer (tâche 31) : c'est précisément
- * pourquoi la page n'existe pas en production. Le document est une fixture (tâche 36 : colonne JSONB du mariage).
+ * Page invité de test : rend le document de `tests/Fixtures/blocks/demo-site.json` pour le foyer de `?foyer=` (faute de
+ * session foyer, tâche 31). N'existe que dans les tests (voir `DemoSite::register()`), jamais dans `routes/`.
  */
-final class ProgrammeSpikeController extends Controller
+final class DemoProgrammeController extends Controller
 {
     public function __invoke(
         Request $request,
         BlockValidator $validator,
         SiteRenderer $renderer,
-        SpikeHouseholdDirectory $households,
+        DemoHouseholdDirectory $households,
     ): Response {
-        abort_unless(app()->environment(['local', 'testing']), 404);
-
-        $document = $validator->assertValidJson((string) file_get_contents(resource_path('blocks/fixtures/demo-site.json')));
+        $document = $validator->assertValidJson((string) file_get_contents(base_path('tests/Fixtures/blocks/demo-site.json')));
         $foyer = $request->input('foyer');
         $viewer = is_string($foyer) ? $households->viewerFor($foyer) : null;
 

@@ -16,7 +16,7 @@ use Symfony\Component\Process\Process;
 /** @return array<string, mixed> le document de démonstration, modifiable en tableau avant ré-encodage */
 function demoDocument(): array
 {
-    return json_decode((string) file_get_contents(resource_path('blocks/fixtures/demo-site.json')), true, flags: JSON_THROW_ON_ERROR);
+    return json_decode((string) file_get_contents(base_path('tests/Fixtures/blocks/demo-site.json')), true, flags: JSON_THROW_ON_ERROR);
 }
 
 /** Les erreurs d'un document modifié en tableau ; `zones: {}` est rétabli en objet (le tableau PHP l'a écrasé en `[]`). */
@@ -159,8 +159,8 @@ it('throws InvalidSiteDocument with the same errors, and from invalid JSON', fun
 
 it('keeps an empty `zones` object distinct from an empty list (why the validator takes objects, not arrays)', function (): void {
     $validator = app(BlockValidator::class);
-    $asObjects = json_decode((string) file_get_contents(resource_path('blocks/fixtures/demo-site.json')), false);
-    $asArrays = json_decode((string) file_get_contents(resource_path('blocks/fixtures/demo-site.json')), true);
+    $asObjects = json_decode((string) file_get_contents(base_path('tests/Fixtures/blocks/demo-site.json')), false);
+    $asArrays = json_decode((string) file_get_contents(base_path('tests/Fixtures/blocks/demo-site.json')), true);
 
     expect($validator->errors($asObjects))->toBe([])
         // Un tableau PHP associatif ré-encodé écrase `{}` en `[]` : refusé, et c'est voulu (voir BlockValidator).
@@ -171,7 +171,14 @@ it('exposes the block metadata from the generated schema, including the data pro
     $schema = app(BlockSchema::class);
 
     expect($schema->version())->toBe(1)
-        ->and($schema->blocks())->toBe(['programme' => ['version' => 1, 'dataProvider' => 'household_events']]);
+        ->and($schema->blocks())->toBe([
+            'accueil' => ['version' => 1, 'dataProvider' => null],
+            'programme' => ['version' => 1, 'dataProvider' => 'household_events'],
+            'infos' => ['version' => 1, 'dataProvider' => null],
+            'histoire' => ['version' => 1, 'dataProvider' => null],
+            'texte-image' => ['version' => 1, 'dataProvider' => null],
+            'repondre' => ['version' => 1, 'dataProvider' => null],
+        ]);
 });
 
 it('has a committed JSON Schema that matches the Zod definitions (the CI check)', function (): void {
@@ -182,4 +189,83 @@ it('has a committed JSON Schema that matches the Zod definitions (the CI check)'
     $process->run();
 
     expect($process->getExitCode())->toBe(0, $process->getErrorOutput().$process->getOutput());
+});
+
+/*
+ * Tâche 36 : les six blocs du site et la liste fermée des langues. Un contenu valide pour chaque bloc, et un refus pour
+ * chacun des défauts attendus du validateur (champ manquant, champ en trop, type inconnu).
+ */
+
+/** @return array<string, array{string, array<string, mixed>}> type de bloc et props propres (hors id, enabled, audience) */
+function sixBlocks(): array
+{
+    return [
+        'accueil' => ['accueil', ['title' => 'Notre mariage', 'subtitle' => '']],
+        'programme' => ['programme', ['title' => 'Programme', 'intro' => '', 'showVenues' => true, 'mapUrl' => '']],
+        'infos' => ['infos', ['title' => 'Infos', 'items' => [['label' => 'Parking', 'text' => 'Sur place.']]]],
+        'histoire' => ['histoire', ['title' => 'Notre histoire', 'body' => "Un.\n\nDeux."]],
+        'texte-image' => ['texte-image', ['title' => 'À propos', 'body' => '', 'imageSide' => 'left', 'mediaId' => '0194f0aa-0000-7000-8000-0000000000aa']],
+        'repondre' => ['repondre', ['title' => 'Répondre', 'intro' => '', 'buttonLabel' => 'Répondre']],
+    ];
+}
+
+/** @return list<string> */
+function errorsOfBlock(string $type, array $props, ?Closure $change = null): array
+{
+    $block = ['type' => $type, 'props' => ['id' => 'b1', 'enabled' => true, 'audience' => ['kind' => 'public', 'groups' => []], ...$props]];
+
+    if ($change !== null) {
+        $block = $change($block);
+    }
+
+    return validate(['fr' => ['root' => ['props' => new stdClass], 'content' => [$block], 'zones' => []]]);
+}
+
+it('accepts each of the six blocks with valid content', function (string $type, array $props): void {
+    expect(errorsOfBlock($type, $props))->toBe([]);
+})->with(sixBlocks());
+
+it('rejects a missing required field in each block', function (string $type, array $props): void {
+    $required = array_key_first($props);
+
+    expect(errorsOfBlock($type, $props, function (array $block) use ($required): array {
+        unset($block['props'][$required]);
+
+        return $block;
+    }))->not->toBe([]);
+})->with(sixBlocks());
+
+it('rejects an extra field in each block', function (string $type, array $props): void {
+    expect(errorsOfBlock($type, $props, function (array $block): array {
+        $block['props']['onclick'] = 'alert(1)';
+
+        return $block;
+    }))->not->toBe([]);
+})->with(sixBlocks());
+
+it('rejects an image given as a free URL instead of a media identifier', function (): void {
+    expect(errorsOfBlock('texte-image', ['title' => 'x', 'body' => '', 'imageSide' => 'left', 'mediaId' => 'https://tracker.example/pixel.png']))
+        ->not->toBe([]);
+});
+
+it('rejects an unknown locale key and a __proto__ key, and requires fr (closed list of locales)', function (string $key): void {
+    $puckData = '{"root":{"props":{}},"content":[],"zones":{}}';
+
+    $errors = app(BlockValidator::class)->errors(json_decode('{"fr":'.$puckData.',"'.$key.'":'.$puckData.'}', false));
+
+    expect($errors)->not->toBe([]);
+})->with(['zz', '__proto__', 'FR', 'fr-CH', 'constructor']);
+
+it('accepts the listed locales and refuses a document without fr', function (): void {
+    $puckData = '{"root":{"props":{}},"content":[],"zones":{}}';
+    $validator = app(BlockValidator::class);
+
+    expect($validator->errors(json_decode('{"fr":'.$puckData.',"en":'.$puckData.',"de":'.$puckData.',"it":'.$puckData.'}', false)))->toBe([])
+        ->and($validator->errors(json_decode('{"en":'.$puckData.'}', false)))->not->toBe([]);
+});
+
+it('does not echo the rejected value in its errors', function (): void {
+    $errors = errorsOfBlock('programme', ['title' => 'x', 'intro' => '', 'showVenues' => true, 'mapUrl' => 'javascript:alert(SECRET)']);
+
+    expect($errors)->not->toBe([])->and(implode(' ', $errors))->not->toContain('SECRET');
 });

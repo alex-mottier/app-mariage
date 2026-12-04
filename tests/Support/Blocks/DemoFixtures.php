@@ -2,15 +2,15 @@
 
 declare(strict_types=1);
 
-namespace App\Support\Blocks\Spike;
+namespace Tests\Support\Blocks;
 
 /**
- * JETABLE (spike tâche 17) : faux foyers et faux événements, en attendant les tables des tâches 24 (foyers) et 27
+ * Données de test (ex-spike de la tâche 17) : faux foyers et faux événements, en attendant les tables des tâches 24 (foyers) et 27
  * (événements). Les données sont rangées PAR MARIAGE (slug) : un lookup n'en voit qu'un, celui du contexte. Le mariage
  * `autre` existe pour prouver qu'aucune donnée n'en sort vers `demo`. Remplacé par des requêtes scopées (BelongsToWedding)
  * et des DataProviders de domaine en tâches 24, 27 et 38.
  */
-final class SpikeFixtures
+final class DemoFixtures
 {
     public const GROUP_FAMILY = '0194f0aa-0000-7000-8000-000000000001';
 

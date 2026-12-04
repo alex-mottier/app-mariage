@@ -58,11 +58,6 @@ data: Record<string, any> | null,
 export type GuestWeddingData = {
 slug: string,
 };
-export type SpikeEditorData = {
-documentJson: string,
-locale: string,
-saveUrl: string,
-};
 export type UserData = {
 name: string,
 email: string,

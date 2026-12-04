@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace App\Support\Blocks\Spike;
+namespace Tests\Support\Blocks;
 
 use App\Support\Blocks\DataProviderInterface;
 use App\Support\Blocks\GuestViewer;
@@ -10,10 +10,10 @@ use App\Support\Tenancy\WeddingContext;
 use App\Support\Tenancy\WeddingContextMismatch;
 
 /**
- * JETABLE : DataProvider `household_events` du bloc « Programme » sur des données fictives. Contrat à conserver en
+ * Test : DataProvider `household_events` du bloc « Programme » sur des données fictives. Contrat à conserver en
  * tâche 38 : les événements DU FOYER seulement, du mariage du contexte ; sans foyer (anonyme), aucun événement.
  */
-final readonly class SpikeHouseholdEventsProvider implements DataProviderInterface
+final readonly class DemoHouseholdEventsProvider implements DataProviderInterface
 {
     public function __construct(private WeddingContext $context) {}
 
@@ -34,7 +34,7 @@ final readonly class SpikeHouseholdEventsProvider implements DataProviderInterfa
             throw WeddingContextMismatch::forContextChange($viewer->weddingId, $this->context->id());
         }
 
-        $wedding = SpikeFixtures::all()[$this->context->wedding()->slug] ?? null;
+        $wedding = DemoFixtures::all()[$this->context->wedding()->slug] ?? null;
         $invited = $wedding['households'][$viewer->householdId]['events'] ?? [];
         $events = [];
 

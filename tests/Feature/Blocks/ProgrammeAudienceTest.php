@@ -3,17 +3,19 @@
 declare(strict_types=1);
 
 use App\Domains\Core\Internal\Wedding;
-use App\Support\Blocks\Spike\SpikeFixtures;
 use Illuminate\Testing\TestResponse;
+use Tests\Support\Blocks\DemoFixtures;
+use Tests\Support\Blocks\DemoSite;
 
 /*
  * Tâche 17 (ADR 005, S8) : le bloc « Programme » sur un site invité. Le filtre d'audience est côté serveur : un bloc
- * refusé n'est ni dans le HTML ni dans `data-page`. Les événements viennent d'un DataProvider (fictif jusqu'aux
+ * refusé n'est ni dans le HTML ni dans `data-page`. Les événements viennent d'un DataProvider (fictif, `DemoSite`, jusqu'aux
  * tâches 24 et 27), toujours dans le mariage du contexte.
  */
 
 beforeEach(function (): void {
     config(['inertia.ssr.enabled' => false]);
+    DemoSite::register(app());
     Wedding::factory()->create(['slug' => 'demo']);
     Wedding::factory()->create(['slug' => 'autre']);
 });
@@ -59,8 +61,8 @@ it('removes a block whose audience excludes the household from the HTML and from
 
     expect($html)->not->toContain('Réservé à la famille')
         ->not->toContain('programme-famille')
-        ->not->toContain(SpikeFixtures::GROUP_FAMILY)
-        ->not->toContain(SpikeFixtures::GROUP_FRIENDS);
+        ->not->toContain(DemoFixtures::GROUP_FAMILY)
+        ->not->toContain(DemoFixtures::GROUP_FRIENDS);
 });
 
 it('shows the restricted block to a household that belongs to the group', function (): void {
@@ -122,12 +124,4 @@ it('puts no third-party URL in the page', function (): void {
     foreach ($urls[1] as $url) {
         expect(collect($allowed)->contains(fn ($host) => $host !== null && str_contains($url, (string) $host)))->toBeTrue("third-party URL: {$url}");
     }
-});
-
-it('answers 404 outside local and testing, even with a valid household', function (): void {
-    // En production le garde des hôtes (ADR 003) exige un APP_URL cohérent : on le fournit pour n'éprouver que la route.
-    config(['app.url' => 'https://'.config('hosts.app')]);
-    app()->detectEnvironment(fn () => 'production');
-
-    programme('demo', 'foyer-a')->assertNotFound();
 });

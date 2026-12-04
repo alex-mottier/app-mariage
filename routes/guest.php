@@ -2,7 +2,6 @@
 
 declare(strict_types=1);
 
-use App\Http\Controllers\Guest\ProgrammeSpikeController;
 use App\Http\Data\GuestWeddingData;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
@@ -16,6 +15,3 @@ use Inertia\Inertia;
 
 Route::get('/', fn (string $slug) => Inertia::render('home', ['wedding' => new GuestWeddingData($slug)]))
     ->name('guest.home');
-
-// Spike Puck (tâche 17, ADR 005) : bloc « Programme » par foyer. Jetable ; 404 hors `local`/`testing` (contrôleur).
-Route::get('/demo/programme', ProgrammeSpikeController::class)->name('guest.spike.programme');
