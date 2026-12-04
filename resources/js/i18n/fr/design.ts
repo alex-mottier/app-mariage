@@ -11,6 +11,8 @@ export const design = {
     'design.section.card': 'Cartes',
     'design.section.table': 'Tableau',
     'design.section.floating': 'Éléments flottants',
+    'design.section.weddings': 'Mariages : monogramme et teinte',
+    'design.section.motion': 'Mouvement',
     'design.section.loading': 'Chargement et avatars',
     'design.type.h1': 'Titre de page',
     'design.type.h2': 'Titre de section',
@@ -20,7 +22,7 @@ export const design = {
         'Texte de lecture : descriptions et aides longues, en Public Sans 15 px, ligne limitée à 70 caractères.',
     'design.type.ui': 'Texte d’interface : cellules, champs, menus.',
     'design.type.small': 'Petit : métadonnées et aide sous un champ.',
-    'design.type.label': 'Prochaine action',
+    'design.type.label': 'En-tête de colonne ou de groupe',
     'design.type.link': 'Un lien dans le texte',
     'design.type.names': 'Łukasz Kowalski, Ștefan Popescu, Dvořák, Đorđević',
     'design.color.background': 'Fond',
@@ -113,4 +115,16 @@ export const design = {
     'design.loading.skeleton': 'Squelette',
     'design.loading.spinner': 'Spinner',
     'design.loading.initials': 'MD',
+    'design.float.popover': 'Popover',
+    'design.float.popoverBody':
+        'Le sélecteur de mariage s’ouvre ainsi sur ordinateur : 12 px d’arrondi, la seule ombre autorisée.',
+    'design.weddings.intro':
+        'Chaque mariage a une teinte stable (une couleur de graphique à 22 % du fond de carte, bord à 35 %). Les initiales restent toujours écrites, en couleur de texte (contraste de 10 à 13 pour 1) : la teinte aide à reconnaître un mariage, elle ne porte jamais l’information seule.',
+    'design.motion.intro':
+        'Jetons de mouvement. En mouvement réduit, les fondus restent et les glissements, zooms et rotations disparaissent.',
+    'design.motion.fast': ': survol et focus, 120 ms',
+    'design.motion.in': ': ouverture d’un popover ou d’un dialogue, 180 ms',
+    'design.motion.slide': ': glissement du panneau et des feuilles, 200 ms',
+    'design.motion.replay': 'Rejouer',
+    'design.motion.sample': 'Cet élément apparaît en fondu et glisse de 16 px.',
 } as const;

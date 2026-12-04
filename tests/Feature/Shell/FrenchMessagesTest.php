@@ -87,9 +87,11 @@ it('keeps a light quiet zone around the two-factor QR code', function (): void {
 
 it('uses one wording for settings and for account creation', function (): void {
     $app = (string) file_get_contents(resource_path('js/i18n/fr/app.ts'));
+    $shell = (string) file_get_contents(resource_path('js/i18n/fr/shell.ts'));
     $auth = (string) file_get_contents(resource_path('js/i18n/fr/auth.ts'));
 
-    expect($app)->toContain("'shell.user.settings': 'Réglages'")->not->toContain('Paramètres')
+    expect($shell)->toContain("'shell.user.settings': 'Réglages'")->not->toContain('Paramètres')
+        ->and($app)->not->toContain('Paramètres')
         ->and($app)->toContain("'welcome.register': 'Créer un compte'")
         ->and($auth)->toContain("'auth.register.submit': 'Créer un compte'");
 });

@@ -15,6 +15,10 @@ Route::inertia('/', 'welcome')->name('home');
 Route::middleware(['auth', 'verified'])->group(function () {
     Route::inertia('dashboard', 'dashboard')->name('dashboard');
 
+    // Lanceur « Mes mariages » (tâche 18d) : la liste vient de la prop partagée `weddings` (`ListUserWeddings`), donc
+    // seulement les mariages du compte ; aucune donnée d'un mariage n'est lue ici, d'où pas de `wedding.context`.
+    Route::inertia('weddings', 'weddings/index')->name('weddings.index');
+
     // Spike Puck (tâche 17, ADR 005) : jetable, 404 hors `local`/`testing` (contrôleur).
     Route::get('demo/editor', [BlocksSpikeController::class, 'show'])->name('spike.editor.show');
     Route::post('demo/editor', [BlocksSpikeController::class, 'store'])->name('spike.editor.store');

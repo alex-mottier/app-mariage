@@ -6,6 +6,7 @@ use App\Http\Middleware\EnsureHostConfiguration;
 use App\Http\Middleware\EnsureLocalEnvironment;
 use App\Http\Middleware\HandleAppearance;
 use App\Http\Middleware\HandleInertiaRequests;
+use App\Http\Middleware\NoStoreResponses;
 use App\Http\Middleware\ResolveBackOfficeWedding;
 use App\Http\Middleware\ResolveGuestWedding;
 use App\Http\Middleware\StartHostBoundSession;
@@ -25,7 +26,8 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
         then: function (): void {
             // Trois groupes de routes, un par hôte (ADR 003). Un groupe dont l'hôte n'est pas configuré n'existe pas.
-            Route::middleware('web')
+            // Back-office : jamais mis en cache (S8).
+            Route::middleware(['web', NoStoreResponses::class])
                 ->domain(config()->string('hosts.app'))
                 ->group(base_path('routes/web.php'));
 

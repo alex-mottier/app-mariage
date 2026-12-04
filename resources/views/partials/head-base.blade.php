@@ -29,11 +29,11 @@
     {{-- Fond de la page avant le CSS : --background de theme-backoffice.css. --}}
     <style>
         html {
-            background-color: oklch(0.978 0.01 70);
+            background-color: oklch(0.99 0.003 345);
         }
 
         html.dark {
-            background-color: oklch(0.175 0.012 350);
+            background-color: oklch(0.16 0.008 330);
         }
     </style>
 @endif

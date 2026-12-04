@@ -46,12 +46,13 @@ export function useCurrentUrl(): UseCurrentUrlReturn {
         const comparePath = (path: string): boolean =>
             startsWith ? urlToCompare.startsWith(path) : path === urlToCompare;
 
-        if (!urlString.startsWith('http')) {
+        // Wayfinder génère des URL liées à l'hôte, sans schéma (`//hôte/chemin`) : on ne compare que le chemin.
+        if (!urlString.startsWith('http') && !urlString.startsWith('//')) {
             return comparePath(urlString);
         }
 
         try {
-            const absoluteUrl = new URL(urlString);
+            const absoluteUrl = new URL(urlString, 'https://shell.invalid');
 
             return comparePath(absoluteUrl.pathname);
         } catch {
