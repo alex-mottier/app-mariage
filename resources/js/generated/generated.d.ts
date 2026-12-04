@@ -51,6 +51,9 @@ namespace Data {
 export type AuthData = {
 user: App.Http.Data.UserData | null,
 };
+export type CanData = {
+permissions: Record<string, boolean>,
+};
 export type GuestBlockData = {
 id: string,
 type: string,
