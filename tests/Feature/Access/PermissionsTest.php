@@ -237,7 +237,7 @@ describe('grants', function (): void {
         $grant = Grant::factory()->forPerson($person)->create();
 
         foreach ([['person_id' => null, 'group_id' => null], ['person_id' => $person->id, 'group_id' => $group->id]] as $subjects) {
-            expect(fn () => Grant::query()->whereKey($grant->id)->update($subjects))->toThrow(QueryException::class);
+            expect(refusedByDatabase(fn () => Grant::query()->whereKey($grant->id)->update($subjects)))->toThrow(QueryException::class);
         }
 
         expect($grant->fresh()->person_id)->toBe($person->id);
