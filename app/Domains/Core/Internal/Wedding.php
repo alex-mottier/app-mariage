@@ -72,6 +72,9 @@ final class Wedding extends Model
      */
     private ?QueryBuilder $authorizedQuery = null;
 
+    /** Requête reçue par `performInsert()`, pas encore autorisée (voir `getAttributesForInsert()`). */
+    private ?QueryBuilder $insertQuery = null;
+
     /**
      * Requête de base qui refuse de lister les mariages (S5, A1, A6) : voir `WeddingRootQueryBuilder`. Elle écrit
      * seulement si c'est **la requête autorisée par ce modèle** : l'autorisation n'est pas une méthode du builder (qu'un
@@ -90,9 +93,29 @@ final class Wedding extends Model
      */
     protected function performInsert($query)
     {
-        $this->authorizedQuery = $query->getQuery();
+        // Armée seulement par `getAttributesForInsert()`, après l'événement `creating` (relecture sécurité 18, R1).
+        $this->insertQuery = $query->getQuery();
 
-        return $this->writing(fn (): bool => parent::performInsert($query));
+        return $this->writing(function () use ($query): bool {
+            try {
+                return parent::performInsert($query);
+            } finally {
+                $this->insertQuery = null;
+            }
+        });
+    }
+
+    /**
+     * Appelée par `performInsert()` juste après `creating`, juste avant l'`insert` : c'est là, et pas avant, que la
+     * requête reçue est autorisée à écrire (aucun listener de `creating` ne la retrouve armée).
+     *
+     * @return array<string, mixed>
+     */
+    protected function getAttributesForInsert()
+    {
+        $this->authorizedQuery = $this->insertQuery;
+
+        return parent::getAttributesForInsert();
     }
 
     /**
@@ -150,7 +173,7 @@ final class Wedding extends Model
      */
     protected function incrementOrDecrement($column, $amount, $extra, $method)
     {
-        $this->assertSlugUntouched([$column => true] + $extra);
+        $this->assertSlugUntouched([$column => true], $extra);
 
         return $this->writing(fn (): mixed => parent::incrementOrDecrement($column, $amount, $extra, $method));
     }
@@ -161,17 +184,32 @@ final class Wedding extends Model
      */
     protected function incrementOrDecrementEach(array $columns, array $extra, string $method)
     {
-        $this->assertSlugUntouched($columns + $extra);
+        $this->assertSlugUntouched($columns, $extra);
 
         return $this->writing(fn (): mixed => parent::incrementOrDecrementEach($columns, $extra, $method));
     }
 
     /**
+     * Aucun `$extra` : la grammaire ignore le préfixe d'une colonne (`weddings.slug`, `x.slug` écrivent `slug`), et
+     * aucune colonne de `weddings` ne justifie d'écrire autre chose que le compteur (relecture sécurité 18, R2). Une
+     * colonne incrémentée dont le dernier segment est `slug` est refusée aussi.
+     *
      * @param  array<array-key, mixed>  $columns
+     * @param  array<array-key, mixed>  $extra
      */
-    private function assertSlugUntouched(array $columns): void
+    private function assertSlugUntouched(array $columns, array $extra): void
     {
-        if ($this->exists && array_key_exists('slug', $columns)) {
+        if (! $this->exists) {
+            return;
+        }
+
+        foreach (array_keys($columns) as $column) {
+            if (is_string($column) && strtolower(substr(strrchr('.'.$column, '.'), 1)) === 'slug') {
+                throw WeddingSlugImmutable::for($this->getOriginal('slug'));
+            }
+        }
+
+        if ($extra !== []) {
             throw WeddingSlugImmutable::for($this->getOriginal('slug'));
         }
     }

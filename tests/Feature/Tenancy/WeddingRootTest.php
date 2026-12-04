@@ -149,6 +149,29 @@ it('does not leave the write authorisation readable once the row is written (m15
     'created' => ['created', fn () => fn () => Wedding::create(['slug' => 'delta'])],
 ]);
 
+it('does not arm the insert authorisation during creating (R1)', function (): void {
+    $seen = [];
+    Wedding::creating(function (Wedding $wedding) use (&$seen): void {
+        $armed = (new ReflectionProperty(Wedding::class, 'authorizedQuery'))->getValue($wedding);
+        $seen[] = $armed;
+        $query = $armed ?? (new ReflectionProperty(Wedding::class, 'insertQuery'))->getValue($wedding);
+
+        if ($query !== null) {
+            $query->where('slug', 'bravo')->update(['updated_at' => '2031-01-01 00:00:00']);
+        }
+    });
+
+    try {
+        expect(fn () => Wedding::create(['slug' => 'delta']))->toThrow(UnscopedWeddingQuery::class);
+    } finally {
+        Wedding::getEventDispatcher()->forget('eloquent.creating: '.Wedding::class);
+    }
+
+    expect($seen)->toBe([null])
+        ->and(DB::table('weddings')->where('updated_at', 'like', '2031%')->count())->toBe(0)
+        ->and(WeddingRows::slugs())->toBe(['alpha', 'bravo']);
+});
+
 it('refuses the authorised builder of a listener that reuses it after the write (m15 replay)', function (): void {
     Wedding::updated(function (Wedding $wedding): void {
         $query = (new ReflectionProperty(Wedding::class, 'authorizedQuery'))->getValue($wedding);
@@ -183,6 +206,13 @@ it('applies the single-use write authorisation and the immutable slug to increme
     'decrement' => ['decrement', ['visits', 1, ['slug' => 'hacked']]],
     'incrementEach' => ['incrementEach', [['visits' => 1], ['slug' => 'hacked']]],
     'decrementEach' => ['decrementEach', [['visits' => 1], ['slug' => 'hacked']]],
+    'increment, prefixed key' => ['increment', ['visits', 1, ['weddings.slug' => 'hacked']]],
+    'increment, aliased key' => ['increment', ['visits', 1, ['x.slug' => 'hacked']]],
+    'decrement, prefixed key' => ['decrement', ['visits', 1, ['weddings.slug' => 'hacked']]],
+    'incrementEach, prefixed key' => ['incrementEach', [['visits' => 1], ['x.slug' => 'hacked']]],
+    'decrementEach, prefixed key' => ['decrementEach', [['visits' => 1], ['weddings.slug' => 'hacked']]],
+    'increment, other extra column' => ['increment', ['visits', 1, ['updated_at' => '2031-01-01 00:00:00']]],
+    'increment of a prefixed slug column' => ['increment', ['weddings.slug', 1]],
 ]);
 
 it('is final (m17)', function (): void {
