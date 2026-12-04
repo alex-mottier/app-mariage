@@ -117,3 +117,22 @@
         }
     }
 }
+
+/* Remplissage de la frise de l'Accueil (tâche 18f) : de 0 à la part faite ; `--shift` vaut 0 en mouvement réduit, la frise
+   apparaît alors tout faite. */
+@keyframes frise-grow {
+    from {
+        transform: scaleX(calc(1 - var(--shift)));
+    }
+    to {
+        transform: scaleX(1);
+    }
+}
+
+/* Apparition d'une carte (tâche 18f) : fondu et léger glissement ; `--shift` vaut 0 en mouvement réduit, il ne reste que le fondu. */
+@keyframes rise {
+    from {
+        opacity: 0;
+        transform: translateY(calc(var(--shift) * 6px));
+    }
+}
