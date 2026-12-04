@@ -49,6 +49,7 @@ Monolithe modulaire (ADR 002) : `app/Domains/<Domaine>/{Public,Internal}` + noya
     - Appel depuis l'extérieur : `app(ComputePurgeDate::class)('allergies', $weddingDate)`.
 - `Http/` : contrôleurs minces, FormRequests, DTO laravel-data vers props Inertia. La logique métier vit dans des **Actions** (réutilisables par une future API mobile).
 - Support transverses : `Support/Tenancy`, `Support/Blocks`, `Support/Crypto`.
+- **Blocs du site (ADR 005)** : un bloc = une définition Zod 4 (`resources/js/blocks/definitions/`, `defineBlock`), jamais deux sources. `pnpm blocks:schemas` régénère `resources/blocks/site-document.schema.json` (versionné, CI : `pnpm blocks:check`) ; PHP valide avec `BlockValidator` (objets `json_decode(…, false)`, jamais un tableau). Le composant invité (`blocks/views/`) ne prend que le **type** de la définition : l'entrée invité n'importe ni Zod ni Puck (test d'archi et de build). Le rendu serveur retire les blocs désactivés ou hors audience **avant** les données et les props. Puck n'est que l'éditeur du back-office (chargé à la demande, `no-external.css`, jamais de CDN). SSR : un bundle et un serveur Node par hôte (`pnpm build:ssr:guest`, port 13715, `HostBoundSsrGateway`).
 
 ## Coquille UI (tâche 12)
 

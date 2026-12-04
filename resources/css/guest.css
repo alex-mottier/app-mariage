@@ -1,6 +1,7 @@
 /*
  * Entrée site invité (`<slug>.invites.`) : légère par construction (4G). Elle ne scanne que le code invité
- * et n'importe pas tw-animate-css. Le thème commun vit dans theme.css.
+ * et n'importe pas tw-animate-css. Les jetons (variables CSS) viennent de theme.css ; le thème propre à un site (tâche 39)
+ * surchargera ces variables, les composants n'en connaissent que les noms (ADR 005).
  */
 @import 'tailwindcss' source(none);
 
