@@ -242,15 +242,17 @@ describe('isolation A/B (S5)', function (): void {
 
         $this->ab->attackOverHttp(fn () => $this->get(guestsUrl('alpha')));
 
-        // L'adresse demandée est répétée par Inertia (`url`) : le helper y verrait l'identifiant de B que l'attaquant a lui-même
-        // tapé. On lit donc les props, où rien de B ne doit figurer, pas même l'identifiant fourni en filtre.
-        $props = guestsProps($user, 'alpha', '?household='.$this->householdB->id.'&group='.$this->groupB->id.'&view=households');
+        // L'adresse demandée est répétée par Inertia (`url`) : on la retire, puis toute la page (props partagées comprises) passe
+        // par `assertNoLeak`, qui cherche tous les marqueurs de B, y compris les identifiants fournis en filtre.
+        $page = $this->actingAs($user)
+            ->withHeaders(['X-Inertia' => 'true', 'X-Inertia-Version' => (string) app(HandleInertiaRequests::class)->version(Request::create('/'))])
+            ->get(guestsUrl('alpha', '?household='.$this->householdB->id.'&group='.$this->groupB->id.'&view=households'))
+            ->assertOk()->json();
+        unset($page['url']);
 
-        expect($props['householdFilter'])->toBeNull()
-            ->and($props['groupFilter'])->toBeNull()
-            ->and(json_encode($props, JSON_THROW_ON_ERROR))->not->toContain($this->householdB->id)
-            ->and(json_encode($props, JSON_THROW_ON_ERROR))->not->toContain($this->groupB->name)
-            ->and(json_encode($props, JSON_THROW_ON_ERROR))->not->toContain($this->personB->first_name);
+        expect($page['props']['guests']['householdFilter'])->toBeNull()
+            ->and($page['props']['guests']['groupFilter'])->toBeNull();
+        $this->ab->assertNoLeak($page);
         $this->ab->attackOverHttp(fn () => $this->get(guestsUrl('bravo')), expectedStatus: 404);
     });
 });
