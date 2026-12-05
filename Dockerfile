@@ -102,3 +102,4 @@ COPY --from=build --chown=www-data /app/bootstrap/ssr-guest ./bootstrap/ssr-gues
 COPY --from=build --chown=www-data /app/node_modules ./node_modules
 RUN mkdir -p storage/framework/cache storage/framework/sessions storage/framework/views storage/logs bootstrap/cache \
     && php artisan package:discover --ansi
+# measure
