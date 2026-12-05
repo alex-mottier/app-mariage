@@ -24,8 +24,44 @@ concurrency:
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
+  # Zones modifiées par la PR (tâche 6c). Sur une PR vers `develop` seulement ; tout le reste (PR vers `main`, push, cron,
+  # workflow_dispatch) et toute modification de `.github/` lancent tout. Les jobs sautés le sont par `if:` (statut « skipped »,
+  # accepté par les checks requis), jamais par un filtre `paths`. Carte des zones : .github/scripts/changes.sh.
+  changes:
+    name: changes
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    outputs:
+      lint: ${{ steps.zones.outputs.lint }}
+      types: ${{ steps.zones.outputs.types }}
+      tests: ${{ steps.zones.outputs.tests }}
+      bundle: ${{ steps.zones.outputs.bundle }}
+      image: ${{ steps.zones.outputs.image }}
+    steps:
+      - name: Checkout (merge commit and its first parent)
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Compute the zones
+        id: zones
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          set -euo pipefail
+          if [ "$EVENT_NAME" = "pull_request" ] && [ "$BASE_REF" = "develop" ]; then
+            # Le commit de merge de la PR a pour premier parent la pointe de develop : HEAD^1..HEAD = le diff de la PR.
+            git diff --name-only HEAD^1 HEAD | .github/scripts/changes.sh | tee -a "$GITHUB_OUTPUT"
+          else
+            RUN_ALL=true .github/scripts/changes.sh < /dev/null | tee -a "$GITHUB_OUTPUT"
+          fi
+
   lint:
     name: lint
+    needs: changes
+    # Saute le job si sa zone n'a pas changé ; si `changes` échoue, le job tourne (en cas de doute, on lance).
+    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.lint == 'true') }}
     runs-on: ubuntu-26.04
     timeout-minutes: 10
     steps:
@@ -43,6 +79,9 @@ jobs:
 
   types:
     name: types
+    needs: changes
+    # Saute le job si sa zone n'a pas changé ; si `changes` échoue, le job tourne (en cas de doute, on lance).
+    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.types == 'true') }}
     runs-on: ubuntu-26.04
     timeout-minutes: 10
     steps:
@@ -60,6 +99,9 @@ jobs:
 
   tests:
     name: tests
+    needs: changes
+    # Saute le job si sa zone n'a pas changé ; si `changes` échoue, le job tourne (en cas de doute, on lance).
+    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.tests == 'true') }}
     runs-on: ubuntu-26.04
     timeout-minutes: 20
     env:
@@ -120,6 +162,9 @@ jobs:
 
   bundle-budget:
     name: bundle-budget
+    needs: changes
+    # Saute le job si sa zone n'a pas changé ; si `changes` échoue, le job tourne (en cas de doute, on lance).
+    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.bundle == 'true') }}
     runs-on: ubuntu-26.04
     timeout-minutes: 10
     steps:
@@ -175,6 +220,9 @@ jobs:
 
   image:
     name: image
+    needs: changes
+    # Saute le job si sa zone n'a pas changé ; si `changes` échoue, le job tourne (en cas de doute, on lance).
+    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.image == 'true') }}
     runs-on: ubuntu-26.04
     timeout-minutes: 30
     steps:
@@ -199,6 +247,8 @@ jobs:
   trivy:
     name: trivy
     needs: image
+    # Saute si `image` est sautée (recette inchangée) ; échoue ou saute avec elle sinon.
+    if: ${{ !cancelled() && needs.image.result == 'success' }}
     runs-on: ubuntu-26.04
     timeout-minutes: 20
     env:
