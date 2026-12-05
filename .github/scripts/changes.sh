@@ -19,9 +19,9 @@ while IFS= read -r file; do
   seen=1
   case "$file" in
     # CI, dépendances (lockfiles, manifestes, config pnpm) : tout, l'image comprise.
-    .github/*|composer.json|composer.lock|package.json|pnpm-lock.yaml|pnpm-workspace.yaml|.npmrc) all ;;
+    composer.json|composer.lock|package.json|pnpm-lock.yaml|pnpm-workspace.yaml|.npmrc) all ;;
     # Docs seules : aucun job de code (pr-title, gitleaks et audit tournent toujours).
-    *.md|docs/*|.ai/*) ;;
+    .github/*|*.md|docs/*|.ai/*) ;;
     # Réglages de bots et outils locaux, lus par aucun job.
     Makefile|renovate.json|release-please-config.json|.release-please-manifest.json|.gitleaksignore) ;;
     # Recette de l'image. docker/ et compose*.yaml sont aussi lus par les tests (entrypoint, pile des tests).
