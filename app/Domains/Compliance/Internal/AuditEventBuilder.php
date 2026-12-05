@@ -53,6 +53,26 @@ final class AuditEventBuilder extends WeddingBuilder
     }
 
     /**
+     * `incrementEach([], $extra)` vaut un `update($extra)` libre (contre-relecture security, B1-bis).
+     *
+     * @param  array<string, float|int|numeric-string>  $columns
+     * @param  array<string, mixed>  $extra
+     */
+    public function incrementEach(array $columns, array $extra = []): never
+    {
+        throw $this->appendOnly();
+    }
+
+    /**
+     * @param  array<string, float|int|numeric-string>  $columns
+     * @param  array<string, mixed>  $extra
+     */
+    public function decrementEach(array $columns, array $extra = []): never
+    {
+        throw $this->appendOnly();
+    }
+
+    /**
      * @param  array<array-key, mixed>|string|null  $column
      */
     public function touch($column = null): never

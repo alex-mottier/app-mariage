@@ -38,6 +38,12 @@ final class AuditEvent extends Model
 
     protected static function booted(): void
     {
+        // m53 : la liste blanche et le filtre santé valent pour toute création, pas seulement via RecordAuditEvent
+        // (forceFill()->save(), replicate()->save()).
+        self::creating(static function (self $event): void {
+            $event->meta = app(AuditMetaSanitizer::class)->sanitize(app(AuditMetaValidator::class)->validate($event->action, $event->meta));
+        });
+
         self::updating(static function (): never {
             throw new LogicException('The audit log is append-only.');
         });

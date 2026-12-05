@@ -118,9 +118,24 @@ describe('RecordAuditEvent', function (): void {
                 ->and($record(AuditAction::GrantRefused, ['rule' => 'allergie arachides']))->toThrow(InvalidArgumentException::class)
                 ->and($record(AuditAction::GrantRefused, ['rule' => ['not_held']]))->toThrow(InvalidArgumentException::class)
                 ->and($record(AuditAction::GroupMemberAdded, ['person_id' => 'arachides']))->toThrow(InvalidArgumentException::class)
-                ->and($record(AuditAction::GroupMemberRefused, ['permission' => Permission::BudgetView]))->toThrow(InvalidArgumentException::class);
+                ->and($record(AuditAction::GroupMemberRefused, ['permission' => Permission::BudgetView]))->toThrow(InvalidArgumentException::class)
+                ->and($record(AuditAction::GroupMemberAdded, ['person_id' => Str::uuid7()->toString()."\n"]))->toThrow(InvalidArgumentException::class);
 
             expect(DB::table('audit_events')->count())->toBe(0);
+        });
+    });
+
+    it('applies the schema to any creation, not only through the Action (m53)', function (): void {
+        $this->ab->inA(function (): void {
+            app(RecordAuditEvent::class)(AuditAction::GrantAdded, $this->couple, meta: ['permission' => Permission::GuestsView]);
+            $event = AuditEvent::query()->firstOrFail();
+
+            expect(fn () => (new AuditEvent)->forceFill(['action' => AuditAction::GrantAdded, 'meta' => ['note' => 'allergie arachides']])->save())
+                ->toThrow(InvalidArgumentException::class)
+                ->and(fn () => $event->replicate()->forceFill(['meta' => ['allergies' => 'arachides']])->save())
+                ->toThrow(InvalidArgumentException::class);
+
+            expect(DB::table('audit_events')->count())->toBe(1);
         });
     });
 
@@ -155,6 +170,8 @@ describe('RecordAuditEvent', function (): void {
                 fn () => AuditEvent::query()->forceDelete(),
                 fn () => AuditEvent::query()->increment('id'),
                 fn () => AuditEvent::query()->decrement('id'),
+                fn () => AuditEvent::query()->incrementEach([], ['by_platform_admin' => true]),
+                fn () => AuditEvent::query()->decrementEach([], ['meta' => '{"note":"allergie"}']),
                 fn () => AuditEvent::query()->touch(),
                 fn () => AuditEvent::query()->upsert([['id' => 'x']], ['id']),
                 fn () => AuditEvent::query()->insertOrIgnore([['id' => 'x']]),

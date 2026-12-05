@@ -45,7 +45,7 @@ final class AuditMetaValidator
         if (is_array($type)) {
             $valid = is_string($value) && in_array($value, $type, true) ? $value : null;
         } elseif ($type === 'uuid') {
-            $valid = is_string($value) && preg_match('/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/', $value) === 1 ? $value : null;
+            $valid = is_string($value) && preg_match('/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\z/', $value) === 1 ? $value : null;
         } elseif ($type === 'int') {
             $valid = is_int($value) ? $value : null;
         } elseif ($type === 'bool') {
