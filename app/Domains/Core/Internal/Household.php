@@ -16,16 +16,18 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Support\Carbon;
 
 /**
- * Foyer d'un mariage (S5). Schéma minimal : la tâche 24 ajoute adresse, contact et relances.
+ * Foyer d'un mariage (S5). Contact du foyer (tâche 24a) ; adresse et relances viendront avec les tâches suivantes.
  *
  * @property string $id UUIDv7
  * @property string $wedding_id
  * @property string $name
+ * @property string|null $email
+ * @property string|null $phone
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  * @property Carbon|null $deleted_at
  */
-#[Fillable(['name'])]
+#[Fillable(['name', 'email', 'phone'])]
 #[UseFactory(HouseholdFactory::class)]
 class Household extends Model
 {

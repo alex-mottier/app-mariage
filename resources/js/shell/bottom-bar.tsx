@@ -1,13 +1,13 @@
 import { t } from '@/i18n';
 import { MoreSheet } from '@/shell/more-sheet';
-import { pagesFor } from '@/shell/nav';
+import { usePages } from '@/shell/use-pages';
 import { NavEntry } from '@/shell/nav-entry';
 import { useShellWeddings } from '@/shell/use-shell-weddings';
 
 /** Barre basse mobile : les entrées principales dont la page existe, puis « Plus » (feuille du bas). */
 export function BottomBar() {
     const { weddings, current, multi } = useShellWeddings();
-    const entries = pagesFor(current?.slug ?? null, weddings.length);
+    const entries = usePages(current?.slug ?? null, weddings.length);
 
     return (
         <nav

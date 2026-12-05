@@ -6,7 +6,7 @@ import { t } from '@/i18n';
 import { AddSheet } from '@/shell/quick-actions';
 import { BottomBar } from '@/shell/bottom-bar';
 import { GoShortcutsHint, useGoShortcuts } from '@/shell/go-shortcuts';
-import { pagesFor } from '@/shell/nav';
+import { usePages } from '@/shell/use-pages';
 import { ShellProvider, useShell } from '@/shell/shell-context';
 import { SidePanel } from '@/shell/side-panel';
 import { Sidebar } from '@/shell/sidebar';
@@ -86,12 +86,11 @@ function HeaderBand({ breadcrumbs }: { breadcrumbs: BreadcrumbItem[] }) {
     const { isCurrentUrl } = useCurrentUrl();
     // Le fil d'Ariane est celui de la coquille : « Organisation / Mes mariages » ou « Léa & Marc / Accueil » ; les pages
     // hors mariage (réglages) déclarent le leur. « Voir le site » viendra avec la page du site (aucune cible aujourd'hui).
+    const pages = usePages(current?.slug ?? null, weddings.length);
     const entry =
         current === null
             ? undefined
-            : pagesFor(current.slug, weddings.length).find((item) =>
-                  isCurrentUrl(item.href),
-              );
+            : pages.find((item) => isCurrentUrl(item.href));
     const crumbs: BreadcrumbItem[] = onLauncher
         ? [
               { title: t('shell.crumb.organisation'), href: weddingsIndex() },
@@ -151,7 +150,7 @@ function HeaderBand({ breadcrumbs }: { breadcrumbs: BreadcrumbItem[] }) {
 /** Raccourcis `G` puis… : pages, « Mes mariages », mariages 1 à 9 ; l'aide s'affiche entre les deux touches. */
 function GoShortcuts() {
     const { weddings, current, multi, today } = useShellWeddings();
-    const nav = pagesFor(current?.slug ?? null, weddings.length);
+    const nav = usePages(current?.slug ?? null, weddings.length);
     const shortcuts = useMemo(
         () => shortcutWeddings(weddings, today),
         [weddings, today],

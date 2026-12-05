@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Domains\Access\Public\Queries\ListUserWeddings;
+use App\Domains\Core\Internal\Person;
 use App\Domains\Core\Internal\Wedding;
 use App\Models\User;
 use App\Support\Tenancy\WeddingContext;
@@ -64,3 +65,15 @@ it('only seeds fictitious data in local and testing', function (string $environm
     'staging' => ['staging', false],
     'empty' => ['', false],
 ]);
+
+it('seeds a few fictitious guests in the demo wedding only, without touching existing ones', function (): void {
+    $this->seed(DatabaseSeeder::class);
+    $this->seed(DatabaseSeeder::class);
+
+    $count = fn (string $slug): int => app(WeddingContext::class)->run(
+        Wedding::query()->where('slug', $slug)->firstOrFail(),
+        fn (): int => Person::query()->count(),
+    );
+
+    expect($count('demo'))->toBe(9)->and($count('autre'))->toBe(0);
+});

@@ -32,6 +32,7 @@ const nav: ShellNavItem[] = [
         href: '/w/lea-marc',
         primary: true,
         shortcut: 'a',
+        permission: null,
     },
 ];
 

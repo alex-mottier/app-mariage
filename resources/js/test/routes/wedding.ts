@@ -3,6 +3,11 @@ export const home = (wedding: string | { wedding: string }) => ({
     method: 'get' as const,
 });
 
+export const guests = (wedding: string | { wedding: string }) => ({
+    url: `/w/${typeof wedding === 'string' ? wedding : wedding.wedding}/guests`,
+    method: 'get' as const,
+});
+
 export const pin = (wedding: string | { wedding: string }) => ({
     url: `/w/${typeof wedding === 'string' ? wedding : wedding.wedding}/pin`,
     method: 'post' as const,

@@ -1,7 +1,7 @@
 import { Search } from 'lucide-react';
 import { t } from '@/i18n';
 import { cn } from '@/lib/utils';
-import { pagesFor } from '@/shell/nav';
+import { usePages } from '@/shell/use-pages';
 import { NavEntry } from '@/shell/nav-entry';
 import { useShell } from '@/shell/shell-context';
 import { UserMenu } from '@/shell/user-menu';
@@ -20,7 +20,7 @@ const SHORTCUT = '⌘K';
 export function Sidebar() {
     const { weddings, current, multi, onLauncher, today } = useShellWeddings();
     const { openPalette } = useShell();
-    const entries = pagesFor(current?.slug ?? null, weddings.length);
+    const entries = usePages(current?.slug ?? null, weddings.length);
 
     // « Mes mariages » (plusieurs mariages) : le rail de monogrammes porte la navigation, pas de barre latérale (maquette B).
     if (onLauncher && multi) {
