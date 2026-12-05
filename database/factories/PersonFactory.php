@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Database\Factories;
 
 use App\Domains\Core\Internal\Person;
+use App\Domains\Core\Public\PersonKind;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
 /**
@@ -24,6 +25,12 @@ class PersonFactory extends Factory
         return [
             'first_name' => fake()->firstName(),
             'last_name' => fake()->lastName(),
+            'kind' => PersonKind::Adult,
         ];
+    }
+
+    public function child(): static
+    {
+        return $this->state(['kind' => PersonKind::Child]);
     }
 }

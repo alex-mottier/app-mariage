@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Domains\Core\Internal;
 
+use App\Domains\Core\Public\PersonKind;
 use App\Support\Tenancy\BelongsToWedding;
 use Database\Factories\PersonFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -16,8 +17,8 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Support\Carbon;
 
 /**
- * Personne d'un mariage : marié, invité, témoin (plan : personnes unifiées). Schéma minimal ; la tâche 24 ajoute
- * adulte ou enfant, contact et régime chiffré (S12). `wedding_id` et `household_id` ne sont pas assignables en masse :
+ * Personne d'un mariage : marié, invité, témoin (plan : personnes unifiées). Adulte ou enfant et contact
+ * (tâche 24a) ; le régime chiffré (S12) viendra avec sa tâche. `wedding_id` et `household_id` ne sont pas assignables en masse :
  * le mariage vient du contexte, le foyer est posé par une Action qui le charge dans le mariage.
  *
  * @property string $id UUIDv7
@@ -25,11 +26,14 @@ use Illuminate\Support\Carbon;
  * @property string|null $household_id
  * @property string $first_name
  * @property string|null $last_name
+ * @property PersonKind $kind
+ * @property string|null $email
+ * @property string|null $phone
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  * @property Carbon|null $deleted_at
  */
-#[Fillable(['first_name', 'last_name'])]
+#[Fillable(['first_name', 'last_name', 'kind', 'email', 'phone'])]
 #[UseFactory(PersonFactory::class)]
 class Person extends Model
 {
@@ -37,6 +41,14 @@ class Person extends Model
     use BelongsToWedding, HasFactory, HasUuids, SoftDeletes;
 
     protected $table = 'people';
+
+    /**
+     * @return array<string, string>
+     */
+    protected function casts(): array
+    {
+        return ['kind' => PersonKind::class];
+    }
 
     /**
      * @return BelongsTo<Household, $this>

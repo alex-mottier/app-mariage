@@ -6,7 +6,10 @@ namespace Database\Seeders;
 
 use App\Domains\Access\Public\Actions\EnsureMembership;
 use App\Domains\Access\Public\MembershipPreset;
+use App\Domains\Core\Internal\Household;
+use App\Domains\Core\Internal\Person;
 use App\Domains\Core\Internal\Wedding;
+use App\Domains\Core\Public\PersonKind;
 use App\Models\User;
 use App\Support\Tenancy\WeddingContext;
 use Illuminate\Database\Seeder;
@@ -37,6 +40,39 @@ class DatabaseSeeder extends Seeder
         foreach ([$demo, $autre] as $wedding) {
             app(EnsureMembership::class)($wedding, $user, MembershipPreset::Couple);
         }
+
+        $this->guests($demo);
+    }
+
+    /**
+     * Quelques invités fictifs pour le mariage `demo` (tâche 24a), seulement si le mariage n'en a aucun : une base déjà
+     * semée ou des invités ajoutés à la main ne sont pas touchés.
+     */
+    private function guests(Wedding $wedding): void
+    {
+        app(WeddingContext::class)->run($wedding, function (): void {
+            if (Person::query()->exists()) {
+                return;
+            }
+
+            $households = [
+                'Famille Rochat' => [['Claire', 'Rochat', PersonKind::Adult], ['Julien', 'Rochat', PersonKind::Adult], ['Zoé', 'Rochat', PersonKind::Child]],
+                'Famille Nguyen' => [['Anh', 'Nguyen', PersonKind::Adult], ['Mai', 'Nguyen', PersonKind::Adult]],
+                'Famille Martin' => [['Marie', 'Martin', PersonKind::Adult], ['Paul', 'Martin', PersonKind::Adult]],
+                'Hugo Bernard' => [['Hugo', 'Bernard', PersonKind::Adult]],
+            ];
+
+            foreach ($households as $name => $members) {
+                $household = Household::query()->create(['name' => $name]);
+
+                foreach ($members as [$firstName, $lastName, $kind]) {
+                    Person::query()->create(['first_name' => $firstName, 'last_name' => $lastName, 'kind' => $kind])
+                        ->forceFill(['household_id' => $household->id])->save();
+                }
+            }
+
+            Person::query()->create(['first_name' => 'Anouk', 'last_name' => 'Zeller']);
+        });
     }
 
     /**

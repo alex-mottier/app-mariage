@@ -6,6 +6,14 @@ export type GrantSource = 'manual' | 'invitation';
 export type MembershipPreset = 'couple' | 'co_organizer' | 'co_organizer_budget';
 export type Permission = 'guests.view' | 'guests.edit' | 'guests.health.view' | 'rsvp.manage' | 'events.manage' | 'site.edit' | 'site.publish' | 'media.manage' | 'planning.view' | 'planning.edit' | 'budget.view' | 'budget.edit' | 'team.manage' | 'wedding.export' | 'wedding.settings';
 namespace Data {
+export type GroupData = {
+id: string,
+name: string,
+};
+export type GroupMembershipsData = {
+groups: App.Domains.Access.Public.Data.GroupData[],
+groupIdsByPerson: Record<string, string[]>,
+};
 export type UserWeddingData = {
 slug: string,
 partnerOne: string | null,
@@ -26,6 +34,66 @@ export type RetentionRuleData = {
 readonly key: string,
 readonly interval: string,
 readonly anchor: App.Domains.Compliance.Public.Data.RetentionAnchor,
+};
+}
+}
+}
+namespace Core {
+namespace Public {
+export type PersonKind = 'adult' | 'child';
+}
+}
+namespace Guests {
+namespace Public {
+namespace Data {
+export type GuestFilterOptionData = {
+id: string,
+name: string,
+};
+export type GuestHouseholdRowData = {
+id: string,
+name: string,
+members: string[],
+groups: string[],
+response: App.Domains.Guests.Public.Data.GuestResponseStatus,
+};
+export type GuestListData = {
+view: App.Domains.Guests.Public.Data.GuestListView,
+householdFilter: string | null,
+groupFilter: string | null,
+people: App.Domains.Guests.Public.Data.GuestPersonRowData[],
+households: App.Domains.Guests.Public.Data.GuestHouseholdRowData[],
+total: number,
+withoutHousehold: number,
+householdOptions: App.Domains.Guests.Public.Data.GuestFilterOptionData[],
+groupOptions: App.Domains.Guests.Public.Data.GuestFilterOptionData[],
+};
+export type GuestListView = 'people' | 'households';
+export type GuestPersonRowData = {
+id: string,
+name: string,
+kind: App.Domains.Core.Public.PersonKind,
+householdId: string | null,
+householdName: string | null,
+groups: string[],
+response: App.Domains.Guests.Public.Data.GuestResponseStatus,
+};
+export type GuestResponseStatus = 'pending';
+export type HouseholdData = {
+id: string,
+name: string,
+email: string | null,
+phone: string | null,
+members: App.Domains.Guests.Public.Data.HouseholdMemberData[],
+groups: App.Domains.Access.Public.Data.GroupData[],
+};
+export type HouseholdMemberData = {
+id: string,
+firstName: string,
+lastName: string | null,
+kind: App.Domains.Core.Public.PersonKind,
+email: string | null,
+phone: string | null,
 };
 }
 }
