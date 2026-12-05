@@ -3,11 +3,16 @@
 declare(strict_types=1);
 
 use App\Domains\Access\Internal\Membership;
+use App\Domains\Access\Internal\MembershipIndex;
 use App\Domains\Access\Public\Data\UserWeddingData;
 use App\Domains\Access\Public\Queries\ListUserWeddings;
 use App\Domains\Core\Internal\Wedding;
+use App\Http\Middleware\HandleInertiaRequests;
 use App\Models\User;
+use App\Support\Tenancy\UnscopedWeddingQuery;
 use App\Support\Tenancy\WeddingContext;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 /*
  * Tâche 18d : la liste des mariages du compte alimente le lanceur, le sélecteur et ⌘K. Elle porte ce qu'il faut pour
@@ -79,4 +84,39 @@ it('lists only the weddings of the given account, and nothing for a foreign acco
         ->and($slugs($foreign))->toBe(['etranger'])
         ->and($slugs(User::factory()->create()))->toBe([])
         ->and($slugs(User::factory()->platformAdmin()->create()))->toBe([]);
+});
+
+/*
+ * m24 (relecture sécurité tâche 18) : la prop partagée `weddings` s'évalue à chaque page du back-office. Le nombre de
+ * requêtes ne dépend pas du nombre de mariages du compte (plus de « 1 + N »).
+ */
+it('reads the weddings of the account, for the shared prop, in a number of queries that does not grow with them', function (): void {
+    $user = User::factory()->create();
+    memberOf($user, ['slug' => 'premier']);
+
+    $queries = function () use ($user): int {
+        $version = (string) app(HandleInertiaRequests::class)->version(Request::create('/'));
+        DB::enableQueryLog();
+        test()->actingAs($user)
+            ->withHeaders(['X-Inertia' => 'true', 'X-Inertia-Version' => $version])
+            ->get('https://'.config('hosts.app').'/w/premier')->assertOk();
+        $count = count(array_filter(DB::getQueryLog(), fn (array $query): bool => str_contains($query['query'], 'from "weddings"')));
+        DB::flushQueryLog();
+        DB::disableQueryLog();
+
+        return $count;
+    };
+
+    $one = $queries();
+
+    foreach (range(1, 8) as $n) {
+        memberOf($user, ['slug' => "mariage-{$n}"]);
+    }
+
+    expect($queries())->toBe($one);
+});
+
+it('names the memberships table, not the weddings table, when the index is bent', function (): void {
+    expect(fn () => MembershipIndex::query()->from('weddings'))
+        ->toThrow(UnscopedWeddingQuery::class, 'the memberships table cannot be replaced');
 });

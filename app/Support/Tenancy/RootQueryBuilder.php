@@ -72,7 +72,7 @@ final class RootQueryBuilder extends Builder
     public function from($table, $as = null)
     {
         if ($table !== $this->rootTable || $as !== null) {
-            throw UnscopedWeddingQuery::forFrom('the weddings table cannot be replaced');
+            throw UnscopedWeddingQuery::forFrom("the {$this->rootTable} table cannot be replaced");
         }
 
         return parent::from($table, $as);
