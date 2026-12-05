@@ -669,3 +669,11 @@ describe('the queue rule', function (): void {
             ->and(array_column(TenantBypassRules::violations('app/Domains/Guests/Internal/Foo.php', $code), 'rule'))->toContain('queue');
     });
 });
+
+it('tolerates raw table access in migrations only (m25)', function (): void {
+    $files = TenantBypassRules::files(BYPASS_ROOT);
+
+    expect(array_filter($files, fn (string $file): bool => str_starts_with($file, 'database/migrations/')))->toBe([])
+        ->and($files)->toContain('database/seeders/DatabaseSeeder.php')
+        ->and(TenantBypassRules::violations('database/factories/X.php', '<?php DB::table("notes")->get();'))->not->toBe([]);
+});
