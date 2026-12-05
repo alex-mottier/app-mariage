@@ -11,6 +11,8 @@ use App\Domains\Access\Internal\PermissionResolver;
 use App\Domains\Access\Public\Exceptions\GrantRefused;
 use App\Domains\Access\Public\GrantSource;
 use App\Domains\Access\Public\Permission;
+use App\Domains\Compliance\Public\Actions\RecordAuditEvent;
+use App\Domains\Compliance\Public\AuditAction;
 use App\Domains\Core\Internal\Person;
 use App\Models\User;
 
@@ -23,10 +25,13 @@ use App\Models\User;
  *
  * La personne ou le groupe est cherché dans le mariage du contexte (un id d'un autre mariage est introuvable). Idempotent.
  * Cette Action ne décide pas qui peut ouvrir l'écran d'équipe : c'est la Policy de la route (`team.manage`, tâche 55).
+ *
+ * Journal d'audit (S12, tâche 21) : l'octroi est journalisé (qui, quelle permission, quel sujet), et chaque refus aussi
+ * (qui, quelle règle, quelle permission demandée), sans aucune donnée de la cible dans `meta`.
  */
 final readonly class GrantPermission
 {
-    public function __construct(private PermissionResolver $resolver) {}
+    public function __construct(private PermissionResolver $resolver, private RecordAuditEvent $audit) {}
 
     public function __invoke(User $actor, Permission $permission, ?string $personId = null, ?string $groupId = null): void
     {
@@ -35,6 +40,8 @@ final readonly class GrantPermission
         }
 
         if (! $this->resolver->for($actor)->has($permission)) {
+            $this->refuse($actor, $permission, 'not_held');
+
             throw GrantRefused::notHeld();
         }
 
@@ -45,18 +52,24 @@ final readonly class GrantPermission
             $person = Person::query()->findOrFail($personId);
 
             if ($actorPersonId !== null && $person->getKey() === $actorPersonId) {
+                $this->refuse($actor, $permission, 'own_rights');
+
                 throw GrantRefused::ownRights();
             }
 
             $subject = ['person_id' => $person->getKey()];
+            $target = $person;
         } else {
             $group = Group::query()->findOrFail($groupId);
 
             if ($actorPersonId !== null && $group->people()->whereKey($actorPersonId)->exists()) {
+                $this->refuse($actor, $permission, 'own_rights');
+
                 throw GrantRefused::ownRights();
             }
 
             $subject = ['group_id' => $group->getKey()];
+            $target = $group;
         }
 
         if (Grant::query()->where($subject)->where('permission', $permission->value)->exists()) {
@@ -68,5 +81,13 @@ final readonly class GrantPermission
         $grant->save();
 
         $this->resolver->forget();
+
+        ($this->audit)(AuditAction::GrantAdded, $actor, $target, ['permission' => $permission, 'source' => GrantSource::Manual]);
+    }
+
+    /** Un refus est journalisé avant d'être levé : l'acteur et la règle, jamais la cible (m37). */
+    private function refuse(User $actor, Permission $permission, string $rule): void
+    {
+        ($this->audit)(AuditAction::GrantRefused, $actor, meta: ['rule' => $rule, 'permission' => $permission]);
     }
 }

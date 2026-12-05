@@ -28,7 +28,18 @@ venue: string | null,
 }
 namespace Compliance {
 namespace Public {
+export type AuditAction = 'grant.added' | 'grant.removed' | 'grant.refused' | 'group.member_added' | 'group.member_refused';
 namespace Data {
+export type AuditEventData = {
+readonly id: string,
+readonly action: App.Domains.Compliance.Public.AuditAction,
+readonly actorUserId: string | null,
+readonly byPlatformAdmin: boolean,
+readonly subjectType: string | null,
+readonly subjectId: string | null,
+readonly meta: Record<string | number, any>,
+readonly createdAt: string,
+};
 export type RetentionAnchor = 'wedding_date' | 'created_at' | 'deleted_at';
 export type RetentionRuleData = {
 readonly key: string,
