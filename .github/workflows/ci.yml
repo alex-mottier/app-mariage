@@ -10,6 +10,7 @@ on:
   push:
     branches:
       - main
+      - develop
   schedule:
     # Hebdomadaire : de nouvelles CVE apparaissent sans nouveau commit (audits, Trivy).
     - cron: '17 5 * * 1'
@@ -21,10 +22,10 @@ permissions:
 
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' && github.ref != 'refs/heads/develop' }}
 
 jobs:
-  # Zones modifiées par la PR (tâche 6c). Sur une PR vers `develop` seulement ; tout le reste (PR vers `main`, push, cron,
+  # Zones modifiées par la PR (tâche 6c). Sur une PR vers `develop` seulement ; tout le reste (PR vers `main`, push sur `main` et `develop`, cron,
   # workflow_dispatch) et toute modification de `.github/` lancent tout. Les jobs sautés le sont par `if:` (statut « skipped »,
   # accepté par les checks requis), jamais par un filtre `paths`. Carte des zones : .github/scripts/changes.sh.
   changes:
@@ -43,6 +44,8 @@ jobs:
         with:
           fetch-depth: 2
           persist-credentials: false
+      - name: Test the zone map
+        run: .github/scripts/changes.test.sh
       - name: Compute the zones
         id: zones
         env:
@@ -52,7 +55,7 @@ jobs:
           set -euo pipefail
           if [ "$EVENT_NAME" = "pull_request" ] && [ "$BASE_REF" = "develop" ]; then
             # Le commit de merge de la PR a pour premier parent la pointe de develop : HEAD^1..HEAD = le diff de la PR.
-            git diff --name-only HEAD^1 HEAD | .github/scripts/changes.sh | tee -a "$GITHUB_OUTPUT"
+            git diff --name-only --no-renames HEAD^1 HEAD | .github/scripts/changes.sh | tee -a "$GITHUB_OUTPUT"
           else
             RUN_ALL=true .github/scripts/changes.sh < /dev/null | tee -a "$GITHUB_OUTPUT"
           fi
