@@ -12,7 +12,7 @@ import { t } from '@/i18n';
 import { cn } from '@/lib/utils';
 import { index as weddingsIndex } from '@/routes/weddings';
 import { home } from '@/routes/wedding';
-import { pagesFor } from '@/shell/nav';
+import { usePages } from '@/shell/use-pages';
 import {
     buildPaletteItems,
     type PaletteGroup,
@@ -65,6 +65,7 @@ function PaletteBody({ close }: { close: () => void }) {
     const listId = `${id}-list`;
     const { paletteScope } = useShell();
     const { weddings, currentSlug, multi, today } = useShellWeddings();
+    const pages = usePages(currentSlug, weddings.length);
     const [previousSlug] = useState(() =>
         readPreviousWedding(
             weddings.map((wedding) => wedding.slug),
@@ -79,7 +80,7 @@ function PaletteBody({ close }: { close: () => void }) {
     const items = buildPaletteItems({
         query,
         scope,
-        nav: pagesFor(currentSlug, weddings.length),
+        nav: pages,
         weddings,
         currentSlug,
         previousSlug,

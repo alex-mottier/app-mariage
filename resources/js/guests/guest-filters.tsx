@@ -1,0 +1,124 @@
+import { Button } from '@/components/ui/button';
+import {
+    Select,
+    SelectContent,
+    SelectItem,
+    SelectTrigger,
+    SelectValue,
+} from '@/components/ui/select';
+import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
+import {
+    ALL,
+    fromSelectValue,
+    hasFilter,
+    toSelectValue,
+    withView,
+    type GuestQuery,
+} from '@/guests/filters';
+import { t } from '@/guests/t';
+
+type Option = App.Domains.Guests.Public.Data.GuestFilterOptionData;
+
+type Props = {
+    query: GuestQuery;
+    households: readonly Option[];
+    groups: readonly Option[];
+    onChange: (query: GuestQuery) => void;
+};
+
+/**
+ * Barre d'outils de la liste : vue Personnes ou Foyers, filtre par foyer (vue Personnes) et par groupe. Chaque changement
+ * rejoue la requête (adresse partageable) ; le serveur ignore un identifiant qui n'est pas de ce mariage.
+ */
+export function GuestFilters({ query, households, groups, onChange }: Props) {
+    return (
+        <div
+            role="group"
+            aria-label={t('guests.filter.label')}
+            className="mb-4 flex flex-wrap items-center gap-2"
+        >
+            <ToggleGroup
+                type="single"
+                variant="outline"
+                size="sm"
+                value={query.view}
+                aria-label={t('guests.view.label')}
+                onValueChange={(view) => {
+                    if (view === 'people' || view === 'households') {
+                        onChange(withView(query, view));
+                    }
+                }}
+            >
+                <ToggleGroupItem value="people">
+                    {t('guests.view.people')}
+                </ToggleGroupItem>
+                <ToggleGroupItem value="households">
+                    {t('guests.view.households')}
+                </ToggleGroupItem>
+            </ToggleGroup>
+            {query.view === 'people' && households.length > 0 && (
+                <FilterSelect
+                    label={t('guests.filter.household')}
+                    allLabel={t('guests.filter.allHouseholds')}
+                    value={query.household}
+                    options={households}
+                    onChange={(household) => onChange({ ...query, household })}
+                />
+            )}
+            {groups.length > 0 && (
+                <FilterSelect
+                    label={t('guests.filter.group')}
+                    allLabel={t('guests.filter.allGroups')}
+                    value={query.group}
+                    options={groups}
+                    onChange={(group) => onChange({ ...query, group })}
+                />
+            )}
+            {hasFilter(query) && (
+                <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    onClick={() =>
+                        onChange({ ...query, household: null, group: null })
+                    }
+                >
+                    {t('guests.filter.clear')}
+                </Button>
+            )}
+        </div>
+    );
+}
+
+function FilterSelect({
+    label,
+    allLabel,
+    value,
+    options,
+    onChange,
+}: {
+    label: string;
+    allLabel: string;
+    value: string | null;
+    options: readonly Option[];
+    onChange: (value: string | null) => void;
+}) {
+    return (
+        <Select
+            value={toSelectValue(value)}
+            onValueChange={(next) => onChange(fromSelectValue(next))}
+        >
+            <SelectTrigger size="sm" aria-label={label} className="min-w-40">
+                <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+                <SelectItem value={ALL}>{allLabel}</SelectItem>
+                {options.map((option) => (
+                    <SelectItem key={option.id} value={option.id}>
+                        {option.name}
+                    </SelectItem>
+                ))}
+            </SelectContent>
+        </Select>
+    );
+}

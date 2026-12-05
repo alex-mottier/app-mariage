@@ -8,13 +8,14 @@ import {
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { dashboard } from '@/routes';
-import { home } from '@/routes/wedding';
+import { guests, home } from '@/routes/wedding';
 
 /**
  * Entrées du back-office (ux.md, « Architecture de l'information »). Une entrée sans route n'est PAS affichée (« caché,
  * pas grisé », design.md §11.1) : la tâche qui livre la page donne son `href` ici, et l'entrée apparaît. `primary` :
  * dans la barre basse mobile (4 entrées) ; les autres vont dans « Plus ». `shortcut` : la lettre de `G` puis… (une
- * seule fois par lettre).
+ * seule fois par lettre). `permission` : la permission que la route exige (`can:<permission>`, S9) ; l'entrée est
+ * masquée (jamais grisée) sans elle, mais seule la route décide : cacher n'est qu'un confort (m36).
  */
 export type ShellNavKey =
     | 'home'
@@ -30,7 +31,11 @@ export type ShellNavItem = {
     href: string;
     primary: boolean;
     shortcut: string;
+    permission: App.Domains.Access.Public.Permission | null;
 };
+
+/** Ce que sait faire le compte dans le mariage ouvert (`useCan()`). */
+export type CanDo = (permission: string) => boolean;
 
 type PlannedEntry = Omit<ShellNavItem, 'href'> & {
     href: (slug: string | null) => string | null;
@@ -43,13 +48,15 @@ const planned: readonly PlannedEntry[] = [
         href: (slug) => (slug === null ? dashboard().url : home(slug).url),
         primary: true,
         shortcut: 'a',
+        permission: null,
     },
     {
         key: 'guests',
         icon: Users,
-        href: () => null,
+        href: (slug) => (slug === null ? null : guests(slug).url),
         primary: true,
         shortcut: 'i',
+        permission: 'guests.view',
     },
     {
         key: 'events',
@@ -57,6 +64,7 @@ const planned: readonly PlannedEntry[] = [
         href: () => null,
         primary: true,
         shortcut: 'e',
+        permission: null,
     },
     {
         key: 'site',
@@ -64,6 +72,7 @@ const planned: readonly PlannedEntry[] = [
         href: () => null,
         primary: true,
         shortcut: 's',
+        permission: null,
     },
     {
         key: 'planning',
@@ -71,6 +80,7 @@ const planned: readonly PlannedEntry[] = [
         href: () => null,
         primary: false,
         shortcut: 'p',
+        permission: null,
     },
     {
         key: 'settings',
@@ -78,15 +88,26 @@ const planned: readonly PlannedEntry[] = [
         href: () => null,
         primary: false,
         shortcut: 'r',
+        permission: null,
     },
 ];
 
-/** Les entrées dont la page existe, avec leur adresse pour le mariage ouvert (`slug`) ou hors mariage (`null`). */
-export function shellNavFor(slug: string | null): ShellNavItem[] {
+/**
+ * Les entrées dont la page existe, avec leur adresse pour le mariage ouvert (`slug`) ou hors mariage (`null`), et que le
+ * compte a le droit de voir (`can`, sans lui rien de protégé : « caché, pas grisé »).
+ */
+export function shellNavFor(slug: string | null, can: CanDo): ShellNavItem[] {
     return planned.flatMap((entry) => {
         const href = entry.href(slug);
 
-        return href === null ? [] : [{ ...entry, href }];
+        if (
+            href === null ||
+            (entry.permission !== null && !can(entry.permission))
+        ) {
+            return [];
+        }
+
+        return [{ ...entry, href }];
     });
 }
 
@@ -97,10 +118,11 @@ export function shellNavFor(slug: string | null): ShellNavItem[] {
 export function pagesFor(
     slug: string | null,
     weddingCount: number,
+    can: CanDo,
 ): ShellNavItem[] {
     if (slug !== null) {
-        return shellNavFor(slug);
+        return shellNavFor(slug, can);
     }
 
-    return weddingCount === 0 ? shellNavFor(null) : [];
+    return weddingCount === 0 ? shellNavFor(null, can) : [];
 }
