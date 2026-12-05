@@ -70,3 +70,4 @@ class DatabaseSeeder extends Seeder
         return $wedding;
     }
 }
+// measure
