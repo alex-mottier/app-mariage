@@ -5,9 +5,11 @@ declare(strict_types=1);
 namespace App\Providers;
 
 use App\Auth\UuidUserProvider;
+use App\Domains\Access\Public\AccessMorphMap;
 use App\Domains\Access\Public\Permission;
 use App\Domains\Access\Public\Queries\CanAccessWedding;
 use App\Domains\Access\Public\Queries\ResolvePermissions;
+use App\Domains\Core\Internal\Person;
 use App\Domains\Core\Internal\Wedding;
 use App\Http\View\GuestHeadComposer;
 use App\Models\User;
@@ -17,6 +19,7 @@ use App\Support\Tenancy\WeddingContext;
 use App\Support\Tenancy\WeddingRequestMemo;
 use App\Support\Tenancy\WeddingTables;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
@@ -59,10 +62,26 @@ class AppServiceProvider extends ServiceProvider
     {
         // Comptes à clé UUID : un identifiant non UUID (ancien cookie, ancienne session) est « inconnu », jamais un 500.
         Auth::provider('eloquent-uuid', fn ($app, array $config): UuidUserProvider => new UuidUserProvider($app['hash'], $config['model']));
+        $this->configureMorphMap();
         $this->configureDefaults();
         $this->configureWeddingRouting();
         View::composer('guest', GuestHeadComposer::class);
         $this->configureSsr();
+    }
+
+    /**
+     * Table de correspondance des morphs (tâche 21, relecture sécurité tâche 16 m1) : un `morphTo` ne stocke que l'alias, et
+     * une classe hors de la table est refusée (`ClassMorphViolationException`), jamais écrite en base sous son nom de classe.
+     * Posée au démarrage, avant le premier `morphTo`. Chaque domaine déclare ses alias (`AccessMorphMap`) : ce fournisseur
+     * ne référence aucun `Internal`. Un nouveau modèle sujet d'un événement d'audit ajoute son alias ici ou chez son domaine.
+     */
+    protected function configureMorphMap(): void
+    {
+        Relation::enforceMorphMap([
+            'wedding' => Wedding::class,
+            'person' => Person::class,
+            ...AccessMorphMap::aliases(),
+        ]);
     }
 
     /**

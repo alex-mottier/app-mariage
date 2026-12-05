@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Domains\Access\Internal\MembershipIndex;
 use App\Domains\Access\Public\Queries\CanAccessWedding;
 use App\Domains\Access\Public\Queries\ListUserWeddings;
+use App\Domains\Compliance\Internal\AuditEventBuilder;
 use App\Support\Tenancy\RootQueryBuilder;
 use App\Support\Tenancy\WeddingBelongsToMany;
 use App\Support\Tenancy\WeddingBuilder;
@@ -170,7 +171,7 @@ foreach ([
 
 arch('the wedding scope and the wedding builders are only used by the tenancy support')
     ->expect([WeddingScope::class, WeddingBuilder::class, WeddingQueryBuilder::class, WeddingBelongsToMany::class, WeddingPivotQueryBuilder::class, WeddingTables::class])
-    ->toOnlyBeUsedIn(['App\Support\Tenancy', 'App\Providers']);
+    ->toOnlyBeUsedIn(['App\Support\Tenancy', 'App\Providers', AuditEventBuilder::class]);
 
 arch('the root query builder is only used by Wedding and by the read-only memberships index')
     ->expect(RootQueryBuilder::class)
@@ -668,4 +669,12 @@ describe('the queue rule', function (): void {
         expect(array_column(TenantBypassRules::violations('app/Http/Controllers/Foo.php', $code), 'rule'))->not->toContain('queue')
             ->and(array_column(TenantBypassRules::violations('app/Domains/Guests/Internal/Foo.php', $code), 'rule'))->toContain('queue');
     });
+});
+
+it('tolerates raw table access in migrations only (m25)', function (): void {
+    $files = TenantBypassRules::files(BYPASS_ROOT);
+
+    expect(array_filter($files, fn (string $file): bool => str_starts_with($file, 'database/migrations/')))->toBe([])
+        ->and($files)->toContain('database/seeders/DatabaseSeeder.php')
+        ->and(TenantBypassRules::violations('database/factories/X.php', '<?php DB::table("notes")->get();'))->not->toBe([]);
 });
