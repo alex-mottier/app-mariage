@@ -6,6 +6,7 @@ namespace App\Domains\Compliance\Public\Actions;
 
 use App\Domains\Compliance\Internal\AuditEvent;
 use App\Domains\Compliance\Internal\AuditMetaSanitizer;
+use App\Domains\Compliance\Internal\AuditMetaValidator;
 use App\Domains\Compliance\Public\AuditAction;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Model;
@@ -14,13 +15,13 @@ use InvalidArgumentException;
 
 /**
  * Action : écrit un événement dans le journal d'audit du mariage du contexte (S12). Appelée par les Actions sensibles
- * (droits, liens, exports, contournements admin). Le mariage vient du contexte (fail-closed). `meta` est nettoyé avant
- * l'écriture : toute clé de santé est retirée. Le sujet est un modèle dont la classe est dans la table de correspondance
+ * (droits, liens, exports, contournements admin). Le mariage vient du contexte (fail-closed). `meta` doit suivre la liste blanche
+ * `AuditAction::metaSchema()` (clé inconnue ou chaîne libre : exception), puis toute clé de santé est retirée. Le sujet est un modèle dont la classe est dans la table de correspondance
  * des morphs, sinon refusé. Ne jamais mettre de donnée de la personne visée ni de texte libre dans `meta`.
  */
 final readonly class RecordAuditEvent
 {
-    public function __construct(private AuditMetaSanitizer $sanitizer) {}
+    public function __construct(private AuditMetaValidator $validator, private AuditMetaSanitizer $sanitizer) {}
 
     /**
      * @param  array<string, mixed>  $meta
@@ -32,7 +33,7 @@ final readonly class RecordAuditEvent
             'actor_user_id' => $actor === null ? null : $this->keyOf($actor),
             'by_platform_admin' => $byPlatformAdmin,
             'action' => $action,
-            'meta' => $this->sanitizer->sanitize($meta),
+            'meta' => $this->sanitizer->sanitize($this->validator->validate($action, $meta)),
         ]);
 
         if ($subject !== null) {

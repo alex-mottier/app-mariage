@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Domains\Access\Internal\MembershipIndex;
 use App\Domains\Access\Public\Queries\CanAccessWedding;
 use App\Domains\Access\Public\Queries\ListUserWeddings;
+use App\Domains\Compliance\Internal\AuditEventBuilder;
 use App\Support\Tenancy\RootQueryBuilder;
 use App\Support\Tenancy\WeddingBelongsToMany;
 use App\Support\Tenancy\WeddingBuilder;
@@ -170,7 +171,7 @@ foreach ([
 
 arch('the wedding scope and the wedding builders are only used by the tenancy support')
     ->expect([WeddingScope::class, WeddingBuilder::class, WeddingQueryBuilder::class, WeddingBelongsToMany::class, WeddingPivotQueryBuilder::class, WeddingTables::class])
-    ->toOnlyBeUsedIn(['App\Support\Tenancy', 'App\Providers']);
+    ->toOnlyBeUsedIn(['App\Support\Tenancy', 'App\Providers', AuditEventBuilder::class]);
 
 arch('the root query builder is only used by Wedding and by the read-only memberships index')
     ->expect(RootQueryBuilder::class)

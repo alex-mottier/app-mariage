@@ -92,16 +92,41 @@ describe('RecordAuditEvent', function (): void {
 
     it('never stores health data in meta, checked on the raw column', function (): void {
         $this->ab->inA(function (): void {
-            app(RecordAuditEvent::class)(AuditAction::GrantAdded, $this->couple, $this->target, [
-                'allergies' => 'arachides-secret',
-                'dietary' => 'halal-secret',
-                'details' => ['health' => 'asthme-secret'],
-                'permission' => 'guests.view',
-            ]);
+            foreach ([['allergies' => 'arachides-secret'], ['dietary' => 'halal-secret'], ['details' => ['health' => 'asthme-secret']]] as $meta) {
+                expect(fn () => app(RecordAuditEvent::class)(AuditAction::GrantAdded, $this->couple, $this->target, $meta))->toThrow(InvalidArgumentException::class);
+            }
 
-            expect(rawMetaOfAllEvents())->toBe('{"details":[],"permission":"guests.view"}');
+            app(RecordAuditEvent::class)(AuditAction::GrantAdded, $this->couple, $this->target, ['permission' => 'guests.view']);
+
+            expect(rawMetaOfAllEvents())->toBe('{"permission":"guests.view"}')
+                ->and(DB::table('audit_events')->count())->toBe(1);
         });
     });
+
+    it('accepts only the keys and types declared by the action schema', function (): void {
+        $this->ab->inA(function (): void {
+            $record = fn (AuditAction $action, array $meta) => fn () => app(RecordAuditEvent::class)($action, $this->couple, meta: $meta);
+
+            // Texte libre, liste, synonymes, homoglyphe cyrillique (clé et valeur) : refusés.
+            expect($record(AuditAction::GrantAdded, ['note' => 'allergie arachides']))->toThrow(InvalidArgumentException::class)
+                ->and($record(AuditAction::GrantAdded, ['changes' => ['allergies', 'arachides']]))->toThrow(InvalidArgumentException::class)
+                ->and($record(AuditAction::GrantAdded, ['arachide' => true]))->toThrow(InvalidArgumentException::class)
+                ->and($record(AuditAction::GrantAdded, ['lactose' => 1]))->toThrow(InvalidArgumentException::class)
+                ->and($record(AuditAction::GrantAdded, ['pregnant' => true]))->toThrow(InvalidArgumentException::class)
+                ->and($record(AuditAction::GrantAdded, ["\u{0430}llergies" => 'x']))->toThrow(InvalidArgumentException::class)
+                ->and($record(AuditAction::GrantAdded, ['permission' => 'allergie arachides']))->toThrow(InvalidArgumentException::class)
+                ->and($record(AuditAction::GrantRefused, ['rule' => 'allergie arachides']))->toThrow(InvalidArgumentException::class)
+                ->and($record(AuditAction::GrantRefused, ['rule' => ['not_held']]))->toThrow(InvalidArgumentException::class)
+                ->and($record(AuditAction::GroupMemberAdded, ['person_id' => 'arachides']))->toThrow(InvalidArgumentException::class)
+                ->and($record(AuditAction::GroupMemberRefused, ['permission' => Permission::BudgetView]))->toThrow(InvalidArgumentException::class);
+
+            expect(DB::table('audit_events')->count())->toBe(0);
+        });
+    });
+
+    it('declares a schema for every action', function (AuditAction $action): void {
+        expect($action->metaSchema())->toBeArray();
+    })->with(AuditAction::cases());
 
     it('needs a wedding context', function (): void {
         expect(fn () => app(RecordAuditEvent::class)(AuditAction::GrantAdded, $this->couple))->toThrow(MissingWeddingContext::class);
@@ -118,6 +143,43 @@ describe('RecordAuditEvent', function (): void {
             })->toThrow(LogicException::class)
                 ->and(fn () => $event->delete())->toThrow(LogicException::class);
         });
+    });
+
+    it('is append-only for mass writes too', function (): void {
+        $this->ab->inA(function (): void {
+            app(RecordAuditEvent::class)(AuditAction::GrantAdded, $this->couple);
+
+            foreach ([
+                fn () => AuditEvent::query()->update(['by_platform_admin' => true]),
+                fn () => AuditEvent::query()->delete(),
+                fn () => AuditEvent::query()->forceDelete(),
+                fn () => AuditEvent::query()->increment('id'),
+                fn () => AuditEvent::query()->decrement('id'),
+                fn () => AuditEvent::query()->touch(),
+                fn () => AuditEvent::query()->upsert([['id' => 'x']], ['id']),
+                fn () => AuditEvent::query()->insertOrIgnore([['id' => 'x']]),
+                fn () => AuditEvent::query()->updateOrInsert(['id' => 'x'], []),
+                fn () => AuditEvent::query()->truncate(),
+                fn () => AuditEvent::query()->where('action', 'grant.added')->delete(),
+                fn () => AuditEvent::destroy(AuditEvent::query()->value('id')),
+            ] as $attack) {
+                expect($attack)->toThrow(LogicException::class);
+            }
+
+            expect(AuditEvent::query()->count())->toBe(1)
+                ->and(AuditEvent::query()->where('by_platform_admin', true)->count())->toBe(0);
+        });
+    });
+
+    it('purges only through the dedicated method, in the wedding of the context', function (): void {
+        $this->ab->inB(fn () => app(RecordAuditEvent::class)(AuditAction::GrantAdded, null));
+        $this->ab->inA(function (): void {
+            app(RecordAuditEvent::class)(AuditAction::GrantAdded, $this->couple);
+
+            expect(AuditEvent::query()->purgeOlderThan(now()->subDay()))->toBe(0)
+                ->and(AuditEvent::query()->purgeOlderThan(now()->addDay()))->toBe(1);
+        });
+        expect($this->ab->inB(fn () => AuditEvent::query()->count()))->toBe(1);
     });
 });
 
@@ -242,13 +304,13 @@ describe('reading the log', function (): void {
 
     it('lists the newest first, as DTOs', function (): void {
         $this->ab->inA(function (): void {
-            app(RecordAuditEvent::class)(AuditAction::GrantAdded, $this->couple, meta: ['n' => 1]);
+            app(RecordAuditEvent::class)(AuditAction::GrantAdded, $this->couple, meta: ['permission' => Permission::BudgetView]);
             $this->travel(1)->seconds();
-            app(RecordAuditEvent::class)(AuditAction::GrantRefused, $this->couple, meta: ['n' => 2]);
+            app(RecordAuditEvent::class)(AuditAction::GrantRefused, $this->couple, meta: ['rule' => 'own_rights']);
 
             $list = app(ListAuditEvents::class)($this->couple);
 
-            expect(collect($list)->pluck('meta.n')->all())->toBe([2, 1])
+            expect(collect($list)->pluck('meta.rule')->all())->toBe(['own_rights', null])
                 ->and($list[0]->action)->toBe(AuditAction::GrantRefused);
         });
     });
@@ -257,7 +319,7 @@ describe('reading the log', function (): void {
 describe('isolation A/B', function (): void {
     beforeEach(function (): void {
         $this->ab->seed(function (string $label): AuditEvent {
-            app(RecordAuditEvent::class)(AuditAction::GrantAdded, null, meta: ['note' => $label]);
+            app(RecordAuditEvent::class)(AuditAction::GrantRefused, null, meta: ['rule' => 'own_rights']);
 
             return AuditEvent::query()->sole();
         });
@@ -277,6 +339,8 @@ describe('isolation A/B', function (): void {
             $victim->save();
         }, LogicException::class);
         $this->ab->assertBlocked(fn (TenantAB $ab) => $ab->victims()[0]->delete(), LogicException::class);
+        $this->ab->assertBlocked(fn () => AuditEvent::query()->update(['by_platform_admin' => true, 'action' => 'grant.removed']), LogicException::class);
+        $this->ab->assertBlocked(fn () => AuditEvent::query()->delete(), LogicException::class);
     });
 
     it('writes only in the wedding of the context', function (): void {

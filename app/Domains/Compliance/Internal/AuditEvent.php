@@ -7,6 +7,7 @@ namespace App\Domains\Compliance\Internal;
 use App\Domains\Compliance\Public\AuditAction;
 use App\Support\Tenancy\BelongsToWedding;
 use Carbon\CarbonInterface;
+use Illuminate\Database\Eloquent\Attributes\UseEloquentBuilder;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\MorphTo;
@@ -14,7 +15,7 @@ use LogicException;
 
 /**
  * Événement du journal d'audit d'un mariage (S12). Table de mariage ordinaire (trait, scope, contexte). **Ajout seul** :
- * une ligne écrite ne se modifie ni ne se supprime par le modèle. Aucun attribut assignable en masse : seule l'Action
+ * une ligne écrite ne se modifie ni ne se supprime, ni par le modèle ni par une requête de masse (`AuditEventBuilder`). Aucun attribut assignable en masse : seule l'Action
  * `RecordAuditEvent` écrit, après avoir retiré toute donnée de santé de `meta`. Le sujet est un `morphTo` dont le type est un
  * alias de la table de correspondance (`Relation::enforceMorphMap`, jamais un nom de classe).
  *
@@ -28,6 +29,7 @@ use LogicException;
  * @property array<string, mixed> $meta
  * @property CarbonInterface $created_at
  */
+#[UseEloquentBuilder(AuditEventBuilder::class)]
 final class AuditEvent extends Model
 {
     use BelongsToWedding, HasUuids;
