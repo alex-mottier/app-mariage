@@ -77,7 +77,7 @@ describe('existence oracle (S3)', function (): void {
             ->and($unpublished->getContent())->not->toContain('secret')->not->toContain('Ana');
 
         $headers = fn ($response): array => collect($response->headers->allPreserveCase())
-            ->except(['Date', 'Set-Cookie', 'Content-Length'])->all();
+            ->except(['Date', 'Set-Cookie', 'Content-Length', 'X-RateLimit-Remaining'])->all();
         expect($headers($unpublished))->toBe($headers($unknown));
     });
 

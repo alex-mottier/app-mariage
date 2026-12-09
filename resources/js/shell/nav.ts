@@ -8,7 +8,7 @@ import {
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { dashboard } from '@/routes';
-import { guests, home } from '@/routes/wedding';
+import { events, guests, home } from '@/routes/wedding';
 
 /**
  * Entrées du back-office (ux.md, « Architecture de l'information »). Une entrée sans route n'est PAS affichée (« caché,
@@ -61,10 +61,10 @@ const planned: readonly PlannedEntry[] = [
     {
         key: 'events',
         icon: CalendarDays,
-        href: () => null,
+        href: (slug) => (slug === null ? null : events(slug).url),
         primary: true,
         shortcut: 'e',
-        permission: null,
+        permission: 'events.manage',
     },
     {
         key: 'site',

@@ -159,7 +159,10 @@ return [
     'ulid' => 'Le champ :attribute doit être un ULID valable.',
     'uuid' => 'Le champ :attribute doit être un UUID valable.',
 
-    'custom' => [],
+    'custom' => [
+        'event_date_range' => 'Choisissez une date entre 2000 et 2099.',
+        'event_ends_without_start' => 'Indiquez le début avant de saisir la fin.',
+    ],
 
     'attributes' => [
         'name' => 'nom',

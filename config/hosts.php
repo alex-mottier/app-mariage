@@ -28,6 +28,10 @@ return [
     // Vrai si APP_HOST est renseigné (sinon l'hôte est déduit d'APP_URL, toléré en local seulement).
     'app_explicit' => (bool) env('APP_HOST'),
 
+    // Site invité (tâche 28c, S2) : requêtes par minute et par adresse IP sur tout le groupe invité, 404 compris (limiteur
+    // `guest-site`). La tâche 31b y ajoute une limite plus stricte sur `/i/*`.
+    'guest_rate_limit' => (int) env('GUEST_RATE_LIMIT', 120),
+
     // Slugs réservés et motif de route : source unique App\Support\Hosts\Slug (réutilisée à la création du mariage).
     'reserved_slugs' => Slug::RESERVED,
 

@@ -56,11 +56,27 @@ readonly anchor: App.Domains.Compliance.Public.Data.RetentionAnchor,
 namespace Core {
 namespace Public {
 export type PersonKind = 'adult' | 'child';
+namespace Data {
+export type EventData = {
+id: string,
+name: string,
+venue: string | null,
+address: string | null,
+startsAt: string | null,
+endsAt: string | null,
+rsvpEnabled: boolean,
+mapUrl: string | null,
+};
+export type EventListData = {
+events: App.Domains.Core.Public.Data.EventData[],
+};
+}
 }
 }
 namespace Guests {
 namespace Public {
 namespace Data {
+export type AccessKind = 'opened' | 'preview' | 'answered';
 export type ColumnMapping = {
 firstName: number | null,
 lastName: number | null,

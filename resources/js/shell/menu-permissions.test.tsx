@@ -14,10 +14,9 @@ afterEach(unmount);
 const can = (...granted: string[]) => ({
     can: {
         permissions: Object.fromEntries(
-            ['guests.view', 'guests.edit', 'budget.view'].map((permission) => [
-                permission,
-                granted.includes(permission),
-            ]),
+            ['guests.view', 'guests.edit', 'budget.view', 'events.manage'].map(
+                (permission) => [permission, granted.includes(permission)],
+            ),
         ),
     },
 });
@@ -61,5 +60,39 @@ describe('menu entries and permissions (m36)', () => {
         expect(links(document.querySelector('aside')!)).toContain(
             '/w/lea-marc',
         );
+    });
+
+    it('shows Événements with events.manage, in the sidebar and the bottom bar', () => {
+        setPage('/w/lea-marc', [lea], can('events.manage'));
+        mount(
+            <ShellProvider>
+                <Sidebar />
+                <BottomBar />
+            </ShellProvider>,
+        );
+
+        expect(links(document.querySelector('aside')!)).toContain(
+            '/w/lea-marc/events',
+        );
+        expect(
+            links(document.querySelector('nav[aria-label]:not(aside nav)')!),
+        ).toContain('/w/lea-marc/events');
+    });
+
+    it.each([
+        ['without any permission', can()],
+        ['with other permissions only', can('guests.view', 'budget.view')],
+        ['without the shared can prop', {}],
+    ])('hides Événements %s (hidden, never greyed out)', (_label, extra) => {
+        setPage('/w/lea-marc', [lea], extra);
+        mount(
+            <ShellProvider>
+                <Sidebar />
+                <BottomBar />
+            </ShellProvider>,
+        );
+
+        expect(document.body.innerHTML).not.toContain('/events');
+        expect(document.body.textContent).not.toContain('Événements');
     });
 });

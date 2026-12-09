@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Domains\Core\Internal\Wedding;
 use Illuminate\Testing\TestResponse;
 use Symfony\Component\HttpFoundation\Cookie;
 
@@ -11,6 +12,11 @@ use Symfony\Component\HttpFoundation\Cookie;
  * Ces tests tournent en HTTP simple côté Laravel (aucun navigateur) : l'attribut Secure est donc posé par la
  * configuration et non déduit de la requête ; on le vérifie aussi sur une requête HTTP, pour le prouver.
  */
+
+beforeEach(function (): void {
+    // Un slug inconnu répond 404 sans session (28c) : le site invité sondé doit exister et être publié.
+    Wedding::factory()->published()->create(['slug' => 'demo']);
+});
 
 /**
  * URL d'une page du groupe d'hôtes demandé (appelé dans le test : la configuration n'existe pas avant).
