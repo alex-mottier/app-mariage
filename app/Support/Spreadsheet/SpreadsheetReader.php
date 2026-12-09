@@ -17,8 +17,8 @@ use ZipArchive;
  *
  * - taille du contenu bornée avant tout ; le format se déduit du contenu (signature zip), jamais du nom ni du type annoncé ;
  * - XLSX : l'archive est inspectée par son répertoire central (nombre d'entrées, taille décompressée totale, taux de
- *   compression par entrée : bombe zip) puis chaque partie est cherchée pour une déclaration `DOCTYPE`/`ENTITY` (XXE) dans ses
- *   premiers octets seulement (UTF-16 compris) ; PhpSpreadsheet refuse en plus les entités de son côté ;
+ *   compression par entrée : bombe zip) puis chaque partie est cherchée pour une déclaration `DOCTYPE`/`ENTITY` (XXE) sur toute sa
+ *   longueur, lue en flux par morceaux et bornée par la taille déclarée (UTF-16 compris) ; PhpSpreadsheet refuse en plus les entités de son côté ;
  * - la lecture ne charge que les lignes et colonnes permises (filtre de lecture), sans évaluer de formule : une formule est
  *   lue comme son texte (`=…`), que l'appelant refuse ;
  * - les cellules sont nettoyées : caractères de contrôle retirés, retours à la ligne et tabulations aplatis, espaces rognés (une
@@ -32,8 +32,11 @@ final readonly class SpreadsheetReader
     /** Au-delà de cette taille décompressée, une entrée est soumise au taux de compression maximal (les petites parties XML se compressent bien). */
     private const int RATIO_THRESHOLD_BYTES = 65_536;
 
-    /** Octets lus au début de chaque partie de l'archive pour y chercher une déclaration `DOCTYPE`/`ENTITY`. */
-    private const int XML_PROLOGUE_BYTES = 8192;
+    /** Taille des morceaux lus pour chercher une déclaration `DOCTYPE`/`ENTITY` dans chaque partie de l'archive. */
+    private const int XML_SCAN_CHUNK_BYTES = 65_536;
+
+    /** Fin du morceau précédent gardée en tête du suivant (UTF-16 compris) : une déclaration à cheval sur deux morceaux est vue. */
+    private const int XML_SCAN_OVERLAP_BYTES = 32;
 
     public function __invoke(string $content, SpreadsheetLimits $limits): SpreadsheetData
     {
@@ -43,7 +46,7 @@ final readonly class SpreadsheetReader
 
         $format = SpreadsheetFormat::detect($content) ?? throw UnreadableSpreadsheet::because(UnreadableSpreadsheet::UNSUPPORTED);
 
-        $rows = $format === SpreadsheetFormat::Xlsx ? $this->xlsxRows($content, $limits) : $this->csvRows($content);
+        $rows = $format === SpreadsheetFormat::Xlsx ? $this->xlsxRows($content, $limits) : $this->csvRows($content, $limits);
         $rows = $this->trimmed($rows);
 
         if ($rows === []) {
@@ -64,7 +67,7 @@ final readonly class SpreadsheetReader
     /**
      * @return list<list<string>>
      */
-    private function csvRows(string $content): array
+    private function csvRows(string $content, SpreadsheetLimits $limits): array
     {
         if (str_starts_with($content, "\xEF\xBB\xBF")) {
             $content = substr($content, 3);
@@ -87,6 +90,15 @@ final readonly class SpreadsheetReader
             $rows = [];
 
             while (($record = fgetcsv($stream, null, $separator, '"', '')) !== false) {
+                // Lignes vides comprises : une ligne de trop suffit à refuser, sans lire (ni garder) le reste du fichier.
+                if (count($rows) > $limits->maxRows) {
+                    throw UnreadableSpreadsheet::because(UnreadableSpreadsheet::TOO_MANY_ROWS);
+                }
+
+                if (count($record) > $limits->maxColumns) {
+                    throw UnreadableSpreadsheet::because(UnreadableSpreadsheet::TOO_MANY_COLUMNS);
+                }
+
                 $rows[] = array_map(fn (?string $cell): string => $this->clean($cell ?? ''), $record);
             }
 
@@ -196,13 +208,30 @@ final readonly class SpreadsheetReader
             return false;
         }
 
-        $head = (string) fread($stream, self::XML_PROLOGUE_BYTES);
-        fclose($stream);
+        $carry = '';
 
-        // Les NUL retirés, un XML en UTF-16 (BE ou LE) se lit comme de l'ASCII.
-        $head = str_replace("\0", '', $head);
+        try {
+            while (! feof($stream)) {
+                $chunk = fread($stream, self::XML_SCAN_CHUNK_BYTES);
 
-        return preg_match('/<!(DOCTYPE|ENTITY)/i', $head) === 1;
+                if ($chunk === false || $chunk === '') {
+                    break;
+                }
+
+                // Les NUL retirés, un XML en UTF-16 (BE ou LE) se lit comme de l'ASCII.
+                $text = str_replace("\0", '', $carry.$chunk);
+
+                if (preg_match('/<!(DOCTYPE|ENTITY)/i', $text) === 1) {
+                    return true;
+                }
+
+                $carry = substr($carry.$chunk, -self::XML_SCAN_OVERLAP_BYTES);
+            }
+        } finally {
+            fclose($stream);
+        }
+
+        return false;
     }
 
     /**
@@ -229,6 +258,8 @@ final readonly class SpreadsheetReader
 
         try {
             $table = $spreadsheet->getActiveSheet()->toArray(null, false, false, false);
+        } catch (Throwable) {
+            throw UnreadableSpreadsheet::because(UnreadableSpreadsheet::UNREADABLE);
         } finally {
             $spreadsheet->disconnectWorksheets();
         }

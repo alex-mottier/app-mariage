@@ -67,6 +67,28 @@ describe('csv', function (): void {
     });
 });
 
+describe('csv bombs (A1)', function (): void {
+    it('refuses a 2 MB file of empty lines as too many rows, without exhausting memory', function (): void {
+        memory_reset_peak_usage();
+        $before = memory_get_peak_usage();
+
+        expect(refusalOf(str_repeat("a\n", 1_000_000)))->toBe(UnreadableSpreadsheet::TOO_MANY_ROWS)
+            ->and(refusalOf(str_repeat("\n", 2_000_000)))->toBe(UnreadableSpreadsheet::TOO_MANY_ROWS)
+            ->and(memory_get_peak_usage() - $before)->toBeLessThan(64 * 1024 * 1024);
+    });
+
+    it('refuses a row wider than the column limit as soon as it is read', function (): void {
+        $wide = "a;b\n".str_repeat(';', 40)."\n";
+
+        expect(refusalOf($wide))->toBe(UnreadableSpreadsheet::TOO_MANY_COLUMNS)
+            ->and(refusalOf(str_repeat(',', 2_000_000)))->toBe(UnreadableSpreadsheet::TOO_MANY_COLUMNS);
+    });
+
+    it('applies the same limits to pasted text of that size', function (): void {
+        expect(refusalOf(str_repeat("\t\n", 5000)))->toBe(UnreadableSpreadsheet::TOO_MANY_ROWS);
+    });
+});
+
 describe('xlsx', function (): void {
     it('reads the first sheet as text, numbers included', function (): void {
         $xlsx = Fixtures::xlsx([['Prénom', 'Téléphone'], ['Marie', 41791234567]]);
@@ -143,6 +165,14 @@ describe('booby-trapped files', function (): void {
 
         expect(refusalOf($trapped))->toBe(UnreadableSpreadsheet::UNSAFE_XML);
     });
+
+    it('finds a DOCTYPE declared after the first 8 KB of any part', function (string $part): void {
+        $valid = Fixtures::xlsx([['Prénom'], ['Marie']]);
+        $xml = Fixtures::part($valid, $part);
+        $trapped = (string) preg_replace('/(<\?xml[^>]*\?>)/', '$1<!-- '.str_repeat('x', 20_000).' --><!DOCTYPE x [<!ENTITY y "z">]>', $xml, 1);
+
+        expect(refusalOf(Fixtures::xlsxWithPart($valid, $part, $trapped)))->toBe(UnreadableSpreadsheet::UNSAFE_XML);
+    })->with(['xl/worksheets/sheet1.xml', '[Content_Types].xml']);
 
     it('rejects a corrupted archive cleanly', function (): void {
         expect(refusalOf("PK\x03\x04garbage that is not a zip"))->toBe(UnreadableSpreadsheet::UNREADABLE);
