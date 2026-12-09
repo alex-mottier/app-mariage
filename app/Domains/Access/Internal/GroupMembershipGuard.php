@@ -16,6 +16,8 @@ use App\Models\User;
  *
  * - l'acteur a `guests.edit` ;
  * - l'acteur ne touche jamais à son propre rattachement (sa personne), même pour un groupe sans grant ;
+ * - un groupe porteur de grants exige en plus `team.manage`, comme `GrantPermission` (m64) : ajouter ou retirer revient
+ *   à accorder ou ôter ces droits. Un groupe sans grant reste géré avec `guests.edit` seul ;
  * - le groupe ne porte que des permissions que l'acteur a lui-même (ajouter donne ces droits, retirer les ôte).
  *
  * Chaque refus est journalisé avant d'être levé, avec la règle seulement : jamais la personne ni le groupe visés (m37).
@@ -48,7 +50,15 @@ final readonly class GroupMembershipGuard
             throw GrantRefused::ownRights();
         }
 
-        foreach (Grant::query()->where('group_id', $group->getKey())->get() as $grant) {
+        $grants = Grant::query()->where('group_id', $group->getKey())->get();
+
+        if ($grants->isNotEmpty() && ! $held->has(Permission::TeamManage)) {
+            $this->refuse($actor, 'not_allowed');
+
+            throw GrantRefused::notAllowed();
+        }
+
+        foreach ($grants as $grant) {
             // Une permission hors catalogue n'est jamais accordée (résolveur) : elle ne bloque pas l'opération.
             $carried = Permission::tryFrom($grant->permissionValue());
 
