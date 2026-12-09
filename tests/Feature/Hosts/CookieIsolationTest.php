@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Domains\Core\Internal\Wedding;
 use Illuminate\Testing\TestResponse;
 use Symfony\Component\HttpFoundation\Cookie;
 use Tests\Support\BrowserCookieJar;
@@ -13,6 +14,12 @@ use Tests\Support\BrowserCookieJar;
  * Un « navigateur » (BrowserCookieJar, règles RFC 6265bis) rejoue les Set-Cookie RÉELS de l'application sur les
  * vrais noms d'hôtes de la configuration. Complété, sur la pile Docker, par scripts/check-cookie-isolation.sh.
  */
+
+beforeEach(function (): void {
+    // Un slug inconnu répond 404 sans session (28c) : les deux sites invités sondés existent et sont publiés.
+    Wedding::factory()->published()->create(['slug' => 'demo']);
+    Wedding::factory()->published()->create(['slug' => 'autre']);
+});
 
 /**
  * Une navigation : envoie à $url les cookies que le navigateur enverrait, range ceux reçus en réponse.

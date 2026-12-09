@@ -11,6 +11,7 @@ use App\Http\Middleware\RecordWeddingOpened;
 use App\Http\Middleware\ResolveBackOfficeWedding;
 use App\Http\Middleware\ResolveGuestWedding;
 use App\Http\Middleware\StartHostBoundSession;
+use App\Http\Middleware\ThrottleGuestSite;
 use Illuminate\Contracts\Auth\Middleware\AuthenticatesRequests;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
@@ -41,7 +42,7 @@ return Application::configure(basePath: dirname(__DIR__))
             if (is_string($guestDomain = config('hosts.guest_domain'))) {
                 // `wedding.guest` : le sous-domaine fixe le mariage courant de toute route invité (S5).
                 // Jamais mis en cache non plus (S8) : les pages deviennent personnalisées (invité reconnu, tâche 31).
-                Route::middleware(['web', 'wedding.guest', NoStoreResponses::class])
+                Route::middleware([ThrottleGuestSite::class, 'wedding.guest', 'web', NoStoreResponses::class])
                     ->domain('{slug}.'.$guestDomain)
                     ->where(['slug' => config()->string('hosts.slug_pattern')])
                     ->group(base_path('routes/guest.php'));
@@ -66,7 +67,10 @@ return Application::configure(basePath: dirname(__DIR__))
         // Garde d'environnement avant l'authentification : une route de développement répond 404, jamais une redirection.
         $middleware->prependToPriorityList(before: AuthenticatesRequests::class, prepend: EnsureLocalEnvironment::class);
         $middleware->prependToPriorityList(before: SubstituteBindings::class, prepend: ResolveBackOfficeWedding::class);
-        $middleware->prependToPriorityList(before: SubstituteBindings::class, prepend: ResolveGuestWedding::class);
+        // Site invité (28c) : limite de débit puis contexte de mariage AVANT la session, pour qu'un 404 (slug inconnu ou non
+        // publié) ne démarre ni n'écrive aucune session. Le contexte n'a pas besoin de la session ; un 404 lève avant elle.
+        $middleware->prependToPriorityList(before: StartSession::class, prepend: ResolveGuestWedding::class);
+        $middleware->prependToPriorityList(before: ResolveGuestWedding::class, prepend: ThrottleGuestSite::class);
 
         $middleware->encryptCookies(except: ['appearance']);
 
