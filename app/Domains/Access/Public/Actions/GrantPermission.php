@@ -24,7 +24,8 @@ use App\Models\User;
  * - on ne modifie jamais ses propres droits : ni sa personne, ni un groupe dont on fait partie.
  *
  * La personne ou le groupe est cherché dans le mariage du contexte (un id d'un autre mariage est introuvable). Idempotent.
- * Cette Action ne décide pas qui peut ouvrir l'écran d'équipe : c'est la Policy de la route (`team.manage`, tâche 55).
+ * Il faut `team.manage` (vérifié ici, défense en profondeur, m34 : l'API mobile réutilisera l'Action) ; la Policy de la
+ * route d'équipe (tâche 55) décide en plus qui ouvre l'écran.
  *
  * Journal d'audit (S12, tâche 21) : l'octroi est journalisé (qui, quelle permission, quel sujet), et chaque refus aussi
  * (qui, quelle règle, quelle permission demandée), sans aucune donnée de la cible dans `meta`.
@@ -37,6 +38,12 @@ final readonly class GrantPermission
     {
         if (($personId === null) === ($groupId === null)) {
             throw new \InvalidArgumentException('Grant to exactly one subject: a person or a group.');
+        }
+
+        if (! $this->resolver->for($actor)->has(Permission::TeamManage)) {
+            $this->refuse($actor, $permission, 'not_allowed');
+
+            throw GrantRefused::notAllowed();
         }
 
         if (! $this->resolver->for($actor)->has($permission)) {

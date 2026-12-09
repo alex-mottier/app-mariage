@@ -257,7 +257,7 @@ describe('sensitive Actions feed the log', function (): void {
 
             expect($event->action)->toBe(AuditAction::GrantRefused)
                 ->and($event->actor_user_id)->toBe((string) $this->coOrganizer->getKey())
-                ->and($event->meta)->toBe(['rule' => 'not_held', 'permission' => 'budget.view'])
+                ->and($event->meta)->toBe(['rule' => 'not_allowed', 'permission' => 'budget.view'])
                 ->and($event->subject_type)->toBeNull()
                 ->and($event->subject_id)->toBeNull()
                 ->and(rawMetaOfAllEvents())->not->toContain($this->target->id)
