@@ -1,9 +1,8 @@
 import { Head, Link, router, usePage } from '@inertiajs/react';
 import { Plus } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { lazy, Suspense, useMemo, useState } from 'react';
 import { buttonVariants } from '@/components/ui/button';
 import { GuestFilters } from '@/guests/guest-filters';
-import { SelectionBar } from '@/guests/group-actions';
 import { HouseholdsTable, PeopleTable } from '@/guests/guest-table';
 import { queryParams, type GuestQuery } from '@/guests/filters';
 import {
@@ -18,6 +17,13 @@ import { t } from '@/guests/t';
 import { guests as guestsRoute } from '@/routes/wedding';
 import { withPanel } from '@/shell/panel';
 import { currentWeddingSlug } from '@/shell/wedding-switcher';
+
+// Barre et dialogue à la demande : ils ne pèsent sur la page qu'une fois une ligne cochée (budget de poids de l'entrée).
+const SelectionBar = lazy(() =>
+    import('@/guests/group-actions').then((module) => ({
+        default: module.SelectionBar,
+    })),
+);
 
 type GuestsProps = {
     guests: App.Domains.Guests.Public.Data.GuestListData;
@@ -142,13 +148,15 @@ export default function WeddingGuests() {
                             />
                         )}
                         {selection && selected.size > 0 && (
-                            <SelectionBar
-                                slug={slug}
-                                groups={guests.groupOptions}
-                                personIds={personIds(selected, shownIds)}
-                                onDone={() => setPicked(emptySelection)}
-                                onClear={() => setPicked(emptySelection)}
-                            />
+                            <Suspense fallback={null}>
+                                <SelectionBar
+                                    slug={slug}
+                                    groups={guests.groupOptions}
+                                    personIds={personIds(selected, shownIds)}
+                                    onDone={() => setPicked(emptySelection)}
+                                    onClear={() => setPicked(emptySelection)}
+                                />
+                            </Suspense>
                         )}
                     </>
                 )}
