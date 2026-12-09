@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Domains\Access\Internal\InvitationLinkIndex;
 use App\Domains\Access\Internal\MembershipIndex;
 use App\Models\User;
 use Database\Factories\WeddingFactory;
@@ -18,6 +19,7 @@ use Tests\Support\WeddingModelCoverage;
 
 const COVERAGE_ALLOWLIST = [
     MembershipIndex::class => 'index des appartenances d\'un compte, en lecture seule (requête de base RootQueryBuilder : un compte désigné, aucune écriture) ; Membership porte le trait',
+    InvitationLinkIndex::class => 'index des liens d\'invitation, en lecture seule (requête de base RootQueryBuilder : une empreinte de jeton désignée, aucune écriture) ; InvitationLink porte le trait',
 ];
 
 it('has no model of app/ on a wedding table without BelongsToWedding', function (): void {

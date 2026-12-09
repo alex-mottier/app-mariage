@@ -13,7 +13,11 @@ const router = vi.hoisted(() => ({
 vi.mock('@inertiajs/react', async () => {
     const support = await import('@/shell/test-support');
 
-    return { ...support.inertiaMock, router };
+    return {
+        ...support.inertiaMock,
+        router,
+        useHttp: () => ({ post: vi.fn(), processing: false }),
+    };
 });
 
 afterEach(async () => {

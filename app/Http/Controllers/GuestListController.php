@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Controllers;
 
 use App\Domains\Access\Public\Permission;
+use App\Domains\Access\Public\Queries\ShowInvitationLink;
 use App\Domains\Guests\Public\Queries\ListGuests;
 use App\Domains\Guests\Public\Queries\ShowHousehold;
 use App\Http\Requests\ListGuestsRequest;
@@ -21,14 +22,17 @@ use Inertia\Response;
  */
 final class GuestListController extends Controller
 {
-    public function __invoke(ListGuestsRequest $request, ListGuests $guests, ShowHousehold $household): Response
+    public function __invoke(ListGuestsRequest $request, ListGuests $guests, ShowHousehold $household, ShowInvitationLink $invitationLink): Response
     {
         $householdId = $request->panelHouseholdId();
+        $canEdit = $request->user()?->can(Permission::GuestsEdit->value) === true;
 
         return Inertia::render('wedding/guests', [
             'guests' => $guests($request->view(), $request->household(), $request->group()),
             'household' => $householdId === null ? null : ($household($householdId) ?? abort(404)),
-            'canEdit' => $request->user()?->can(Permission::GuestsEdit->value) === true,
+            'canEdit' => $canEdit,
+            // État du lien (jamais le jeton, S2) : seulement pour qui peut le gérer et seulement quand la fiche est ouverte (S8).
+            'invitationLink' => $householdId !== null && $canEdit ? $invitationLink($householdId) : null,
         ]);
     }
 }

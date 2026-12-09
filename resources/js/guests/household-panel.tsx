@@ -34,6 +34,10 @@ import {
     type HouseholdFields,
     type MemberFields,
 } from '@/guests/household-form';
+import {
+    CopyInvitationLinkButton,
+    InvitationLinkSection,
+} from '@/guests/invitation-link';
 import { t } from '@/guests/t';
 import { destroy, store, update } from '@/routes/wedding/households';
 import { currentWeddingSlug } from '@/shell/wedding-switcher';
@@ -75,7 +79,12 @@ export function HouseholdPanel({ id }: { id: string | null }) {
     }
 
     return canEdit ? (
-        <HouseholdForm key={id ?? 'new'} household={household} />
+        <div className="space-y-6">
+            <HouseholdForm key={id ?? 'new'} household={household} />
+            {household !== null && (
+                <InvitationLinkSection householdId={household.id} />
+            )}
+        </div>
     ) : (
         household && <HouseholdReadOnly household={household} />
     );
@@ -527,6 +536,9 @@ export function HouseholdPanelFooter({ id }: { id: string | null }) {
                         </DialogFooter>
                     </DialogContent>
                 </Dialog>
+            )}
+            {household !== null && (
+                <CopyInvitationLinkButton householdId={household.id} />
             )}
             <Button type="submit" form={FORM_ID}>
                 {household === null ? t('guests.create') : t('guests.save')}
