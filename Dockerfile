@@ -75,6 +75,10 @@ RUN composer dump-autoload --no-dev --optimize --no-scripts \
 # Le code est monté depuis l'hôte (compose.override.yaml) ; vendor et node_modules vivent dans des volumes.
 FROM tools AS dev
 ENV APP_ENV=local PHP_OPCACHE_VALIDATE_TIMESTAMPS=1
+# `sockets` : exigée par pestphp/pest-plugin-browser (dépendance de dev, tâche 24c) ; jamais dans l'image prod.
+USER root
+RUN install-php-extensions sockets
+USER www-data
 COPY --chown=www-data composer.json composer.lock package.json pnpm-lock.yaml pnpm-workspace.yaml .npmrc ./
 RUN composer install --no-scripts --no-autoloader --no-interaction --prefer-dist \
     && pnpm install --frozen-lockfile
