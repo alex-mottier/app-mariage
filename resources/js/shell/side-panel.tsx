@@ -7,7 +7,7 @@ import { panels } from '@/shell/panels';
 
 /**
  * Fiche en colonne à droite (400 px), ouverte et fermée par l'URL (`?panel=`) : en-tête avec titre, pied d'actions de la
- * fiche, glissement de 200 ms (un fondu seul en mouvement réduit) ; plein écran sur mobile. À l'ouverture, le focus va
+ * fiche, glissement de 200 ms (un fondu seul en mouvement réduit) ; sur mobile, feuille du bas (85 % de la hauteur au plus, voile, contenu qui défile). À l'ouverture, le focus va
  * au titre ; Échap ou le bouton referment (navigation Inertia sans perdre le défilement, historique remplacé) et le
  * focus revient à l'élément d'où l'on venait, la ligne d'origine.
  */
@@ -79,46 +79,63 @@ export function SidePanel() {
             : definition.title(panel.id);
 
     return (
-        <aside
-            aria-labelledby={titleId}
-            className="fixed inset-0 z-40 flex animate-in flex-col overflow-hidden bg-background duration-200 fade-in-0 slide-in-from-right-8 md:static md:inset-auto md:z-auto md:w-[25rem] md:shrink-0 md:border-l md:border-border"
-            data-test="side-panel"
-        >
-            <header className="flex h-14 shrink-0 items-center gap-2 border-b border-border pr-2 pl-4">
-                <h2
-                    id={titleId}
-                    ref={titleRef}
-                    tabIndex={-1}
-                    className="min-w-0 flex-1 truncate font-display text-base font-semibold outline-none"
-                >
-                    {title}
-                </h2>
-                <Link
-                    ref={closeRef}
-                    href={closeUrl}
-                    preserveScroll
-                    preserveState
-                    replace
-                    aria-label={t('shell.panel.close')}
-                    className="inline-flex size-11 items-center justify-center rounded-md hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background focus-visible:outline-none"
-                >
-                    <X className="size-5" aria-hidden="true" />
-                </Link>
-            </header>
-            <div className="min-h-0 flex-1 overflow-y-auto p-4">
-                {Content === null ? (
-                    <p className="text-sm text-muted-foreground">
-                        {t('shell.panel.unknown')}
-                    </p>
-                ) : (
-                    <Content id={panel.id} />
+        <>
+            {/* Mobile : voile derrière la feuille du bas ; toucher le voile referme (aucun focus clavier : Échap et le bouton suffisent). */}
+            <Link
+                href={closeUrl}
+                preserveScroll
+                preserveState
+                replace
+                tabIndex={-1}
+                aria-hidden="true"
+                data-test="side-panel-scrim"
+                className="fixed inset-0 z-40 animate-in bg-foreground/40 duration-200 fade-in-0 md:hidden"
+            />
+            <aside
+                aria-labelledby={titleId}
+                className="fixed inset-x-0 bottom-0 z-50 flex max-h-[85svh] animate-in flex-col overflow-hidden rounded-t-[var(--radius-float)] border-t border-border bg-background shadow-float duration-200 slide-in-from-bottom-8 motion-reduce:slide-in-from-bottom-0 md:static md:inset-auto md:z-auto md:max-h-none md:w-[25rem] md:shrink-0 md:rounded-none md:border-t-0 md:border-l md:shadow-none md:slide-in-from-right-8"
+                data-test="side-panel"
+            >
+                <div
+                    aria-hidden="true"
+                    className="mx-auto mt-2 h-1 w-9 shrink-0 rounded-full bg-border md:hidden"
+                />
+                <header className="flex h-14 shrink-0 items-center gap-2 border-b border-border pr-2 pl-4">
+                    <h2
+                        id={titleId}
+                        ref={titleRef}
+                        tabIndex={-1}
+                        className="min-w-0 flex-1 truncate font-display text-base font-semibold outline-none"
+                    >
+                        {title}
+                    </h2>
+                    <Link
+                        ref={closeRef}
+                        href={closeUrl}
+                        preserveScroll
+                        preserveState
+                        replace
+                        aria-label={t('shell.panel.close')}
+                        className="inline-flex size-11 items-center justify-center rounded-md hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background focus-visible:outline-none"
+                    >
+                        <X className="size-5" aria-hidden="true" />
+                    </Link>
+                </header>
+                <div className="min-h-0 flex-1 overflow-y-auto p-4">
+                    {Content === null ? (
+                        <p className="text-sm text-muted-foreground">
+                            {t('shell.panel.unknown')}
+                        </p>
+                    ) : (
+                        <Content id={panel.id} />
+                    )}
+                </div>
+                {Footer !== null && (
+                    <footer className="flex shrink-0 items-center justify-end gap-2 border-t border-border p-3">
+                        <Footer id={panel.id} />
+                    </footer>
                 )}
-            </div>
-            {Footer !== null && (
-                <footer className="flex shrink-0 items-center justify-end gap-2 border-t border-border p-3">
-                    <Footer id={panel.id} />
-                </footer>
-            )}
-        </aside>
+            </aside>
+        </>
     );
 }

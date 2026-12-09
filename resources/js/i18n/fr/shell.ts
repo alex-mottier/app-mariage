@@ -1,6 +1,8 @@
 /** Textes de la coquille du back-office (tâche 12 puis 18d : Carnet, lanceur « Mes mariages », ⌘K). */
 export const shell = {
     'shell.nav.label': 'Navigation principale',
+    'shell.sidebar.label': 'Barre latérale',
+    'shell.breadcrumb.label': 'Fil d’Ariane',
     'shell.nav.home': 'Accueil',
     'shell.nav.guests': 'Invités',
     'shell.nav.events': 'Événements',

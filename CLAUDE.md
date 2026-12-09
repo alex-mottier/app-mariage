@@ -28,6 +28,7 @@ php artisan octane:start --server=frankenphp   # serveur worker (binaire ./frank
 pnpm dev / pnpm build                  # Vite
 composer test                          # Pint (check) + Larastan niveau 9 + Pest (suites Unit, Arch, Feature)
 composer lint                          # Pint (corrige)
+composer test:browser                  # tests navigateur (Pest + Chromium) : `pnpm build` puis `pnpm exec playwright install chromium-headless-shell` une fois ; hors `composer test`
 composer ci:check                      # tout : pnpm check + types:check + types:fresh + composer test (= make test)
 pnpm check / pnpm check:fix            # Vite+ : oxlint + oxfmt (équivalent d'ESLint + Prettier, ADR 001) puis les tests JS (`vp test run`, `resources/js/**/*.test.ts`)
 pnpm types:check                       # régénère Wayfinder (fichiers ignorés par git) puis tsc --noEmit ; sans build préalable
