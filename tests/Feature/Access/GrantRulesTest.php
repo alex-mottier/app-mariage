@@ -10,6 +10,7 @@ use App\Domains\Access\Public\Actions\GrantPermission;
 use App\Domains\Access\Public\Exceptions\GrantRefused;
 use App\Domains\Access\Public\Permission;
 use App\Domains\Access\Public\Queries\ResolvePermissions;
+use App\Domains\Compliance\Internal\AuditEvent;
 use App\Domains\Core\Internal\Person;
 use App\Models\User;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
@@ -81,6 +82,8 @@ describe('GrantPermission', function (): void {
 
             expect(fn () => app(GrantPermission::class)($this->actor, Permission::BudgetView, personId: $this->targetPerson->id))
                 ->toThrow(GrantRefused::class, 'only grant');
+
+            expect(AuditEvent::query()->sole()->meta)->toBe(['rule' => 'not_held', 'permission' => 'budget.view']);
         });
     });
 
