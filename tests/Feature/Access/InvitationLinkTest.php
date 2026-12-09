@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Domains\Access\Internal\InvitationLink;
 use App\Domains\Access\Internal\InvitationLinkIndex;
+use App\Domains\Access\Internal\InvitationToken;
 use App\Domains\Access\Internal\Membership;
 use App\Domains\Access\Public\Actions\IssueInvitationLink;
 use App\Domains\Access\Public\Actions\RegenerateInvitationLink;
@@ -230,4 +231,15 @@ describe('isolation A/B (S5)', function (): void {
             ->and($resolved?->weddingId)->toBe($this->householdB->wedding_id)
             ->and($resolved?->weddingId)->not->toBe($this->household->wedding_id);
     });
+});
+
+it('does not read or serialize the encrypted token in the cross-wedding index', function (): void {
+    $this->ab->inA(fn () => app(IssueInvitationLink::class)($this->user, $this->household->id));
+    $token = tokenOfUrl($this->ab->inA(fn () => app(RevealInvitationLink::class)($this->household->id)));
+
+    $link = InvitationLinkIndex::query()->where('token_hash', InvitationToken::hash($token))->firstOrFail();
+
+    expect($link->getAttributes())->not->toHaveKey('token_encrypted')
+        ->and(json_encode($link->toArray()))->not->toContain($token)
+        ->and(array_keys($link->getAttributes()))->toEqualCanonicalizing(['id', 'wedding_id', 'household_id', 'token_hash', 'revoked_at']);
 });

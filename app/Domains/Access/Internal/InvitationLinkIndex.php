@@ -6,6 +6,7 @@ namespace App\Domains\Access\Internal;
 
 use App\Support\Tenancy\RootQueryBuilder;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Support\Carbon;
@@ -39,6 +40,16 @@ final class InvitationLinkIndex extends Model
     protected function casts(): array
     {
         return ['revoked_at' => 'datetime'];
+    }
+
+    /**
+     * Seules colonnes lues (portée globale `columns`) : jamais `token_encrypted` (m91), donc jamais dans `toArray()` ni dans un attribut.
+     */
+    public const array COLUMNS = ['id', 'wedding_id', 'household_id', 'token_hash', 'revoked_at'];
+
+    protected static function booted(): void
+    {
+        self::addGlobalScope('columns', static fn (Builder $query): Builder => $query->select(self::COLUMNS));
     }
 
     protected function newBaseQueryBuilder(): QueryBuilder

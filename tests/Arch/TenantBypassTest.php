@@ -94,6 +94,7 @@ const BYPASS_ALLOWLIST = [
     ],
     'app/Domains/Access/Internal/InvitationLinkIndex.php' => [
         'raw' => 'newBaseQueryBuilder() : l\'index des liens d\'invitation est en lecture seule et ne lit que « une empreinte de jeton » (RootQueryBuilder)',
+        'wedding_id' => 'COLUMNS : colonnes lues par l\'index (sans token_encrypted), dont celle du mariage du jeton',
     ],
     'app/Domains/Access/Public/Queries/CanAccessWedding.php' => [
         'wedding_id' => 'lit l\'index des appartenances (lecture seule, un compte) pour répondre à `access-wedding` avant tout contexte',
