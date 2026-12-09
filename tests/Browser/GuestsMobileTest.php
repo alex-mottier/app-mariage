@@ -1,0 +1,109 @@
+<?php
+
+declare(strict_types=1);
+
+use App\Domains\Access\Internal\Membership;
+use App\Domains\Core\Internal\Household;
+use App\Domains\Core\Internal\Person;
+use Tests\Support\Tenancy\TenantAB;
+
+/*
+ * Tâche 24c : la liste des invités dans un vrai navigateur (Chromium sans tête, pest-plugin-browser) à 375 px et sur
+ * ordinateur : lignes empilées sans défilement horizontal, feuille du bas pour le panneau, landmarks nommés.
+ * Lancé par `composer test:browser` et par le job `browser` de la CI ; hors de `php artisan test` (il exige Chromium).
+ */
+
+/** JS : une liste des problèmes de landmarks visibles (vide = bon). */
+const LANDMARK_PROBLEMS = <<<'JS'
+() => {
+    const visible = (el) => el.getClientRects().length > 0 && getComputedStyle(el).visibility !== 'hidden';
+    const named = (el) => {
+        const labelledBy = el.getAttribute('aria-labelledby');
+        const byRef = labelledBy ? (document.getElementById(labelledBy)?.textContent ?? '').trim() : '';
+        return (el.getAttribute('aria-label') ?? '').trim() !== '' || byRef !== '';
+    };
+    const problems = [];
+    const mains = [...document.querySelectorAll('main, [role="main"]')].filter(visible);
+    if (mains.length !== 1) problems.push('main count ' + mains.length);
+    for (const el of document.querySelectorAll('nav, aside')) {
+        if (visible(el) && !named(el)) problems.push('unnamed ' + el.tagName.toLowerCase());
+    }
+    if (document.querySelectorAll('main main, main [role="main"]').length > 0) problems.push('nested main');
+    return problems;
+}
+JS;
+
+beforeEach(function (): void {
+    pest()->browser()->withHost(config('hosts.app'));
+
+    $ab = TenantAB::fresh();
+    $ab->actAsA();
+    $user = Membership::factory()->create()->user;
+    $martin = Household::factory()->create(['name' => 'Famille Martin']);
+    Person::factory()->create(['first_name' => 'Marie', 'last_name' => 'Martin', 'household_id' => $martin->id]);
+    Person::factory()->create(['first_name' => 'Paul', 'last_name' => 'Martin', 'household_id' => $martin->id]);
+    Person::factory()->create(['first_name' => 'Anouk', 'last_name' => 'Zeller', 'household_id' => null]);
+    $ab->actAsA();
+
+    $this->actingAs($user);
+});
+
+it('stacks the guest list at 375 px without sideways scrolling', function (): void {
+    $page = visit('/w/alpha/guests')->on()->mobile()->resize(375, 812);
+
+    $page->assertSee('Marie Martin')
+        ->assertSee('Famille Martin')
+        ->assertNoJavaScriptErrors();
+
+    // Une ligne empilée par personne, cibles d'au moins 44 px, le tableau n'est pas affiché.
+    expect($page->script("() => document.querySelectorAll('[data-test=guest-list] > li').length"))->toBe(3)
+        ->and($page->script("() => Math.min(...[...document.querySelectorAll('[data-test=guest-list] > li')].map((li) => li.getBoundingClientRect().height))"))->toBeGreaterThanOrEqual(44)
+        ->and($page->script("() => document.querySelector('table')?.getClientRects().length ?? 0"))->toBe(0)
+        ->and($page->script('() => document.documentElement.scrollWidth <= window.innerWidth'))->toBeTrue()
+        ->and($page->script('() => window.innerWidth'))->toBe(375);
+});
+
+it('opens the panel as a bottom sheet at 375 px and closes it with Escape', function (): void {
+    $page = visit('/w/alpha/guests?panel=foyer-test')->on()->mobile()->resize(375, 812);
+
+    // Attend la fin du glissement d'ouverture (200 ms) avant de mesurer.
+    $page->assertSee('Panneau introuvable')->wait(0.6);
+
+    $box = $page->script("() => { const r = document.querySelector('[data-test=side-panel]').getBoundingClientRect(); return { left: r.left, right: r.right, top: r.top, bottom: r.bottom, vh: window.innerHeight }; }");
+
+    // Collée en bas, pleine largeur, jamais plus de 85 % de la hauteur : on voit encore la page derrière.
+    expect($box['left'])->toEqual(0)
+        ->and($box['right'])->toEqual(375)
+        ->and($box['bottom'])->toEqual($box['vh'])
+        ->and($box['top'])->toBeGreaterThanOrEqual($box['vh'] * 0.15 - 1)
+        ->and($page->script("() => document.querySelector('[data-test=side-panel-scrim]').getClientRects().length > 0"))->toBeTrue()
+        ->and($page->script("() => document.activeElement === document.querySelector('[data-test=side-panel] h2')"))->toBeTrue();
+
+    $page->keys('[data-test=side-panel] h2', 'Escape')->assertDontSee('Panneau introuvable');
+});
+
+it('names every landmark on the guest page, on a phone and on a desktop', function (): void {
+    $phone = visit('/w/alpha/guests?panel=foyer-test')->on()->mobile()->resize(375, 812);
+    $phone->assertSee('Panneau introuvable');
+
+    expect($phone->script(LANDMARK_PROBLEMS))->toBe([]);
+
+    $desktop = visit('/w/alpha/guests?panel=foyer-test')->on()->desktop()->resize(1280, 800);
+    $desktop->assertSee('Panneau introuvable');
+
+    expect($desktop->script(LANDMARK_PROBLEMS))->toBe([])
+        ->and($desktop->script("() => document.querySelectorAll('nav[aria-label], aside[aria-label], aside[aria-labelledby], main').length"))->toBeGreaterThanOrEqual(4);
+});
+
+it('keeps the table and the side column on a desktop', function (): void {
+    $page = visit('/w/alpha/guests?panel=foyer-test')->on()->desktop()->resize(1280, 800);
+
+    // Attend la fin du glissement d'ouverture (200 ms) avant de mesurer.
+    $page->assertSee('Panneau introuvable')->wait(0.6);
+
+    expect($page->script("() => document.querySelector('table').getClientRects().length > 0"))->toBeTrue()
+        ->and($page->script("() => getComputedStyle(document.querySelector('[data-test=guest-list]')).display"))->toBe('none')
+        ->and($page->script("() => document.querySelector('[data-test=side-panel]').getBoundingClientRect().right"))->toEqual(1280)
+        ->and($page->script("() => document.querySelector('[data-test=side-panel]').getBoundingClientRect().width"))->toEqual(400)
+        ->and($page->script("() => getComputedStyle(document.querySelector('[data-test=side-panel-scrim]')).display"))->toBe('none');
+});

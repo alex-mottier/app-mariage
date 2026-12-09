@@ -19,7 +19,7 @@ use Tests\TestCase;
 
 pest()->extend(TestCase::class)
     ->use(RefreshDatabase::class)
-    ->in('Feature');
+    ->in('Feature', 'Browser');
 
 // Table du modèle de test `Note` (trait BelongsToWedding) : créée dans la transaction de chaque test des dossiers
 // Tenancy, jamais par une migration.

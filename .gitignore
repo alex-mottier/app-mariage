@@ -57,3 +57,7 @@ frankenphp-worker.php
 # Caddyfile versionné de l'environnement Docker (le motif **/caddy ci-dessus vise le binaire d'Octane)
 !/docker/caddy/
 /bootstrap/ssr-test-*
+
+# Captures des tests navigateur (pest-plugin-browser), jamais versionnées
+/tests/Browser/Screenshots/
+/tests/Browser/Traces/

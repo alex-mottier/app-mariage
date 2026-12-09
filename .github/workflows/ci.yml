@@ -163,6 +163,38 @@ jobs:
         if: failure()
         run: docker compose --env-file .env.docker logs --tail=80 postgres s3
 
+  # Tests en vrai navigateur (tâche 24c, pest-plugin-browser + Chromium sans tête). Même zone que `tests` (ils lisent le même code et le front construit) ;
+  # base SQLite en mémoire (phpunit.xml), aucun service : le serveur HTTP du test tourne dans le processus Pest. Pas encore un check requis des rulesets.
+  browser:
+    name: browser
+    needs: changes
+    # Saute le job si sa zone n'a pas changé ; si `changes` échoue, le job tourne (en cas de doute, on lance).
+    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.tests == 'true') }}
+    runs-on: ubuntu-26.04
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+        with:
+          build: 'true'
+      - name: Install Chromium (headless shell, version tied to the pinned playwright package)
+        # Seul le binaire du navigateur est téléchargé, par la CLI de playwright (dépendance épinglée dans pnpm-lock.yaml) ;
+        # aucun script npm n'est autorisé (`allowBuilds` reste vide). `--with-deps` : bibliothèques système du runner (apt).
+        run: pnpm exec playwright install --with-deps chromium-headless-shell
+      - name: Pest browser tests (tests/Browser)
+        run: composer test:browser
+      - name: Screenshots on failure
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: browser-screenshots
+          path: tests/Browser/Screenshots
+          if-no-files-found: ignore
+          retention-days: 3
+
   bundle-budget:
     name: bundle-budget
     needs: changes

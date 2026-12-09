@@ -28,7 +28,10 @@ export function Sidebar() {
     }
 
     return (
-        <aside className="hidden w-64 shrink-0 flex-col border-r border-sidebar-border bg-sidebar text-sidebar-foreground md:sticky md:top-0 md:flex md:h-svh">
+        <aside
+            aria-label={t('shell.sidebar.label')}
+            className="hidden w-64 shrink-0 flex-col border-r border-sidebar-border bg-sidebar text-sidebar-foreground md:sticky md:top-0 md:flex md:h-svh"
+        >
             {current !== null && (
                 <div className="p-3 pb-2">
                     {multi ? (
