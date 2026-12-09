@@ -366,6 +366,25 @@ describe('the guest cap (m58, m60)', function (): void {
             ->and(GuestImport::query()->findOrFail($id)->status)->toBe(GuestImportStatus::Staged);
     });
 
+    it('fails a killed import and erases its file, headers and preview (A2)', function (): void {
+        $user = Membership::factory()->create()->user;
+        $id = app(StageGuestImport::class)($user, csvOf(guestRows(3)));
+        $import = GuestImport::query()->findOrFail($id);
+        $import->status = GuestImportStatus::Processing;
+        $import->save();
+        $job = new ProcessGuestImport($id);
+
+        $job->failed(new RuntimeException('timeout'));
+
+        $import = GuestImport::query()->findOrFail($id);
+
+        expect($import->status)->toBe(GuestImportStatus::Failed)
+            ->and($import->failure_reason)->toBe('unexpected')
+            ->and($import->payload)->toBeNull()
+            ->and($import->headers)->toBeNull()
+            ->and($import->preview)->toBeNull();
+    });
+
     it('writes nothing at all when the cap is reached by the time the job runs', function (): void {
         config(['guests.max_people' => 5]);
         $user = Membership::factory()->create()->user;
