@@ -126,7 +126,12 @@ describe('permissions (S9)', function (): void {
 
     it('refuses a group that carries a right the actor does not hold: nothing written, refusal kept in the log', function (): void {
         $this->ab->inA(fn () => Grant::factory()->forGroup($this->group)->permission(Permission::BudgetView)->create());
-        $coOrganizer = $this->ab->inA(fn () => Membership::factory()->coOrganizer()->create()->user);
+        $coOrganizer = $this->ab->inA(function () {
+            $membership = Membership::factory()->coOrganizer()->create(['person_id' => Person::factory()->create()->id]);
+            Grant::factory()->forPerson(Person::query()->findOrFail($membership->person_id))->permission(Permission::TeamManage)->create();
+
+            return $membership->user;
+        });
 
         $this->actingAs($coOrganizer)
             ->post(groupsUrl('alpha', '/'.$this->group->id.'/people'), ['person_ids' => [$this->people[0]->id]])
@@ -134,6 +139,30 @@ describe('permissions (S9)', function (): void {
 
         expect($this->ab->inA(fn () => $this->group->people()->count()))->toBe(0)
             ->and($this->ab->inA(fn () => AuditEvent::query()->where('action', AuditAction::GroupMemberRefused)->count()))->toBe(1);
+    });
+
+    it('refuses a grant-bearing group without team.manage over HTTP, adds and removes freely for a plain group (m64)', function (): void {
+        $person = $this->ab->inA(fn () => Person::factory()->create());
+        $this->ab->inA(fn () => Grant::factory()->forGroup($this->group)->permission(Permission::BudgetView)->create());
+        $plain = $this->ab->inA(fn () => Group::factory()->create());
+        $actor = $this->ab->inA(function () {
+            $membership = Membership::factory()->coOrganizer()->create(['person_id' => Person::factory()->create()->id]);
+            Grant::factory()->forPerson(Person::query()->findOrFail($membership->person_id))->permission(Permission::BudgetView)->create();
+
+            return $membership->user;
+        });
+
+        $this->actingAs($actor)
+            ->post(groupsUrl('alpha', '/'.$this->group->id.'/people'), ['person_ids' => [$person->id]])
+            ->assertSessionHasErrors(['group' => __('guests.group.not_allowed')]);
+
+        $this->actingAs($actor)
+            ->post(groupsUrl('alpha', '/'.$plain->id.'/people'), ['person_ids' => [$person->id]])
+            ->assertSessionHasNoErrors();
+
+        expect($this->ab->inA(fn () => $this->group->people()->count()))->toBe(0)
+            ->and($this->ab->inA(fn () => $plain->people()->count()))->toBe(1)
+            ->and($this->ab->inA(fn () => AuditEvent::query()->where('action', AuditAction::GroupMemberRefused)->get()->map(fn ($e) => $e->meta)->all()))->toBe([['rule' => 'not_allowed']]);
     });
 
     it('refuses to add the own person of the actor', function (): void {

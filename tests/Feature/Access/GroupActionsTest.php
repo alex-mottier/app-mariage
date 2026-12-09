@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Domains\Access\Internal\Grant;
 use App\Domains\Access\Internal\Group;
 use App\Domains\Access\Internal\Membership;
+use App\Domains\Access\Internal\PermissionResolver;
 use App\Domains\Access\Public\Actions\AddPeopleToGroup;
 use App\Domains\Access\Public\Actions\AddPersonToGroup;
 use App\Domains\Access\Public\Actions\CreateGroup;
@@ -129,6 +130,7 @@ describe('AddPeopleToGroup', function (): void {
 
     it('refuses a group carrying a grant the actor does not hold, and keeps the refusal in the log', function (): void {
         $this->ab->inA(function (): void {
+            Grant::factory()->forPerson($this->actorPerson)->permission(Permission::TeamManage)->create();
             Grant::factory()->forGroup($this->group)->permission(Permission::BudgetView)->create();
 
             expect(fn () => app(AddPeopleToGroup::class)($this->actor, $this->group->id, [$this->people[0]->id]))->toThrow(GrantRefused::class)
@@ -139,6 +141,7 @@ describe('AddPeopleToGroup', function (): void {
 
     it('accepts a group carrying a grant the actor holds, and the new member gets the right', function (): void {
         $this->ab->inA(function (): void {
+            Grant::factory()->forPerson($this->actorPerson)->permission(Permission::TeamManage)->create();
             Grant::factory()->forGroup($this->group)->permission(Permission::MediaManage)->create();
             $member = User::factory()->create();
             Membership::factory()->coOrganizer()->create(['user_id' => $member->id, 'person_id' => $this->people[0]->id]);
@@ -146,6 +149,52 @@ describe('AddPeopleToGroup', function (): void {
             app(AddPeopleToGroup::class)($this->actor, $this->group->id, [$this->people[0]->id]);
 
             expect(app(ResolvePermissions::class)($member)->has(Permission::MediaManage))->toBeTrue();
+        });
+    });
+
+    it('refuses a grant-bearing group to an actor with guests.edit and the right, but without team.manage (m64)', function (): void {
+        $this->ab->inA(function (): void {
+            Grant::factory()->forPerson($this->actorPerson)->permission(Permission::BudgetView)->create();
+            Grant::factory()->forGroup($this->group)->permission(Permission::BudgetView)->create();
+
+            expect(fn () => app(AddPeopleToGroup::class)($this->actor, $this->group->id, [$this->people[0]->id]))->toThrow(GrantRefused::class, 'not allowed')
+                ->and(fn () => app(AddPersonToGroup::class)($this->actor, $this->group->id, $this->people[0]->id))->toThrow(GrantRefused::class)
+                ->and($this->group->people()->count())->toBe(0)
+                ->and(refusalRules())->toBe(['not_allowed', 'not_allowed']);
+        });
+    });
+
+    it('lets the same actor manage a group without grant, and a grant-bearing one with team.manage (m64)', function (): void {
+        $this->ab->inA(function (): void {
+            $plain = Group::factory()->create();
+            app(AddPeopleToGroup::class)($this->actor, $plain->id, [$this->people[0]->id]);
+            expect($plain->people()->count())->toBe(1);
+
+            Grant::factory()->forPerson($this->actorPerson)->permission(Permission::BudgetView)->create();
+            Grant::factory()->forPerson($this->actorPerson)->permission(Permission::TeamManage)->create();
+            app(PermissionResolver::class)->forget();
+            Grant::factory()->forGroup($this->group)->permission(Permission::BudgetView)->create();
+            app(AddPeopleToGroup::class)($this->actor, $this->group->id, [$this->people[1]->id]);
+
+            expect($this->group->people()->count())->toBe(1)->and(refusalRules())->toBe([]);
+        });
+    });
+
+    it('applies the team.manage rule to the removal too (m64)', function (): void {
+        $this->ab->inA(function (): void {
+            Grant::factory()->forPerson($this->actorPerson)->permission(Permission::BudgetView)->create();
+            Grant::factory()->forGroup($this->group)->permission(Permission::BudgetView)->create();
+            $this->group->people()->attach($this->people[0]->id);
+
+            expect(fn () => app(RemovePersonFromGroup::class)($this->actor, $this->group->id, $this->people[0]->id))->toThrow(GrantRefused::class, 'not allowed')
+                ->and($this->group->people()->count())->toBe(1)
+                ->and(refusalRules())->toBe(['not_allowed']);
+
+            Grant::factory()->forPerson($this->actorPerson)->permission(Permission::TeamManage)->create();
+            app(PermissionResolver::class)->forget();
+            app(RemovePersonFromGroup::class)($this->actor, $this->group->id, $this->people[0]->id);
+
+            expect($this->group->people()->count())->toBe(0);
         });
     });
 
@@ -182,6 +231,7 @@ describe('AddPeopleToGroup', function (): void {
 describe('RemovePersonFromGroup', function (): void {
     it('removes a person from a group, audits it, and forgets the cached permissions', function (): void {
         $this->ab->inA(function (): void {
+            Grant::factory()->forPerson($this->actorPerson)->permission(Permission::TeamManage)->create();
             Grant::factory()->forGroup($this->group)->permission(Permission::MediaManage)->create();
             $member = User::factory()->create();
             Membership::factory()->coOrganizer()->create(['user_id' => $member->id, 'person_id' => $this->people[0]->id]);
@@ -206,6 +256,7 @@ describe('RemovePersonFromGroup', function (): void {
 
     it('refuses to remove a right the actor does not hold, and the own person, and logs the refusals (m35, m46)', function (): void {
         $this->ab->inA(function (): void {
+            Grant::factory()->forPerson($this->actorPerson)->permission(Permission::TeamManage)->create();
             Grant::factory()->forGroup($this->group)->permission(Permission::BudgetView)->create();
             $this->group->people()->attach($this->people[0]->id);
 

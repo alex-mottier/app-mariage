@@ -156,6 +156,7 @@ describe('GrantPermission', function (): void {
 describe('AddPersonToGroup (a group carrying grants is a grant)', function (): void {
     it('adds a person to a group whose permissions the actor holds, and the person gains them', function (): void {
         $this->ab->inA(function (): void {
+            Grant::factory()->forPerson($this->actorPerson)->permission(Permission::TeamManage)->create();
             Grant::factory()->forGroup($this->group)->permission(Permission::GuestsView)->create();
 
             app(AddPersonToGroup::class)($this->actor, $this->group->id, $this->targetPerson->id);
@@ -166,6 +167,7 @@ describe('AddPersonToGroup (a group carrying grants is a grant)', function (): v
 
     it('refuses a group that carries a permission the actor does not hold, and leaves the group unchanged', function (): void {
         $this->ab->inA(function (): void {
+            Grant::factory()->forPerson($this->actorPerson)->permission(Permission::TeamManage)->create();
             Grant::factory()->forGroup($this->group)->permission(Permission::BudgetView)->create();
 
             expect(fn () => app(AddPersonToGroup::class)($this->actor, $this->group->id, $this->targetPerson->id))
