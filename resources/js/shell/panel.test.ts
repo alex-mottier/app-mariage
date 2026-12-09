@@ -43,4 +43,27 @@ describe('withPanel', () => {
     it('never leaves the current origin', () => {
         expect(withPanel('https://evil.example/x', null)).toBe('/x');
     });
+
+    it('never produces a protocol-relative path (//host)', () => {
+        for (const url of [
+            '/a/..//evil.com?panel=x',
+            '//evil.com/x?panel=x',
+            '///evil.com',
+            '/\\evil.com',
+            '/a/..\\/evil.com',
+            '\\\\evil.com',
+        ]) {
+            for (const panel of [null, { type: 'guest', id: '1' }]) {
+                const result = withPanel(url, panel);
+
+                expect(result.startsWith('/')).toBe(true);
+                expect(result.startsWith('//')).toBe(false);
+                expect(new URL(result, 'https://app.test').origin).toBe(
+                    'https://app.test',
+                );
+            }
+        }
+
+        expect(withPanel('/a/..//evil.com?panel=x', null)).toBe('/evil.com');
+    });
 });

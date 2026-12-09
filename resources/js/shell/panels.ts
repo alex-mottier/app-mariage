@@ -1,17 +1,39 @@
-import type { ComponentType } from 'react';
+import { lazy, type ComponentType } from 'react';
+import { householdPanelTitle } from '@/guests/household-title';
 
 /**
- * Registre des panneaux latéraux : `?panel=<type>[:<id>]` → définition. Vide tant qu'aucune tâche n'a de fiche ; chaque
+ * Registre des panneaux latéraux : `?panel=<type>[:<id>]` → définition. Chaque
  * tâche qui en a une (invité, fournisseur…) y inscrit la sienne : le titre (en-tête du panneau, focus à l'ouverture),
  * le contenu et, si besoin, un pied d'actions. Un type absent du registre affiche un message, jamais une page cassée.
  */
 export type PanelComponentProps = { id: string | null };
 
 export type PanelDefinition = {
-    /** Titre lisible de la fiche (déjà traduit) : « Foyer Rochat ». */
-    title: (id: string | null) => string;
+    /**
+     * Titre lisible de la fiche (déjà traduit) : « Foyer Rochat ». Reçoit les props de la page, d'où la fiche tire son nom
+     * (la page charge la fiche demandée par `?panel=`).
+     */
+    title: (
+        id: string | null,
+        pageProps: Readonly<Record<string, unknown>>,
+    ) => string;
     component: ComponentType<PanelComponentProps>;
     footer?: ComponentType<PanelComponentProps>;
 };
 
-export const panels: Readonly<Record<string, PanelDefinition>> = {};
+export const panels: Readonly<Record<string, PanelDefinition>> = {
+    household: {
+        title: householdPanelTitle,
+        // Formulaire et dialogue à la demande : l'entrée du back-office ne les porte pas (budget de poids).
+        component: lazy(() =>
+            import('@/guests/household-panel').then((module) => ({
+                default: module.HouseholdPanel,
+            })),
+        ),
+        footer: lazy(() =>
+            import('@/guests/household-panel').then((module) => ({
+                default: module.HouseholdPanelFooter,
+            })),
+        ),
+    },
+};

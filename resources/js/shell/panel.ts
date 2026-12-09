@@ -17,7 +17,7 @@ export function parsePanel(search: string): PanelRef | null {
     return match === null ? null : { type: match[1], id: match[2] ?? null };
 }
 
-/** URL relative (chemin + requête + ancre) avec le panneau ouvert, ou refermé si `panel` est null. */
+/** URL relative (chemin + requête + ancre) avec le panneau ouvert, ou refermé si `panel` est null. Jamais `//hôte`. */
 export function withPanel(url: string, panel: PanelRef | null): string {
     const target = new URL(url, 'http://shell.invalid');
 
@@ -30,5 +30,9 @@ export function withPanel(url: string, panel: PanelRef | null): string {
         );
     }
 
-    return `${target.pathname}${target.search}${target.hash}`;
+    // `new URL('/a/..//evil.com', base).pathname` vaut `//evil.com` : un navigateur lirait `//hôte` comme une adresse
+    // d'un autre site. Le chemin rendu ne commence donc jamais par deux barres.
+    const path = target.pathname.replace(/^\/{2,}/, '/');
+
+    return `${path}${target.search}${target.hash}`;
 }

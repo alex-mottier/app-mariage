@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Http\Controllers\AccountHomeController;
 use App\Http\Controllers\DesignReferenceController;
 use App\Http\Controllers\GuestListController;
+use App\Http\Controllers\HouseholdController;
 use App\Http\Controllers\WeddingHomeController;
 use App\Http\Controllers\WeddingPinController;
 use Illuminate\Support\Facades\Route;
@@ -40,6 +41,14 @@ Route::prefix('w/{wedding}')
 
         // Liste des invités (tâche 24a) : lecture seule, réservée à `guests.view` (S9) ; ni contact ni régime dans les props.
         Route::get('guests', GuestListController::class)->middleware('can:guests.view')->name('wedding.guests');
+
+        // Foyers (tâche 24b) : écriture réservée à `guests.edit` (S9) ; l'identifiant du foyer est un UUID, cherché dans le mariage
+        // du contexte par l'Action (inconnu ou d'un autre mariage : 404, S5). La fiche en lecture est le panneau de la liste.
+        Route::middleware('can:guests.edit')->prefix('guests/households')->group(function (): void {
+            Route::post('/', [HouseholdController::class, 'store'])->name('wedding.households.store');
+            Route::put('{household}', [HouseholdController::class, 'update'])->whereUuid('household')->name('wedding.households.update');
+            Route::delete('{household}', [HouseholdController::class, 'destroy'])->whereUuid('household')->name('wedding.households.destroy');
+        });
 
         // Épinglés du compte (tâche 18e) : POST seulement ; le compte est celui de la session, le mariage celui du contexte.
         Route::post('pin', [WeddingPinController::class, 'store'])->name('wedding.pin');

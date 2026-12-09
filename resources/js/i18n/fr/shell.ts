@@ -46,6 +46,8 @@ export const shell = {
     'shell.panel.close': 'Fermer le panneau (Échap)',
     'shell.panel.unknown': 'Ce panneau n’existe pas.',
     'shell.panel.unknownTitle': 'Panneau introuvable',
+    'shell.panel.household.new': 'Nouveau foyer',
+    'shell.panel.household.title': 'Foyer',
     'shell.crumb.organisation': 'Organisation',
     'shell.weddings.label': 'Changer de mariage',
     'shell.weddings.switcher': '{names}, {date}. Changer de mariage',
