@@ -72,6 +72,7 @@ events: App.Domains.Core.Public.Data.EventData[],
 namespace Guests {
 namespace Public {
 namespace Data {
+export type AccessKind = 'opened' | 'preview' | 'answered';
 export type ColumnMapping = {
 firstName: number | null,
 lastName: number | null,
