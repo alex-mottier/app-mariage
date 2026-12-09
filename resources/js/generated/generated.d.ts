@@ -28,7 +28,7 @@ venue: string | null,
 }
 namespace Compliance {
 namespace Public {
-export type AuditAction = 'grant.added' | 'grant.removed' | 'grant.refused' | 'group.member_added' | 'group.member_refused' | 'household.deleted';
+export type AuditAction = 'grant.added' | 'grant.removed' | 'grant.refused' | 'group.member_added' | 'group.member_refused' | 'group.member_removed' | 'household.deleted';
 namespace Data {
 export type AuditEventData = {
 readonly id: string,
