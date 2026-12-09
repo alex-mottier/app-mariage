@@ -1,4 +1,5 @@
 import { lazy, type ComponentType } from 'react';
+import { eventPanelTitle } from '@/events/event-title';
 import { householdPanelTitle } from '@/guests/household-title';
 
 /**
@@ -33,6 +34,19 @@ export const panels: Readonly<Record<string, PanelDefinition>> = {
         footer: lazy(() =>
             import('@/guests/household-panel').then((module) => ({
                 default: module.HouseholdPanelFooter,
+            })),
+        ),
+    },
+    event: {
+        title: eventPanelTitle,
+        component: lazy(() =>
+            import('@/events/event-panel').then((module) => ({
+                default: module.EventPanel,
+            })),
+        ),
+        footer: lazy(() =>
+            import('@/events/event-panel').then((module) => ({
+                default: module.EventPanelFooter,
             })),
         ),
     },
