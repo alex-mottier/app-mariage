@@ -18,6 +18,7 @@ enum AuditAction: string
     case GrantRefused = 'grant.refused';
     case GroupMemberAdded = 'group.member_added';
     case GroupMemberRefused = 'group.member_refused';
+    case GroupMemberRemoved = 'group.member_removed';
     case HouseholdDeleted = 'household.deleted';
 
     /**
@@ -35,11 +36,12 @@ enum AuditAction: string
             self::GrantRemoved => ['permission' => Permission::class],
             self::GrantRefused => ['rule' => self::REFUSAL_RULES, 'permission' => Permission::class],
             self::GroupMemberAdded => ['person_id' => 'uuid'],
+            self::GroupMemberRemoved => ['person_id' => 'uuid'],
             self::GroupMemberRefused => ['rule' => self::REFUSAL_RULES],
             self::HouseholdDeleted => ['members' => 'int'],
         };
     }
 
     /** Règles de refus connues des Actions de droits. */
-    private const array REFUSAL_RULES = ['not_held', 'own_rights'];
+    private const array REFUSAL_RULES = ['not_held', 'own_rights', 'not_allowed'];
 }

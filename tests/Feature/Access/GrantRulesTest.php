@@ -79,6 +79,7 @@ describe('GrantPermission', function (): void {
     it('counts permissions held through a grant of the actor person or of his groups', function (): void {
         $this->ab->inA(function (): void {
             Grant::factory()->forPerson($this->actorPerson)->permission(Permission::BudgetView)->create();
+            Grant::factory()->forPerson($this->actorPerson)->permission(Permission::TeamManage)->create();
             app(GrantPermission::class)($this->actor, Permission::BudgetView, personId: $this->targetPerson->id);
 
             expect(holdsPermission($this->target, Permission::BudgetView))->toBeTrue();

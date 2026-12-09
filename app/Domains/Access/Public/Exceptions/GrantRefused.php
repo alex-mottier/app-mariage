@@ -17,6 +17,11 @@ final class GrantRefused extends AuthorizationException
         return new self('You can only grant permissions you hold yourself.');
     }
 
+    public static function notAllowed(): self
+    {
+        return new self('You are not allowed to manage permissions or group members.');
+    }
+
     public static function ownRights(): self
     {
         return new self('You cannot change your own permissions.');
