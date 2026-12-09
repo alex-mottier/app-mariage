@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Http\Controllers\AccountHomeController;
 use App\Http\Controllers\DesignReferenceController;
+use App\Http\Controllers\EventController;
 use App\Http\Controllers\GroupController;
 use App\Http\Controllers\GuestImportController;
 use App\Http\Controllers\GuestListController;
@@ -66,6 +67,20 @@ Route::prefix('w/{wedding}')
             Route::post('groups', [GroupController::class, 'store'])->name('wedding.groups.store');
             Route::post('groups/{group}/people', [GroupController::class, 'addPeople'])->whereUuid('group')->name('wedding.groups.people.add');
             Route::delete('groups/{group}/people/{person}', [GroupController::class, 'removePerson'])->whereUuid(['group', 'person'])->name('wedding.groups.people.remove');
+        });
+
+        // Événements (tâche 27a) : lecture et écriture réservées à `events.manage` (S9), écritures limitées comme celles des invités
+        // (`guests-write`, par compte et par mariage). L'événement vient de l'URL en chaîne : l'Action le cherche dans le mariage du
+        // contexte (inconnu ou d'un autre mariage : 404, S5).
+        Route::middleware('can:events.manage')->prefix('events')->group(function (): void {
+            Route::get('/', [EventController::class, 'index'])->name('wedding.events');
+
+            Route::middleware('throttle:guests-write')->group(function (): void {
+                Route::post('/', [EventController::class, 'store'])->name('wedding.events.store');
+                Route::post('batch', [EventController::class, 'storeMany'])->name('wedding.events.store-many');
+                Route::put('{event}', [EventController::class, 'update'])->whereUuid('event')->name('wedding.events.update');
+                Route::delete('{event}', [EventController::class, 'destroy'])->whereUuid('event')->name('wedding.events.destroy');
+            });
         });
 
         // Épinglés du compte (tâche 18e) : POST seulement ; le compte est celui de la session, le mariage celui du contexte.

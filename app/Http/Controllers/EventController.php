@@ -1,0 +1,71 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Http\Controllers;
+
+use App\Domains\Core\Internal\Wedding;
+use App\Domains\Core\Public\Actions\CreateEvent;
+use App\Domains\Core\Public\Actions\CreateEvents;
+use App\Domains\Core\Public\Actions\DeleteEvent;
+use App\Domains\Core\Public\Actions\UpdateEvent;
+use App\Domains\Core\Public\Queries\ListEvents;
+use App\Domains\Core\Public\Queries\ShowEvent;
+use App\Http\Requests\NewEventsRequest;
+use App\Http\Requests\SaveEventRequest;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Inertia\Inertia;
+use Inertia\Response;
+
+/**
+ * Écran « Événements » (tâche 27a) : la liste, le panneau d'un événement (`?panel=event:<id>`) et les écritures. Toutes les
+ * routes exigent `events.manage` (`can`) ; le contrôleur ne fait que déléguer aux Actions et Queries, qui travaillent dans le
+ * mariage du contexte et renvoient un DTO, jamais un modèle (S5, S8). Un événement inconnu ou d'un autre mariage répond 404,
+ * comme un identifiant mal formé, jamais 403. Après écriture, redirection vers la liste, le panneau de l'événement ouvert
+ * (ou fermé après suppression).
+ */
+final class EventController extends Controller
+{
+    public function index(Request $request, ListEvents $events, ShowEvent $event): Response
+    {
+        $panel = $request->string('panel')->toString();
+        $eventId = str_starts_with($panel, 'event:') ? substr($panel, strlen('event:')) : null;
+
+        return Inertia::render('wedding/events', [
+            'events' => $events(),
+            'event' => $eventId === null ? null : ($event($eventId) ?? abort(404)),
+        ]);
+    }
+
+    public function store(SaveEventRequest $request, Wedding $wedding, CreateEvent $create): RedirectResponse
+    {
+        return $this->toPanel($wedding, $create($request->toInput()));
+    }
+
+    public function storeMany(NewEventsRequest $request, Wedding $wedding, CreateEvents $create): RedirectResponse
+    {
+        $create($request->names());
+
+        return to_route('wedding.events', ['wedding' => $wedding], 303);
+    }
+
+    public function update(SaveEventRequest $request, Wedding $wedding, string $event, UpdateEvent $update): RedirectResponse
+    {
+        $update($event, $request->toInput());
+
+        return $this->toPanel($wedding, $event);
+    }
+
+    public function destroy(Wedding $wedding, string $event, DeleteEvent $delete): RedirectResponse
+    {
+        $delete($event);
+
+        return to_route('wedding.events', ['wedding' => $wedding], 303);
+    }
+
+    private function toPanel(Wedding $wedding, string $eventId): RedirectResponse
+    {
+        return to_route('wedding.events', ['wedding' => $wedding, 'panel' => 'event:'.$eventId], 303);
+    }
+}
