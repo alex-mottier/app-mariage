@@ -81,4 +81,23 @@ export const guests = {
     'guests.group.name': 'Nom du nouveau groupe',
     'guests.group.submit': 'Ajouter',
     'guests.group.cancel': 'Annuler',
+    'guests.link.title': 'Lien d’invitation',
+    'guests.link.none':
+        'Ce foyer n’a pas encore de lien. Le lien lui donne accès à son invitation, sans compte.',
+    'guests.link.create': 'Créer le lien',
+    'guests.link.active': 'Lien actif, créé le {date}.',
+    'guests.link.copy': 'Copier le lien',
+    'guests.link.copied': 'Lien du foyer copié',
+    'guests.link.copyFailed': 'Impossible de copier le lien',
+    'guests.link.cancel': 'Annuler',
+    'guests.link.regenerate.open': 'Remplacer',
+    'guests.link.regenerate.title': 'Remplacer le lien ?',
+    'guests.link.regenerate.text':
+        'Un nouveau lien est créé. L’ancien cesse de fonctionner : pensez à renvoyer le nouveau au foyer.',
+    'guests.link.regenerate.confirm': 'Remplacer le lien',
+    'guests.link.revoke.open': 'Révoquer',
+    'guests.link.revoke.title': 'Révoquer le lien ?',
+    'guests.link.revoke.text':
+        'Le lien cesse de fonctionner aussitôt. Vous pourrez en créer un nouveau.',
+    'guests.link.revoke.confirm': 'Révoquer le lien',
 } as const;
