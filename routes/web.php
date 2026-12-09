@@ -49,9 +49,10 @@ Route::prefix('w/{wedding}')
         // (inconnu ou d'un autre mariage : 404, S5) ; le traitement se fait dans un job.
         Route::middleware('can:guests.edit')->prefix('guests/import')->group(function (): void {
             Route::get('/', [GuestImportController::class, 'show'])->name('wedding.guests.import');
-            Route::post('/', [GuestImportController::class, 'stage'])->name('wedding.guests.import.stage');
-            Route::post('{import}', [GuestImportController::class, 'start'])->whereUuid('import')->name('wedding.guests.import.start');
-            Route::delete('{import}', [GuestImportController::class, 'destroy'])->whereUuid('import')->name('wedding.guests.import.discard');
+            // Écritures limitées (S15) : l'envoi lit et décompresse le fichier pendant la requête. Limiteur `guest-import` (par compte et par mariage).
+            Route::post('/', [GuestImportController::class, 'stage'])->middleware('throttle:guest-import')->name('wedding.guests.import.stage');
+            Route::post('{import}', [GuestImportController::class, 'start'])->middleware('throttle:guest-import')->whereUuid('import')->name('wedding.guests.import.start');
+            Route::delete('{import}', [GuestImportController::class, 'destroy'])->middleware('throttle:guest-import')->whereUuid('import')->name('wedding.guests.import.discard');
         });
 
         Route::middleware('can:guests.edit')->prefix('guests/households')->group(function (): void {

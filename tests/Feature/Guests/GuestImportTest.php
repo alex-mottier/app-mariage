@@ -599,6 +599,23 @@ describe('routes', function (): void {
         expect($this->ab->inB(fn () => GuestImport::query()->findOrFail($importB)->status))->toBe(GuestImportStatus::Staged);
     });
 
+    it('rate limits the import writes per account and per wedding (A3)', function (): void {
+        $unknown = '00000000-0000-7000-8000-000000000000';
+        $other = Membership::factory()->create()->user;
+        $sameUserInB = $this->ab->inB(fn () => Membership::factory()->create(['user_id' => $this->user->id])->user);
+        $this->ab->actAsA();
+
+        for ($attempt = 0; $attempt < 10; $attempt++) {
+            $this->actingAs($this->user)->delete(importUrl('alpha', '/'.$unknown))->assertNotFound();
+        }
+
+        $this->actingAs($this->user)->delete(importUrl('alpha', '/'.$unknown))->assertStatus(429);
+        $this->actingAs($this->user)->post(importUrl('alpha'), ['text' => 'a'])->assertStatus(429);
+        $this->actingAs($other)->delete(importUrl('alpha', '/'.$unknown))->assertNotFound();
+        $this->actingAs($sameUserInB)->delete(importUrl('bravo', '/'.$unknown))->assertNotFound();
+        $this->actingAs($this->user)->get(importUrl('alpha'))->assertOk();
+    });
+
     it('carries can:guests.edit on every route of the import', function (): void {
         $routes = app('router')->getRoutes();
 

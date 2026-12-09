@@ -8,6 +8,7 @@ use App\Actions\Fortify\CreateNewUser;
 use App\Actions\Fortify\ResetUserPassword;
 use App\Http\Responses\LogoutResponse;
 use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
@@ -99,6 +100,15 @@ class FortifyServiceProvider extends ServiceProvider
         RateLimiter::for('passkeys', function (Request $request) {
             return Limit::perMinute(10)->by(
                 ($request->string('credential.id')->value() ?: $request->session()->getId()).'|'.$request->ip(),
+            );
+        });
+
+        // Écritures de l'import d'invités (tâche 25, S15) : 10 par minute, par compte et par mariage.
+        RateLimiter::for('guest-import', function (Request $request) {
+            $wedding = $request->route('wedding');
+
+            return Limit::perMinute(10)->by(
+                'guest-import|'.($request->user()?->getAuthIdentifier() ?? $request->ip()).'|'.($wedding instanceof Model ? $wedding->getKey() : (string) $wedding),
             );
         });
     }
