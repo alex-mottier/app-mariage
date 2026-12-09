@@ -74,7 +74,7 @@ describe('csv bombs (A1)', function (): void {
 
         expect(refusalOf(str_repeat("a\n", 1_000_000)))->toBe(UnreadableSpreadsheet::TOO_MANY_ROWS)
             ->and(refusalOf(str_repeat("\n", 2_000_000)))->toBe(UnreadableSpreadsheet::TOO_MANY_ROWS)
-            ->and(memory_get_peak_usage() - $before)->toBeLessThan(64 * 1024 * 1024);
+            ->and(memory_get_peak_usage() - $before)->toBeLessThan(16 * 1024 * 1024);
     });
 
     it('refuses a row wider than the column limit as soon as it is read', function (): void {
