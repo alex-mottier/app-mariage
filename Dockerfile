@@ -2,7 +2,7 @@
 # Image unique pour app, worker et ssr (ADR 004). Cibles : dev (local) et prod (JD).
 # Images de base épinglées par tag ET digest (reproductible) ; Renovate les mettra à jour (tâche 6).
 
-ARG FRANKENPHP_IMAGE=dunglas/frankenphp:1.14.0-php8.5-trixie@sha256:b8e0919047838ea32771ef573d74df9a9128de1e908a999366e26c11bc6e7ba4
+ARG FRANKENPHP_IMAGE=dunglas/frankenphp:1.14.1-php8.5-trixie@sha256:5d79780df5aabf790f6812481b2515a209a5a9a16d6a9515b7e727f3a1dc30f7
 ARG NODE_IMAGE=node:26.14.0-trixie-slim@sha256:0266f6c9d930c7e62881a56f737231ea23fc02b0e96703da0784a09032f71389
 ARG COMPOSER_IMAGE=composer:2.11.3@sha256:5b2137f112f939a92788ceb5e55f54859d9dbf467a44037cf7760bdda949f365
 
@@ -20,8 +20,11 @@ ENV PHP_OPCACHE_VALIDATE_TIMESTAMPS=1 \
 # Correctif de sécurité Debian pas encore dans l'image de base au 2026-12-03 (Trivy, CVE-2026-124851 sur libzstd1 : HIGH,
 # corrigé en 1.5.7+dfsg-1+deb13u1 ; 2026-12-04 : CVE-2026-107494 et CVE-2026-124709 sur OpenSSL 3.5.9, HIGH, corrigées en 3.5.10). Sans effet une fois l'image de base mise à jour : À RETIRER à la prochaine PR Renovate
 # « docker base images » (vérifier avec `dpkg -s libzstd1` dans l'image de base).
+# 2026-12-09 : glibc (libc6, libc-bin, libc6-dev, libc-dev-bin : HIGH, corrigée en 2.41-12+deb13u6) et linux-libc-dev
+# (CRITICAL, corrigé en 6.12.121-1) ne sont pas encore dans FrankenPHP 1.14.1 : même retrait à prévoir.
 RUN apt-get update \
     && apt-get install -y --no-install-recommends --only-upgrade libzstd1 libssl3t64 openssl openssl-provider-legacy \
+       libc6 libc-bin libc6-dev libc-dev-bin linux-libc-dev \
     && install-php-extensions pdo_pgsql pcntl intl zip bcmath gd opcache \
     && rm -rf /var/lib/apt/lists/*
 
@@ -83,6 +86,12 @@ RUN composer dump-autoload --optimize --no-scripts
 # Compose (local) ou par le déploiement (JD) : curl sur /up depuis le conteneur app.
 FROM base AS prod
 ENV APP_ENV=production APP_DEBUG=false PHP_OPCACHE_VALIDATE_TIMESTAMPS=0 IMAGE_TARGET=prod
+# En-têtes et chaîne de compilation (libc6-dev, linux-libc-dev, g++) inutiles à l'exécution : moins de surface, moins de CVE.
+USER root
+RUN apt-get purge -y linux-libc-dev libc6-dev libc-dev-bin \
+    && apt-get autoremove -y \
+    && rm -rf /var/lib/apt/lists/*
+USER www-data
 COPY --chown=www-data artisan composer.json ./
 COPY --chown=www-data app ./app
 COPY --chown=www-data bootstrap ./bootstrap
