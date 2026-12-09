@@ -8,13 +8,14 @@ use App\Domains\Access\Internal\Membership;
 use App\Domains\Access\Public\Actions\IssueInvitationLink;
 use App\Domains\Access\Public\Actions\RegenerateInvitationLink;
 use App\Domains\Access\Public\Actions\RevokeInvitationLink;
-use App\Domains\Access\Public\Queries\RevealInvitationLink;
 use App\Domains\Access\Public\Queries\ResolveInvitationToken;
+use App\Domains\Access\Public\Queries\RevealInvitationLink;
 use App\Domains\Access\Public\Queries\ShowInvitationLink;
 use App\Domains\Compliance\Internal\AuditEvent;
 use App\Domains\Compliance\Public\AuditAction;
 use App\Domains\Core\Internal\Household;
 use App\Support\Tenancy\UnscopedWeddingQuery;
+use App\Support\Tenancy\WeddingContext;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Support\Facades\DB;
 use Tests\Support\Tenancy\TenantAB;
@@ -135,7 +136,7 @@ describe('resolution', function (): void {
         $token = tokenOfUrl((string) app(RevealInvitationLink::class)($this->household->id));
         $weddingId = $this->household->wedding_id;
 
-        app(App\Support\Tenancy\WeddingContext::class)->clear();
+        app(WeddingContext::class)->clear();
         $resolved = app(ResolveInvitationToken::class)($token);
 
         expect($resolved?->householdId)->toBe($this->household->id)
