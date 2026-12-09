@@ -29,7 +29,8 @@ final class EventController extends Controller
 {
     public function index(Request $request, ListEvents $events, ShowEvent $event): Response
     {
-        $panel = $request->string('panel')->toString();
+        $panel = $request->input('panel');
+        $panel = is_string($panel) ? $panel : '';
         $eventId = str_starts_with($panel, 'event:') ? substr($panel, strlen('event:')) : null;
 
         return Inertia::render('wedding/events', [
@@ -66,6 +67,6 @@ final class EventController extends Controller
 
     private function toPanel(Wedding $wedding, string $eventId): RedirectResponse
     {
-        return to_route('wedding.events', ['wedding' => $wedding, 'panel' => 'event:'.$eventId], 303);
+        return to_route('wedding.events', ['wedding' => $wedding, 'panel' => 'event:'.strtolower($eventId)], 303);
     }
 }

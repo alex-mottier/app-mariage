@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Requests;
 
 use App\Domains\Core\Public\Data\EventInput;
+use Closure;
 use Illuminate\Foundation\Http\FormRequest;
 
 /**
@@ -15,6 +16,13 @@ use Illuminate\Foundation\Http\FormRequest;
 final class SaveEventRequest extends FormRequest
 {
     private const string WALL_TIME = 'Y-m-d\TH:i';
+
+    private const string EARLIEST = '2000-01-01T00:00';
+
+    private const string LATEST = '2100-01-01T00:00';
+
+    /** Aucun caractère de contrôle (dont l'octet nul, que Postgres tronque en silence). */
+    private const string NO_CONTROL_CHARS = '/^[^\p{Cc}]*$/u';
 
     public function authorize(): bool
     {
@@ -27,12 +35,34 @@ final class SaveEventRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'name' => ['required', 'string', 'max:120'],
-            'venue' => ['nullable', 'string', 'max:120'],
-            'address' => ['nullable', 'string', 'max:255'],
-            'starts_at' => ['nullable', 'date_format:'.self::WALL_TIME],
-            'ends_at' => ['nullable', 'date_format:'.self::WALL_TIME, 'after_or_equal:starts_at'],
+            'name' => ['required', 'string', 'max:120', 'regex:'.self::NO_CONTROL_CHARS],
+            'venue' => ['nullable', 'string', 'max:120', 'regex:'.self::NO_CONTROL_CHARS],
+            'address' => ['nullable', 'string', 'max:255', 'regex:'.self::NO_CONTROL_CHARS],
+            'starts_at' => ['nullable', 'date_format:'.self::WALL_TIME, 'after_or_equal:'.self::EARLIEST, 'before:'.self::LATEST],
+            'ends_at' => [
+                'nullable',
+                'date_format:'.self::WALL_TIME,
+                'before:'.self::LATEST,
+                'after_or_equal:starts_at',
+                function (string $attribute, mixed $value, Closure $fail): void {
+                    if (! is_string($this->input('starts_at')) || $this->input('starts_at') === '') {
+                        $fail(__('validation.custom.event_ends_without_start'));
+                    }
+                },
+            ],
             'rsvp_enabled' => ['required', 'boolean'],
+        ];
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    public function messages(): array
+    {
+        return [
+            'starts_at.after_or_equal' => __('validation.custom.event_date_range'),
+            'starts_at.before' => __('validation.custom.event_date_range'),
+            'ends_at.before' => __('validation.custom.event_date_range'),
         ];
     }
 

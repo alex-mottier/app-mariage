@@ -71,6 +71,10 @@ describe('screen', function (): void {
         $this->actingAs($this->user)->get(eventsUrl('alpha', '?panel=event:'.fake()->uuid()))->assertNotFound();
         $this->actingAs($this->user)->get(eventsUrl('alpha', '?panel=event:nope'))->assertNotFound();
     });
+
+    it('ignores a panel that is not a string', function (): void {
+        $this->actingAs($this->user)->get(eventsUrl('alpha', '?panel[]=event:x'))->assertOk()->assertInertia(fn ($page) => $page->where('event', null));
+    });
 });
 
 describe('writes', function (): void {
@@ -115,6 +119,13 @@ describe('writes', function (): void {
         $this->post(eventsUrl('alpha'), eventPayload(['starts_at' => 'demain']))->assertSessionHasErrors('starts_at');
         $this->post(eventsUrl('alpha'), eventPayload(['ends_at' => '2027-06-12T14:00']))->assertSessionHasErrors('ends_at');
         $this->post(eventsUrl('alpha'), eventPayload(['name' => str_repeat('a', 121)]))->assertSessionHasErrors('name');
+        $this->post(eventsUrl('alpha'), eventPayload(['starts_at' => '0000-01-01T00:00', 'ends_at' => null]))->assertSessionHasErrors('starts_at');
+        $this->post(eventsUrl('alpha'), eventPayload(['starts_at' => '2101-01-01T00:00', 'ends_at' => null]))->assertSessionHasErrors('starts_at');
+        $this->post(eventsUrl('alpha'), eventPayload(['starts_at' => null, 'ends_at' => '2027-06-12T14:00']))->assertSessionHasErrors('ends_at');
+        $this->post(eventsUrl('alpha'), eventPayload(['starts_at' => '2027-06-12T10:00', 'ends_at' => '0000-01-01T00:00']))->assertSessionHasErrors('ends_at');
+        $this->post(eventsUrl('alpha'), eventPayload(['name' => "Nom\0nul"]))->assertSessionHasErrors('name');
+        $this->post(eventsUrl('alpha'), eventPayload(['venue' => "Lieu\x07"]))->assertSessionHasErrors('venue');
+        $this->post(eventsUrl('alpha'), eventPayload(['address' => "Rue\0 4"]))->assertSessionHasErrors('address');
         $this->post(eventsUrl('alpha', '/batch'), ['names' => []])->assertSessionHasErrors('names');
         $this->post(eventsUrl('alpha', '/batch'), ['names' => ['A', 'A']])->assertSessionHasErrors('names.1');
         $this->post(eventsUrl('alpha', '/batch'), ['names' => array_map(fn (int $i): string => "E$i", range(1, 11))])->assertSessionHasErrors('names');
