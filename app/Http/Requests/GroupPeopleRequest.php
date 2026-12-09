@@ -46,7 +46,7 @@ class GroupPeopleRequest extends FormRequest
     public function personIds(): array
     {
         /** @var list<string> $ids */
-        $ids = array_values($this->validated('person_ids'));
+        $ids = array_values($this->safe()->array('person_ids'));
 
         return $ids;
     }

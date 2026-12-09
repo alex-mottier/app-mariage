@@ -67,6 +67,23 @@ describe('GrantPermission', function (): void {
         });
     });
 
+    it('refuses an actor without team.manage, even for a permission he holds (m34)', function (): void {
+        $this->ab->inA(function (): void {
+            expect(fn () => app(GrantPermission::class)($this->actor, Permission::MediaManage, personId: $this->targetPerson->id))
+                ->toThrow(GrantRefused::class, 'not allowed')
+                ->and(Grant::query()->count())->toBe(0);
+        });
+    });
+
+    it('with team.manage, still refuses a permission the actor does not hold (not_held)', function (): void {
+        $this->ab->inA(function (): void {
+            Grant::factory()->forPerson($this->actorPerson)->permission(Permission::TeamManage)->create();
+
+            expect(fn () => app(GrantPermission::class)($this->actor, Permission::BudgetView, personId: $this->targetPerson->id))
+                ->toThrow(GrantRefused::class, 'only grant');
+        });
+    });
+
     it('refuses the sensitive permissions a co-organizer preset never carries', function (): void {
         $this->ab->inA(function (): void {
             foreach ([Permission::GuestsHealthView, Permission::SitePublish, Permission::TeamManage, Permission::WeddingExport] as $sensitive) {

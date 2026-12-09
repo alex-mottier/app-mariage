@@ -36,15 +36,14 @@ final readonly class CreateGroup
             throw new \InvalidArgumentException('A group name has 1 to 80 characters.');
         }
 
-        $existing = Group::query()->pluck('name')->all();
-        $max = config('guests.max_groups');
-        $max = is_int($max) ? $max : 50;
+        $existing = Group::query()->get(['name'])->map(fn (Group $group): string => mb_strtolower($group->name))->all();
+        $max = config()->integer('guests.max_groups', 50);
 
         if (count($existing) >= $max) {
             throw GroupRefused::limitReached($max);
         }
 
-        if (in_array(mb_strtolower($name), array_map(mb_strtolower(...), $existing), true)) {
+        if (in_array(mb_strtolower($name), $existing, true)) {
             throw GroupRefused::nameTaken();
         }
 

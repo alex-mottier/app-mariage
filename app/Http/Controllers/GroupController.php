@@ -34,7 +34,7 @@ final class GroupController extends Controller
         try {
             $groupId = $create($actor, $request->groupName());
         } catch (GroupRefused $refused) {
-            throw ValidationException::withMessages(['name' => $refused->isNameTaken() ? __('guests.group.name_taken') : __('guests.group.limit_reached', ['max' => (string) config('guests.max_groups')])]);
+            throw ValidationException::withMessages(['name' => $refused->isNameTaken() ? __('guests.group.name_taken') : __('guests.group.limit_reached', ['max' => (string) config()->integer('guests.max_groups', 50)])]);
         }
 
         return $this->addTo($wedding, $add, $actor, $groupId, $request->personIds());

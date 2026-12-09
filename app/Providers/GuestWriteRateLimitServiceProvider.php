@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Providers;
 
 use App\Domains\Core\Internal\Wedding;
+use App\Models\User;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\RateLimiter;
@@ -25,9 +26,10 @@ final class GuestWriteRateLimitServiceProvider extends ServiceProvider
         RateLimiter::for('guests-write', static function (Request $request): Limit {
             $wedding = $request->route('wedding');
             $slug = $wedding instanceof Wedding ? $wedding->slug : (is_string($wedding) ? $wedding : '');
-            $max = config('guests.write_rate_limit');
+            $user = $request->user();
+            $who = $user instanceof User ? $user->id : (string) $request->ip();
 
-            return Limit::perMinute(is_int($max) ? $max : 60)->by('guests-write|'.$request->user()?->getAuthIdentifier().'|'.$slug);
+            return Limit::perMinute(config()->integer('guests.write_rate_limit', 60))->by("guests-write|{$who}|{$slug}");
         });
     }
 }

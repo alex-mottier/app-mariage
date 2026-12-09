@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
 import { PeopleTable } from './guest-table';
+import { t } from './t';
 import { mount, unmount } from '@/shell/test-support';
 
 vi.mock('@inertiajs/react', () =>
@@ -50,14 +51,16 @@ describe('selection column (task 26)', () => {
 
         document
             .querySelector<HTMLElement>(
-                '[aria-label="Sélectionner Paul Martin"]',
+                `[aria-label="${t('guests.select.row', { name: 'Paul Martin' })}"]`,
             )
             ?.click();
 
         expect(handlers.onToggle).toHaveBeenCalledWith('p2');
         expect(
             document
-                .querySelector('[aria-label="Sélectionner Marie Martin"]')
+                .querySelector(
+                    `[aria-label="${t('guests.select.row', { name: 'Marie Martin' })}"]`,
+                )
                 ?.getAttribute('aria-checked'),
         ).toBe('true');
     });
@@ -71,7 +74,7 @@ describe('selection column (task 26)', () => {
 
         document
             .querySelector<HTMLElement>(
-                '[aria-label="Sélectionner tous les invités affichés"]',
+                `[aria-label="${t('guests.select.all')}"]`,
             )
             ?.click();
 
