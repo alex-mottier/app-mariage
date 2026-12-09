@@ -14,7 +14,7 @@ describe('shellNavFor', () => {
             (item) => item.key,
         );
 
-        expect(keys).toEqual(['home', 'guests']);
+        expect(keys).toEqual(['home', 'guests', 'events']);
     });
 
     it('points home at the wedding when one is open, at the dashboard otherwise', () => {
@@ -41,7 +41,7 @@ describe('shellNavFor', () => {
     it('shows the wedding pages when a wedding is open, the account home for an account without wedding, nothing otherwise', () => {
         expect(
             pagesFor('lea-marc', 2, everything).map((item) => item.key),
-        ).toEqual(['home', 'guests']);
+        ).toEqual(['home', 'guests', 'events']);
         expect(pagesFor(null, 0, everything).map((item) => item.key)).toEqual([
             'home',
         ]);
@@ -64,6 +64,19 @@ describe('menu permissions (m36)', () => {
                 (item) => item.key,
             ),
         ).toEqual(['home', 'guests']);
+    });
+
+    it('hides the events entry without events.manage, and shows it with it', () => {
+        expect(
+            shellNavFor('lea-marc', only('guests.view')).map(
+                (item) => item.key,
+            ),
+        ).not.toContain('events');
+        expect(
+            shellNavFor('lea-marc', only('events.manage')).map(
+                (item) => item.key,
+            ),
+        ).toEqual(['home', 'events']);
     });
 
     it('never shows a guests entry outside a wedding, whatever the permissions', () => {
