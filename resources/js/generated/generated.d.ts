@@ -57,6 +57,7 @@ export type PersonKind = 'adult' | 'child';
 namespace Guests {
 namespace Public {
 namespace Data {
+export type AccessKind = 'opened' | 'preview' | 'answered';
 export type ColumnMapping = {
 firstName: number | null,
 lastName: number | null,
