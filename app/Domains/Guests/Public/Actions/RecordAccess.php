@@ -9,6 +9,7 @@ use App\Domains\Guests\Internal\AccessLog;
 use App\Domains\Guests\Internal\PreviewAgents;
 use App\Domains\Guests\Public\Data\AccessKind;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
+use Illuminate\Support\Str;
 
 /**
  * Action : note un accès au site du mariage pour un foyer du mariage du contexte (appelée par l'échange du jeton et la
@@ -24,6 +25,10 @@ final readonly class RecordAccess
 
     public function __invoke(string $householdId, AccessKind $kind, ?string $userAgent = null): AccessKind
     {
+        if (! Str::isUuid($householdId)) {
+            throw (new ModelNotFoundException)->setModel(Household::class);
+        }
+
         $household = Household::query()->findOrFail($householdId);
 
         $agent = $kind === AccessKind::Opened ? $this->agents->detect($userAgent) : null;

@@ -9,6 +9,7 @@ use App\Domains\Guests\Public\Actions\RecordAccess;
 use App\Domains\Guests\Public\Data\AccessKind;
 use App\Support\Tenancy\MissingWeddingContext;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
+use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Tests\Support\Tenancy\TenantAB;
@@ -80,7 +81,33 @@ it('refuses to write without a wedding context', function (): void {
     app(RecordAccess::class)($this->household->id, AccessKind::Opened);
 })->throws(MissingWeddingContext::class);
 
+it('answers a malformed household id as not found, before any query', function (): void {
+    $this->ab->inA(fn () => app(RecordAccess::class)('not-a-uuid', AccessKind::Opened));
+})->throws(ModelNotFoundException::class);
+
 describe('tenant isolation (A/B)', function (): void {
+    it('refuses at database level a row of A that points to a household of B', function (): void {
+        [, $b] = $this->ab->seed(fn (string $label) => Household::factory()->create(['name' => $label]));
+
+        $this->ab->inA(function () use ($b): void {
+            $log = new AccessLog;
+            $log->household_id = $b->id;
+            $log->kind = AccessKind::Opened;
+
+            expect(fn () => DB::transaction(fn () => $log->save()))->toThrow(QueryException::class);
+        });
+
+        expect(DB::table('access_logs')->count())->toBe(0);
+    });
+
+    it('deletes the access log entries with their household', function (): void {
+        $this->ab->inA(fn () => app(RecordAccess::class)($this->household->id, AccessKind::Opened));
+
+        DB::table('households')->where('id', $this->household->id)->delete();
+
+        expect(DB::table('access_logs')->count())->toBe(0);
+    });
+
     it('does not let A log an access on a household of B', function (): void {
         [, $b] = $this->ab->seed(fn (string $label) => Household::factory()->create(['name' => $label]));
 
