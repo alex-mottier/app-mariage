@@ -15,4 +15,11 @@ return [
     // Personnes d'un même foyer.
     'max_household_members' => 20,
 
+    // Groupes par mariage (la liste des filtres les charge tous).
+    'max_groups' => 50,
+
+    // Écritures du module Invités (foyers, groupes) : requêtes par minute, par compte et par mariage (m62, S9 : chaque
+    // refus de droits écrit une ligne d'audit, m45).
+    'write_rate_limit' => 60,
+
 ];

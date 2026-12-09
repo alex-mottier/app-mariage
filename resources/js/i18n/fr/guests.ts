@@ -66,4 +66,18 @@ export const guests = {
         'Le foyer et ses personnes disparaîtront de la liste des invités.',
     'guests.delete.cancel': 'Annuler',
     'guests.delete.confirm': 'Supprimer le foyer',
+    'guests.select.all': 'Sélectionner tous les invités affichés',
+    'guests.select.row': 'Sélectionner {name}',
+    'guests.selection.count': '{count} invités sélectionnés',
+    'guests.selection.one': 'Un invité sélectionné',
+    'guests.selection.clear': 'Tout désélectionner',
+    'guests.group.add': 'Ajouter au groupe',
+    'guests.group.title': 'Ajouter au groupe',
+    'guests.group.description':
+        'Choisissez un groupe existant ou créez-en un : les invités sélectionnés y seront ajoutés.',
+    'guests.group.choose': 'Groupe',
+    'guests.group.new': 'Nouveau groupe…',
+    'guests.group.name': 'Nom du nouveau groupe',
+    'guests.group.submit': 'Ajouter',
+    'guests.group.cancel': 'Annuler',
 } as const;

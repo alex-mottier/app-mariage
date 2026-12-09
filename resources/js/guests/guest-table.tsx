@@ -1,6 +1,7 @@
 import { Link } from '@inertiajs/react';
 import type { ReactNode } from 'react';
 import { Badge } from '@/components/ui/badge';
+import { Checkbox } from '@/components/ui/checkbox';
 import {
     Table,
     TableBody,
@@ -10,11 +11,38 @@ import {
     TableRow,
 } from '@/components/ui/table';
 import { joinNames } from '@/guests/labels';
+import { allSelected, type Selection } from '@/guests/selection';
 import { t } from '@/guests/t';
 import { withPanel } from '@/shell/panel';
 
 type PersonRow = App.Domains.Guests.Public.Data.GuestPersonRowData;
 type HouseholdRow = App.Domains.Guests.Public.Data.GuestHouseholdRowData;
+
+/** Sélection multiple de la vue Personnes (tâche 26) : absente sans le droit `guests.edit`, la colonne n'existe alors pas. */
+export type RowSelection = {
+    selected: Selection;
+    onToggle: (id: string) => void;
+    onToggleAll: () => void;
+};
+
+function RowCheckbox({
+    name,
+    id,
+    selection,
+}: {
+    name: string;
+    id: string;
+    selection: RowSelection;
+}) {
+    return (
+        <Checkbox
+            checked={selection.selected.has(id)}
+            onCheckedChange={() => selection.onToggle(id)}
+            aria-label={t('guests.select.row', { name })}
+            className="size-5"
+        />
+    );
+}
 
 /** Lien d'une ligne vers la fiche de son foyer : l'adresse garde le panneau ouvert (`?panel=household:<id>`). */
 function HouseholdLink({
@@ -74,11 +102,13 @@ function StackedList({
 }
 
 function StackedRow({
+    leading,
     title,
     badge,
     details,
     status,
 }: {
+    leading?: ReactNode;
     title: ReactNode;
     badge?: ReactNode;
     details: string[];
@@ -86,6 +116,7 @@ function StackedRow({
 }) {
     return (
         <li className="flex min-h-14 items-center gap-3 py-2">
+            {leading}
             <div className="min-w-0 flex-1">
                 <p className="flex flex-wrap items-center gap-x-2 text-sm font-medium">
                     {title}
@@ -105,15 +136,26 @@ function StackedRow({
 function PeopleList({
     rows,
     url,
+    selection,
 }: {
     rows: readonly PersonRow[];
     url: string;
+    selection?: RowSelection;
 }) {
     return (
         <StackedList label={t('guests.table.caption')}>
             {rows.map((row) => (
                 <StackedRow
                     key={row.id}
+                    leading={
+                        selection && (
+                            <RowCheckbox
+                                id={row.id}
+                                name={row.name}
+                                selection={selection}
+                            />
+                        )
+                    }
                     title={
                         row.householdId === null ? (
                             row.name
@@ -180,13 +222,15 @@ function HouseholdList({
 export function PeopleTable({
     rows,
     url,
+    selection,
 }: {
     rows: readonly PersonRow[];
     url: string;
+    selection?: RowSelection;
 }) {
     return (
         <>
-            <PeopleList rows={rows} url={url} />
+            <PeopleList rows={rows} url={url} selection={selection} />
             <div className="hidden md:block">
                 <Table>
                     <caption className="sr-only">
@@ -194,6 +238,18 @@ export function PeopleTable({
                     </caption>
                     <TableHeader>
                         <TableRow className="hover:bg-transparent">
+                            {selection && (
+                                <TableHead scope="col" className="w-10">
+                                    <Checkbox
+                                        checked={allSelected(
+                                            selection.selected,
+                                            rows.map((row) => row.id),
+                                        )}
+                                        onCheckedChange={selection.onToggleAll}
+                                        aria-label={t('guests.select.all')}
+                                    />
+                                </TableHead>
+                            )}
                             <TableHead scope="col">
                                 {t('guests.table.name')}
                             </TableHead>
@@ -217,6 +273,15 @@ export function PeopleTable({
                     <TableBody>
                         {rows.map((row) => (
                             <TableRow key={row.id} className="h-11">
+                                {selection && (
+                                    <TableCell>
+                                        <RowCheckbox
+                                            id={row.id}
+                                            name={row.name}
+                                            selection={selection}
+                                        />
+                                    </TableCell>
+                                )}
                                 <TableCell className="font-medium">
                                     <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
                                         {row.householdId === null ? (
