@@ -9,7 +9,7 @@ use App\Domains\Access\Public\Permission;
 
 /**
  * Actions sensibles journalisées (S12, S9, S10, S11), en code : une valeur par intention, jamais une chaîne libre.
- * Les liens d'invitation, les exports et les contournements de l'admin plateforme ajouteront leurs cas avec leurs tâches.
+ * Les exports et les contournements de l'admin plateforme ajouteront leurs cas avec leurs tâches.
  */
 enum AuditAction: string
 {
@@ -20,6 +20,9 @@ enum AuditAction: string
     case GroupMemberRefused = 'group.member_refused';
     case GroupMemberRemoved = 'group.member_removed';
     case HouseholdDeleted = 'household.deleted';
+    case InvitationLinkCreated = 'invitation_link.created';
+    case InvitationLinkRegenerated = 'invitation_link.regenerated';
+    case InvitationLinkRevoked = 'invitation_link.revoked';
 
     /**
      * Liste blanche des clés de `meta` de l'action (S12) : clé => type. Type = `'uuid'`, `'int'`, `'bool'`, le nom d'une
@@ -39,6 +42,8 @@ enum AuditAction: string
             self::GroupMemberRemoved => ['person_id' => 'uuid'],
             self::GroupMemberRefused => ['rule' => self::REFUSAL_RULES],
             self::HouseholdDeleted => ['members' => 'int'],
+            // Jamais le jeton ni son empreinte (S2, m47) : le foyer est le sujet, rien d'autre.
+            self::InvitationLinkCreated, self::InvitationLinkRegenerated, self::InvitationLinkRevoked => [],
         };
     }
 
