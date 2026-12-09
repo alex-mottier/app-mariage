@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Http\Controllers\AccountHomeController;
 use App\Http\Controllers\DesignReferenceController;
+use App\Http\Controllers\GuestImportController;
 use App\Http\Controllers\GuestListController;
 use App\Http\Controllers\HouseholdController;
 use App\Http\Controllers\WeddingHomeController;
@@ -44,6 +45,15 @@ Route::prefix('w/{wedding}')
 
         // Foyers (tâche 24b) : écriture réservée à `guests.edit` (S9) ; l'identifiant du foyer est un UUID, cherché dans le mariage
         // du contexte par l'Action (inconnu ou d'un autre mariage : 404, S5). La fiche en lecture est le panneau de la liste.
+        // Import d'un tableur (tâche 25) : écriture réservée à `guests.edit` (S9, S15). L'import est cherché dans le mariage du contexte
+        // (inconnu ou d'un autre mariage : 404, S5) ; le traitement se fait dans un job.
+        Route::middleware('can:guests.edit')->prefix('guests/import')->group(function (): void {
+            Route::get('/', [GuestImportController::class, 'show'])->name('wedding.guests.import');
+            Route::post('/', [GuestImportController::class, 'stage'])->name('wedding.guests.import.stage');
+            Route::post('{import}', [GuestImportController::class, 'start'])->whereUuid('import')->name('wedding.guests.import.start');
+            Route::delete('{import}', [GuestImportController::class, 'destroy'])->whereUuid('import')->name('wedding.guests.import.discard');
+        });
+
         Route::middleware('can:guests.edit')->prefix('guests/households')->group(function (): void {
             Route::post('/', [HouseholdController::class, 'store'])->name('wedding.households.store');
             Route::put('{household}', [HouseholdController::class, 'update'])->whereUuid('household')->name('wedding.households.update');

@@ -217,7 +217,7 @@ final readonly class SpreadsheetReader
             // Une ligne et une colonne de plus que permis : de quoi voir le dépassement sans charger le reste.
             $reader->setReadFilter($this->filter($limits->maxRows + 1, $limits->maxColumns + 1));
             $names = $reader->listWorksheetNames($path);
-            $reader->setLoadSheetsOnly([$names[0] ?? 0]);
+            $reader->setLoadSheetsOnly($names[0] ?? null);
             $spreadsheet = $reader->load($path);
         } catch (Throwable $failure) {
             throw UnreadableSpreadsheet::because(

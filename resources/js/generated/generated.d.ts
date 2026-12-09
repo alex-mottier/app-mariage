@@ -57,6 +57,14 @@ export type PersonKind = 'adult' | 'child';
 namespace Guests {
 namespace Public {
 namespace Data {
+export type ColumnMapping = {
+firstName: number | null,
+lastName: number | null,
+household: number | null,
+kind: number | null,
+email: number | null,
+phone: number | null,
+};
 export type GuestFilterOptionData = {
 id: string,
 name: string,
@@ -68,6 +76,31 @@ members: string[],
 groups: string[],
 response: App.Domains.Guests.Public.Data.GuestResponseStatus,
 };
+export type GuestImportData = {
+id: string,
+status: App.Domains.Guests.Public.Data.GuestImportStatus,
+rowCount: number,
+hasHeader: boolean,
+headers: string[],
+preview: string[][],
+mapping: App.Domains.Guests.Public.Data.ColumnMapping,
+householdsCreated: number,
+peopleCreated: number,
+rowsSkipped: number,
+problems: App.Domains.Guests.Public.Data.GuestImportProblemData[],
+failureReason: string | null,
+};
+export type GuestImportPageData = {
+maxBytes: number,
+maxRows: number,
+remainingSlots: number,
+current: App.Domains.Guests.Public.Data.GuestImportData | null,
+};
+export type GuestImportProblemData = {
+row: number,
+reason: string,
+};
+export type GuestImportStatus = 'staged' | 'queued' | 'processing' | 'done' | 'failed';
 export type GuestListData = {
 view: App.Domains.Guests.Public.Data.GuestListView,
 householdFilter: string | null,
@@ -154,6 +187,9 @@ emailVerified: boolean,
 namespace Support {
 namespace Hosts {
 export type HostGroup = 'app' | 'admin' | 'guest';
+}
+namespace Spreadsheet {
+export type SpreadsheetFormat = 'csv' | 'xlsx';
 }
 }
 }

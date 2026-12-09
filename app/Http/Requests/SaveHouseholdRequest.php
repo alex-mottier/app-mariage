@@ -23,13 +23,6 @@ final class SaveHouseholdRequest extends FormRequest
     /** Chiffres, espace, `+`, parenthèses, point, tiret, barre oblique : assez pour « +41 79 123 45 67 », pas pour du texte libre. */
     private const string PHONE_PATTERN = '/^\+?[0-9 ().\/-]{6,32}$/';
 
-    /**
-     * Contacts jamais copiés dans la session après une erreur de validation (`SESSION_DRIVER=database`).
-     *
-     * @var list<string>
-     */
-    protected $dontFlash = ['email', 'phone', 'members'];
-
     public function authorize(): bool
     {
         return true;

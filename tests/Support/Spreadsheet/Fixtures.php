@@ -48,9 +48,19 @@ final class Fixtures
     /** Un XLSX valide auquel on ajoute une entrée de `$bytes` octets nuls : se compresse à presque rien (bombe zip). */
     public static function xlsxWithPadding(string $xlsx, int $bytes): string
     {
-        return self::rewrite($xlsx, function (ZipArchive $zip) use ($bytes): void {
-            $zip->addFromString('xl/padding.bin', str_repeat("\0", $bytes));
-        });
+        // Fichier creux sur disque : la fabrique ne tient jamais `$bytes` octets en mémoire.
+        $padding = self::temp();
+        $handle = fopen($padding, 'wb');
+        ftruncate($handle, $bytes);
+        fclose($handle);
+
+        try {
+            return self::rewrite($xlsx, function (ZipArchive $zip) use ($padding): void {
+                $zip->addFile($padding, 'xl/padding.bin');
+            });
+        } finally {
+            unlink($padding);
+        }
     }
 
     /** Lit une partie d'un XLSX. */

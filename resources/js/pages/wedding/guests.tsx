@@ -1,5 +1,5 @@
 import { Head, Link, router, usePage } from '@inertiajs/react';
-import { Plus } from 'lucide-react';
+import { Plus, Upload } from 'lucide-react';
 import { buttonVariants } from '@/components/ui/button';
 import { GuestFilters } from '@/guests/guest-filters';
 import { HouseholdsTable, PeopleTable } from '@/guests/guest-table';
@@ -7,6 +7,7 @@ import { queryParams, type GuestQuery } from '@/guests/filters';
 import { summaryText, withoutHouseholdText } from '@/guests/labels';
 import { t } from '@/guests/t';
 import { guests as guestsRoute } from '@/routes/wedding';
+import { importMethod } from '@/routes/wedding/guests';
 import { withPanel } from '@/shell/panel';
 import { currentWeddingSlug } from '@/shell/wedding-switcher';
 
@@ -60,18 +61,29 @@ export default function WeddingGuests() {
                         )}
                     </div>
                     {canEdit && (
-                        <Link
-                            href={withPanel(url, {
-                                type: 'household',
-                                id: null,
-                            })}
-                            preserveScroll
-                            preserveState
-                            className={buttonVariants()}
-                        >
-                            <Plus aria-hidden="true" />
-                            {t('guests.add')}
-                        </Link>
+                        <div className="flex flex-wrap gap-2">
+                            <Link
+                                href={importMethod(slug).url}
+                                className={buttonVariants({
+                                    variant: 'outline',
+                                })}
+                            >
+                                <Upload aria-hidden="true" />
+                                {t('guests.import')}
+                            </Link>
+                            <Link
+                                href={withPanel(url, {
+                                    type: 'household',
+                                    id: null,
+                                })}
+                                preserveScroll
+                                preserveState
+                                className={buttonVariants()}
+                            >
+                                <Plus aria-hidden="true" />
+                                {t('guests.add')}
+                            </Link>
+                        </div>
                     )}
                 </header>
                 {guests.total === 0 ? (
