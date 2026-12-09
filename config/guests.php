@@ -22,4 +22,17 @@ return [
     // refus de droits écrit une ligne d'audit, m45).
     'write_rate_limit' => 60,
 
+    // Import d'un tableur (tâche 25, S15) : taille du fichier (2 Mo), lignes (en-tête compris), colonnes ; XLSX = archive zip,
+    // bornée avant lecture (entrées, taille décompressée totale, taux de compression par entrée) ; lignes de problèmes gardées.
+    'import' => [
+        'max_bytes' => 2_097_152,
+        'max_rows' => 2001,
+        'max_columns' => 30,
+        'zip_max_entries' => 100,
+        'zip_max_uncompressed_bytes' => 20_971_520,
+        'zip_max_ratio' => 100,
+        'preview_rows' => 5,
+        'max_problems' => 50,
+    ],
+
 ];

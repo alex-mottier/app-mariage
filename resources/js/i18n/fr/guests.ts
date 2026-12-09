@@ -66,6 +66,7 @@ export const guests = {
         'Le foyer et ses personnes disparaîtront de la liste des invités.',
     'guests.delete.cancel': 'Annuler',
     'guests.delete.confirm': 'Supprimer le foyer',
+    'guests.import': 'Importer',
     'guests.select.all': 'Sélectionner tous les invités affichés',
     'guests.select.row': 'Sélectionner {name}',
     'guests.selection.count': '{count} invités sélectionnés',
