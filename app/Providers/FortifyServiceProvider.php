@@ -106,10 +106,10 @@ class FortifyServiceProvider extends ServiceProvider
         // Écritures de l'import d'invités (tâche 25, S15) : 10 par minute, par compte et par mariage.
         RateLimiter::for('guest-import', function (Request $request) {
             $wedding = $request->route('wedding');
+            $weddingKey = $wedding instanceof Model ? $wedding->getKey() : $wedding;
+            $account = $request->user()?->getAuthIdentifier() ?? $request->ip();
 
-            return Limit::perMinute(10)->by(
-                'guest-import|'.($request->user()?->getAuthIdentifier() ?? $request->ip()).'|'.($wedding instanceof Model ? $wedding->getKey() : (string) $wedding),
-            );
+            return Limit::perMinute(10)->by(implode('|', ['guest-import', is_scalar($account) ? $account : '', is_scalar($weddingKey) ? $weddingKey : '']));
         });
     }
 }

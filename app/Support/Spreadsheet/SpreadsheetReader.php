@@ -87,6 +87,7 @@ final readonly class SpreadsheetReader
             fwrite($stream, $content);
             rewind($stream);
             $separator = $this->separator($content);
+            $this->refuseWideLine($content, $separator, $limits->maxColumns);
             $rows = [];
 
             while (($record = fgetcsv($stream, null, $separator, '"', '')) !== false) {
@@ -105,6 +106,20 @@ final readonly class SpreadsheetReader
             return $rows;
         } finally {
             fclose($stream);
+        }
+    }
+
+    /**
+     * `fgetcsv` construit tout l'enregistrement avant de le rendre : une ligne de 2 millions de séparateurs coûterait 144 Mo.
+     * On compte donc les séparateurs hors guillemets, ligne par ligne, avant de lire (un enregistrement a au moins autant de
+     * colonnes que de séparateurs hors guillemets, plus un).
+     */
+    private function refuseWideLine(string $content, string $separator, int $maxColumns): void
+    {
+        $unquoted = (string) preg_replace('/"(?:[^"]|"")*"/us', '', $content);
+
+        if (preg_match('/^(?:[^\r\n'.preg_quote($separator, '/').']*'.preg_quote($separator, '/').'){'.$maxColumns.'}/m', $unquoted) === 1) {
+            throw UnreadableSpreadsheet::because(UnreadableSpreadsheet::TOO_MANY_COLUMNS);
         }
     }
 
