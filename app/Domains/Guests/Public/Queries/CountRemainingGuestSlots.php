@@ -12,6 +12,9 @@ use App\Domains\Core\Internal\Person;
  */
 final readonly class CountRemainingGuestSlots
 {
+    /** Nom du verrou par mariage qui sérialise le contrôle du plafond puis l'écriture (m60, `SerializedPerWedding`). */
+    public const string LOCK = 'guests';
+
     public function __invoke(): int
     {
         return max(0, self::maxPeople() - Person::query()->count());
