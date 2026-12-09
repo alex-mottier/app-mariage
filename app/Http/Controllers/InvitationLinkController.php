@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers;
 
+use App\Domains\Access\Public\Actions\CopyInvitationLink;
 use App\Domains\Access\Public\Actions\IssueInvitationLink;
 use App\Domains\Access\Public\Actions\RegenerateInvitationLink;
 use App\Domains\Access\Public\Actions\RevokeInvitationLink;
-use App\Domains\Access\Public\Queries\RevealInvitationLink;
 use App\Domains\Core\Internal\Wedding;
 use App\Models\User;
 use Illuminate\Http\JsonResponse;
@@ -44,9 +44,9 @@ final class InvitationLinkController extends Controller
         return $this->toPanel($wedding, $household);
     }
 
-    public function reveal(Wedding $wedding, string $household, RevealInvitationLink $reveal): JsonResponse
+    public function reveal(Request $request, Wedding $wedding, string $household, CopyInvitationLink $copy): JsonResponse
     {
-        return response()->json(['url' => $reveal($household) ?? abort(404)]);
+        return response()->json(['url' => $copy($this->actor($request), $household) ?? abort(404)]);
     }
 
     private function actor(Request $request): User

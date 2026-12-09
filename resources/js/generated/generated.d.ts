@@ -32,7 +32,7 @@ venue: string | null,
 }
 namespace Compliance {
 namespace Public {
-export type AuditAction = 'grant.added' | 'grant.removed' | 'grant.refused' | 'group.member_added' | 'group.member_refused' | 'group.member_removed' | 'household.deleted' | 'invitation_link.created' | 'invitation_link.regenerated' | 'invitation_link.revoked';
+export type AuditAction = 'grant.added' | 'grant.removed' | 'grant.refused' | 'group.member_added' | 'group.member_refused' | 'group.member_removed' | 'household.deleted' | 'invitation_link.created' | 'invitation_link.regenerated' | 'invitation_link.revoked' | 'invitation_link.revealed';
 namespace Data {
 export type AuditEventData = {
 readonly id: string,

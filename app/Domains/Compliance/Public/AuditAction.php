@@ -23,6 +23,7 @@ enum AuditAction: string
     case InvitationLinkCreated = 'invitation_link.created';
     case InvitationLinkRegenerated = 'invitation_link.regenerated';
     case InvitationLinkRevoked = 'invitation_link.revoked';
+    case InvitationLinkRevealed = 'invitation_link.revealed';
 
     /**
      * Liste blanche des clés de `meta` de l'action (S12) : clé => type. Type = `'uuid'`, `'int'`, `'bool'`, le nom d'une
@@ -43,7 +44,7 @@ enum AuditAction: string
             self::GroupMemberRefused => ['rule' => self::REFUSAL_RULES],
             self::HouseholdDeleted => ['members' => 'int'],
             // Jamais le jeton ni son empreinte (S2, m47) : le foyer est le sujet, rien d'autre.
-            self::InvitationLinkCreated, self::InvitationLinkRegenerated, self::InvitationLinkRevoked => [],
+            self::InvitationLinkCreated, self::InvitationLinkRegenerated, self::InvitationLinkRevoked, self::InvitationLinkRevealed => [],
         };
     }
 
