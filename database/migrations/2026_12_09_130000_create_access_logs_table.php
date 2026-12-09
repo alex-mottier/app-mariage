@@ -19,11 +19,12 @@ return new class extends Migration
         Schema::create('access_logs', function (Blueprint $table): void {
             $table->uuid('id')->primary();
             $table->foreignUuid('wedding_id')->constrained('weddings');
-            $table->foreignUuid('household_id')->constrained('households')->cascadeOnDelete();
+            $table->uuid('household_id');
             $table->string('kind', 16);
             $table->string('agent', 32)->nullable();
             $table->timestamp('created_at')->useCurrent();
 
+            $table->foreign(['wedding_id', 'household_id'])->references(['wedding_id', 'id'])->on('households')->cascadeOnDelete();
             $table->unique(['wedding_id', 'id']);
             $table->index(['wedding_id', 'household_id', 'created_at']);
             $table->index('created_at');
