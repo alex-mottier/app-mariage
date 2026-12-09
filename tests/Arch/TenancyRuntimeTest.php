@@ -96,13 +96,15 @@ it('makes every queued class of a domain a wedding job, and allows no queued lis
 
 /**
  * Seuls ces fichiers de `app/` touchent au cache ou au stockage directement : les helpers de mariage, et le limiteur de
- * débit de connexion (clés par utilisateur et par IP, pas par mariage). Tout le reste de `app/` (domaines, traits et
+ * débit de connexion (clés par utilisateur et par IP, pas par mariage) et celui des écritures du module Invités (clé
+ * compte + slug, compteur de requêtes sans donnée de mariage, tâche 26). Tout le reste de `app/` (domaines, traits et
  * classes de `Support` qu'un domaine emploierait) passe par `WeddingCache` / `WeddingFiles`.
  */
 const DIRECT_ACCESS_ALLOWLIST = [
     'app/Support/Tenancy/WeddingCache.php',
     'app/Support/Tenancy/WeddingFiles.php',
     'app/Providers/FortifyServiceProvider.php',
+    'app/Providers/GuestWriteRateLimitServiceProvider.php',
 ];
 
 it('has no direct cache, storage or rate limiter access in app/, outside the explicit allowlist', function (): void {
