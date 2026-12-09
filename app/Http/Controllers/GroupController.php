@@ -72,7 +72,8 @@ final class GroupController extends Controller
 
     private function toList(Wedding $wedding): RedirectResponse
     {
-        return to_route('wedding.guests', ['wedding' => $wedding], 303);
+        // Retour à la page d'où vient la demande : les filtres et le panneau ouverts de la liste sont conservés.
+        return redirect()->back(303, fallback: route('wedding.guests', ['wedding' => $wedding]));
     }
 
     private function actor(Request $request): User
