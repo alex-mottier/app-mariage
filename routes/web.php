@@ -8,6 +8,7 @@ use App\Http\Controllers\GroupController;
 use App\Http\Controllers\GuestImportController;
 use App\Http\Controllers\GuestListController;
 use App\Http\Controllers\HouseholdController;
+use App\Http\Controllers\InvitationLinkController;
 use App\Http\Controllers\WeddingHomeController;
 use App\Http\Controllers\WeddingPinController;
 use Illuminate\Support\Facades\Route;
@@ -62,6 +63,14 @@ Route::prefix('w/{wedding}')
             Route::post('households', [HouseholdController::class, 'store'])->name('wedding.households.store');
             Route::put('households/{household}', [HouseholdController::class, 'update'])->whereUuid('household')->name('wedding.households.update');
             Route::delete('households/{household}', [HouseholdController::class, 'destroy'])->whereUuid('household')->name('wedding.households.destroy');
+
+            // Lien d'invitation du foyer (tâche 28a, S2) : le lien ne sort que par le POST `reveal` (réponse `no-store`).
+            Route::prefix('households/{household}/invitation-link')->whereUuid('household')->group(function (): void {
+                Route::post('/', [InvitationLinkController::class, 'store'])->name('wedding.invitation-link.issue');
+                Route::post('regenerate', [InvitationLinkController::class, 'regenerate'])->name('wedding.invitation-link.regenerate');
+                Route::delete('/', [InvitationLinkController::class, 'destroy'])->name('wedding.invitation-link.revoke');
+                Route::post('reveal', [InvitationLinkController::class, 'reveal'])->name('wedding.invitation-link.reveal');
+            });
 
             Route::post('groups', [GroupController::class, 'store'])->name('wedding.groups.store');
             Route::post('groups/{group}/people', [GroupController::class, 'addPeople'])->whereUuid('group')->name('wedding.groups.people.add');
