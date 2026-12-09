@@ -9,25 +9,25 @@ use App\Domains\Core\Internal\Person;
 use App\Domains\Guests\Public\Data\HouseholdInput;
 use App\Domains\Guests\Public\Exceptions\GuestLimitReached;
 use App\Domains\Guests\Public\Queries\CountRemainingGuestSlots;
-use App\Support\Database\Atomically;
+use App\Support\Tenancy\SerializedPerWedding;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 
 /**
  * Action : remplace le nom, le contact et les membres d'un foyer du mariage du contexte. Un membre sans identifiant est
  * créé ; un membre existant qui n'est plus dans la demande est supprimé (suppression douce). Un identifiant de foyer ou
  * de membre inconnu, d'un autre mariage ou d'un autre foyer lève `ModelNotFoundException` (404) : aucun oracle d'existence (S5).
- * Le plafond de personnes du mariage s'applique au solde (créés moins supprimés, m58).
+ * Le plafond de personnes du mariage s'applique au solde (créés moins supprimés, m58), contrôlé sous le verrou du mariage (m60).
  *
  * @throws ModelNotFoundException
  * @throws GuestLimitReached
  */
 final readonly class UpdateHousehold
 {
-    public function __construct(private Atomically $atomically, private CountRemainingGuestSlots $remaining) {}
+    public function __construct(private SerializedPerWedding $serialized, private CountRemainingGuestSlots $remaining) {}
 
     public function __invoke(string $householdId, HouseholdInput $input): void
     {
-        ($this->atomically)(function () use ($householdId, $input): void {
+        ($this->serialized)(CountRemainingGuestSlots::LOCK, function () use ($householdId, $input): void {
             $household = Household::query()->findOrFail($householdId);
             $current = $household->people()->get()->keyBy('id');
             $keptIds = [];

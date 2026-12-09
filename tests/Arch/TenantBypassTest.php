@@ -73,6 +73,7 @@ const BYPASS_ALLOWLIST = [
         'db' => 'importe Connection pour lire le schéma une fois par table',
         'wedding_id' => 'cherche la colonne',
     ],
+    'app/Support/Tenancy/SerializedPerWedding.php' => ['db' => 'transaction et verrou consultatif PostgreSQL pris par mariage (m60) : le nom du verrou vient du contexte, aucune ligne n\'est lue ni écrite'],
     'app/Support/Tenancy/WeddingPivotQueryBuilder.php' => ['db' => 'ConnectionInterface : le constructeur de la requête du pivot de mariage, dont la borne est donnée à la construction'],
     'app/Support/Tenancy/WeddingBelongsToMany.php' => [
         'join' => 'pose la jointure du pivot, avec son on sur wedding_id',

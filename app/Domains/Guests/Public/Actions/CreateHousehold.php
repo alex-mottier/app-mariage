@@ -9,21 +9,21 @@ use App\Domains\Core\Internal\Person;
 use App\Domains\Guests\Public\Data\HouseholdInput;
 use App\Domains\Guests\Public\Exceptions\GuestLimitReached;
 use App\Domains\Guests\Public\Queries\CountRemainingGuestSlots;
-use App\Support\Database\Atomically;
+use App\Support\Tenancy\SerializedPerWedding;
 
 /**
  * Action : crée un foyer et ses membres dans le mariage du contexte (S5 : `wedding_id` vient du contexte, jamais de la
- * demande). Refuse, sans rien écrire, si le plafond de personnes du mariage serait dépassé (m58). Renvoie l'identifiant du foyer.
+ * demande). Refuse, sans rien écrire, si le plafond de personnes du mariage serait dépassé (m58). Le contrôle du plafond est sérialisé par mariage (verrou consultatif, m60). Renvoie l'identifiant du foyer.
  *
  * @throws GuestLimitReached
  */
 final readonly class CreateHousehold
 {
-    public function __construct(private Atomically $atomically, private CountRemainingGuestSlots $remaining) {}
+    public function __construct(private SerializedPerWedding $serialized, private CountRemainingGuestSlots $remaining) {}
 
     public function __invoke(HouseholdInput $input): string
     {
-        return ($this->atomically)(function () use ($input): string {
+        return ($this->serialized)(CountRemainingGuestSlots::LOCK, function () use ($input): string {
             if (count($input->members) > ($this->remaining)()) {
                 throw GuestLimitReached::for(CountRemainingGuestSlots::maxPeople());
             }

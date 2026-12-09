@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Http\Controllers\AccountHomeController;
 use App\Http\Controllers\DesignReferenceController;
 use App\Http\Controllers\GroupController;
+use App\Http\Controllers\GuestImportController;
 use App\Http\Controllers\GuestListController;
 use App\Http\Controllers\HouseholdController;
 use App\Http\Controllers\WeddingHomeController;
@@ -42,6 +43,16 @@ Route::prefix('w/{wedding}')
 
         // Liste des invités (tâche 24a) : lecture seule, réservée à `guests.view` (S9) ; ni contact ni régime dans les props.
         Route::get('guests', GuestListController::class)->middleware('can:guests.view')->name('wedding.guests');
+
+        // Import d'un tableur (tâche 25) : écriture réservée à `guests.edit` (S9, S15). L'import est cherché dans le mariage du contexte
+        // (inconnu ou d'un autre mariage : 404, S5) ; le traitement se fait dans un job.
+        Route::middleware('can:guests.edit')->prefix('guests/import')->group(function (): void {
+            Route::get('/', [GuestImportController::class, 'show'])->name('wedding.guests.import');
+            // Écritures limitées (S15) : l'envoi lit et décompresse le fichier pendant la requête. Limiteur `guest-import` (par compte et par mariage).
+            Route::post('/', [GuestImportController::class, 'stage'])->middleware('throttle:guest-import')->name('wedding.guests.import.stage');
+            Route::post('{import}', [GuestImportController::class, 'start'])->middleware('throttle:guest-import')->whereUuid('import')->name('wedding.guests.import.start');
+            Route::delete('{import}', [GuestImportController::class, 'destroy'])->middleware('throttle:guest-import')->whereUuid('import')->name('wedding.guests.import.discard');
+        });
 
         // Écritures du module Invités (tâches 24b et 26) : `guests.edit` (S9) et limite de débit par compte et par mariage
         // (`guests-write`, m62). L'identifiant du foyer ou du groupe est un UUID, cherché dans le mariage du contexte par l'Action
