@@ -5,26 +5,13 @@ declare(strict_types=1);
 use App\Support\Tenancy\MissingWeddingContext;
 use App\Support\Tenancy\SerializedPerWedding;
 use Illuminate\Support\Facades\DB;
+use Tests\Support\Tenancy\AdvisoryLock;
 use Tests\Support\Tenancy\TenantAB;
 
 /*
  * Tâche 25 (m60) : le plafond d'invités se contrôle sous un verrou consultatif PostgreSQL pris **par mariage**. Le verrou
  * ne s'observe que sur PostgreSQL (`make test-pg`) : on tente de le prendre depuis une seconde connexion.
  */
-
-/** Tente de prendre le verrou du mariage depuis une autre connexion : `false` s'il est déjà tenu. */
-function lockIsFree(string $weddingId, string $name): bool
-{
-    config(['database.connections.pgsql_probe' => config('database.connections.pgsql')]);
-    DB::purge('pgsql_probe');
-
-    $rows = DB::connection('pgsql_probe')->select(
-        'select pg_try_advisory_xact_lock(hashtextextended(?, 0)) as free',
-        [SerializedPerWedding::resource($weddingId, $name)],
-    );
-
-    return (bool) $rows[0]->free;
-}
 
 it('runs the work in a transaction and returns its result', function (): void {
     TenantAB::fresh()->actAsA();
@@ -71,9 +58,9 @@ it('holds the lock of its own wedding, and only that one, while the work runs', 
     $seen = [];
 
     app(SerializedPerWedding::class)('guests', function () use ($ab, &$seen): void {
-        $seen['own'] = lockIsFree($ab->a->id, 'guests');
-        $seen['other wedding'] = lockIsFree($ab->b->id, 'guests');
-        $seen['other resource'] = lockIsFree($ab->a->id, 'other');
+        $seen['own'] = AdvisoryLock::isFree($ab->a->id, 'guests');
+        $seen['other wedding'] = AdvisoryLock::isFree($ab->b->id, 'guests');
+        $seen['other resource'] = AdvisoryLock::isFree($ab->a->id, 'other');
     });
 
     expect($seen)->toBe(['own' => false, 'other wedding' => true, 'other resource' => true]);

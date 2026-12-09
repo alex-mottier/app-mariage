@@ -71,7 +71,7 @@ export const guests = {
     'guests.import.title': 'Importer des invités',
     'guests.import.back': 'Retour aux invités',
     'guests.import.intro':
-        'Envoyez votre liste depuis un tableur (CSV ou XLSX) ou collez-la : une personne par ligne. Vous vérifierez les colonnes avant que quoi que ce soit soit ajouté.',
+        'Envoyez votre liste depuis un tableur (CSV ou XLSX) ou collez-la : une personne par ligne. Vous vérifierez les colonnes avant tout ajout.',
     'guests.import.limits':
         'Jusqu’à {rows} lignes et {size} par fichier. Place restante dans ce mariage : {slots} personnes.',
     'guests.import.file.legend': 'Un fichier',

@@ -27,6 +27,7 @@ use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Gate;
 use Tests\Support\Spreadsheet\Fixtures;
+use Tests\Support\Tenancy\AdvisoryLock;
 use Tests\Support\Tenancy\TenantAB;
 
 /*
@@ -416,7 +417,7 @@ describe('the guest cap (m58, m60)', function (): void {
         $weddingId = $this->ab->a->id;
         $seen = [];
         Household::creating(function () use (&$seen, $weddingId): void {
-            $seen[] = lockIsFree($weddingId, 'guests');
+            $seen[] = AdvisoryLock::isFree($weddingId, 'guests');
         });
 
         runImport(csvOf(guestRows(2)));
