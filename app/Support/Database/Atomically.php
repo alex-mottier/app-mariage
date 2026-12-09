@@ -22,6 +22,8 @@ final readonly class Atomically
      */
     public function __invoke(Closure $work): mixed
     {
-        return DB::transaction($work);
+        // `DB::transaction` passe la connexion à la closure : on ne la transmet jamais (sinon `$db->table(...)` contournerait le
+        // scope du mariage depuis un domaine, relecture security 24b A1).
+        return DB::transaction(static fn (): mixed => $work());
     }
 }
