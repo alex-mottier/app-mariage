@@ -1,0 +1,113 @@
+import { describe, expect, it } from 'vite-plus/test';
+import {
+    blankHousehold,
+    canAddMember,
+    fieldsOf,
+    MAX_MEMBERS,
+    payloadOf,
+    withoutMember,
+} from './household-form';
+
+const sheet: App.Domains.Guests.Public.Data.HouseholdData = {
+    id: 'h1',
+    name: 'Famille Martin',
+    email: null,
+    phone: '+41 79 000 00 00',
+    members: [
+        {
+            id: 'p1',
+            firstName: 'Marie',
+            lastName: null,
+            kind: 'adult',
+            email: 'marie@example.test',
+            phone: null,
+        },
+        {
+            id: 'p2',
+            firstName: 'Zoé',
+            lastName: 'Martin',
+            kind: 'child',
+            email: null,
+            phone: null,
+        },
+    ],
+    groups: [],
+};
+
+describe('household form', () => {
+    it('starts a new household with one empty adult', () => {
+        const fields = blankHousehold();
+
+        expect(fields.members).toHaveLength(1);
+        expect(fields.members[0]).toMatchObject({ id: null, kind: 'adult' });
+    });
+
+    it('turns a sheet into text fields, never null', () => {
+        const fields = fieldsOf(sheet);
+
+        expect(fields.email).toBe('');
+        expect(fields.phone).toBe('+41 79 000 00 00');
+        expect(fields.members[0].last_name).toBe('');
+        expect(fields.members[1].kind).toBe('child');
+    });
+
+    it('sends empty fields as null and trims the rest, keeping the member ids', () => {
+        const payload = payloadOf({
+            ...fieldsOf(sheet),
+            name: '  Famille Martin ',
+        });
+
+        expect(payload).toMatchObject({
+            name: 'Famille Martin',
+            email: null,
+            phone: '+41 79 000 00 00',
+        });
+        expect((payload.members as { id: string | null }[])[0]).toEqual({
+            id: 'p1',
+            first_name: 'Marie',
+            last_name: null,
+            kind: 'adult',
+            email: 'marie@example.test',
+            phone: null,
+        });
+    });
+
+    it('never sends a field the server does not read (no wedding or household id, no health)', () => {
+        const payload = payloadOf(fieldsOf(sheet));
+
+        expect(Object.keys(payload)).toEqual([
+            'name',
+            'email',
+            'phone',
+            'members',
+        ]);
+        expect(Object.keys((payload.members as object[])[0])).toEqual([
+            'id',
+            'first_name',
+            'last_name',
+            'kind',
+            'email',
+            'phone',
+        ]);
+    });
+
+    it('removes a member but never the last one', () => {
+        const two = fieldsOf(sheet);
+        const one = withoutMember(two, 0);
+
+        expect(one.members.map((member) => member.id)).toEqual(['p2']);
+        expect(withoutMember(one, 0)).toBe(one);
+    });
+
+    it('stops adding members at the maximum', () => {
+        const full = {
+            ...blankHousehold(),
+            members: Array.from({ length: MAX_MEMBERS }, () => ({
+                ...blankHousehold().members[0],
+            })),
+        };
+
+        expect(canAddMember(blankHousehold())).toBe(true);
+        expect(canAddMember(full)).toBe(false);
+    });
+});

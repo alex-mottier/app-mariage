@@ -1,3 +1,4 @@
+import { Link } from '@inertiajs/react';
 import type { ReactNode } from 'react';
 import { Badge } from '@/components/ui/badge';
 import {
@@ -10,9 +11,35 @@ import {
 } from '@/components/ui/table';
 import { joinNames } from '@/guests/labels';
 import { t } from '@/guests/t';
+import { withPanel } from '@/shell/panel';
 
 type PersonRow = App.Domains.Guests.Public.Data.GuestPersonRowData;
 type HouseholdRow = App.Domains.Guests.Public.Data.GuestHouseholdRowData;
+
+/** Lien d'une ligne vers la fiche de son foyer : l'adresse garde le panneau ouvert (`?panel=household:<id>`). */
+function HouseholdLink({
+    url,
+    householdId,
+    name,
+    children,
+}: {
+    url: string;
+    householdId: string;
+    name: string;
+    children: React.ReactNode;
+}) {
+    return (
+        <Link
+            href={withPanel(url, { type: 'household', id: householdId })}
+            preserveScroll
+            preserveState
+            aria-label={t('guests.row.open', { name })}
+            className="rounded-sm outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+        >
+            {children}
+        </Link>
+    );
+}
 
 /** Réponse résumée : « en attente » tant que le RSVP n'existe pas (tâche 35) ; jamais un faux « oui ». */
 function ResponseBadge({
@@ -52,7 +79,7 @@ function StackedRow({
     details,
     status,
 }: {
-    title: string;
+    title: ReactNode;
     badge?: ReactNode;
     details: string[];
     status: ReactNode;
@@ -75,13 +102,31 @@ function StackedRow({
     );
 }
 
-function PeopleList({ rows }: { rows: readonly PersonRow[] }) {
+function PeopleList({
+    rows,
+    url,
+}: {
+    rows: readonly PersonRow[];
+    url: string;
+}) {
     return (
         <StackedList label={t('guests.table.caption')}>
             {rows.map((row) => (
                 <StackedRow
                     key={row.id}
-                    title={row.name}
+                    title={
+                        row.householdId === null ? (
+                            row.name
+                        ) : (
+                            <HouseholdLink
+                                url={url}
+                                householdId={row.householdId}
+                                name={row.householdName ?? row.name}
+                            >
+                                {row.name}
+                            </HouseholdLink>
+                        )
+                    }
                     badge={
                         row.kind === 'child' && (
                             <Badge variant="outline">
@@ -102,13 +147,27 @@ function PeopleList({ rows }: { rows: readonly PersonRow[] }) {
     );
 }
 
-function HouseholdList({ rows }: { rows: readonly HouseholdRow[] }) {
+function HouseholdList({
+    rows,
+    url,
+}: {
+    rows: readonly HouseholdRow[];
+    url: string;
+}) {
     return (
         <StackedList label={t('guests.table.captionHouseholds')}>
             {rows.map((row) => (
                 <StackedRow
                     key={row.id}
-                    title={row.name}
+                    title={
+                        <HouseholdLink
+                            url={url}
+                            householdId={row.id}
+                            name={row.name}
+                        >
+                            {row.name}
+                        </HouseholdLink>
+                    }
                     details={[joinNames(row.members), ...row.groups]}
                     status={<ResponseBadge response={row.response} />}
                 />
@@ -118,10 +177,16 @@ function HouseholdList({ rows }: { rows: readonly HouseholdRow[] }) {
 }
 
 /** Vue Personnes sur ordinateur : une ligne par invité (nom, foyer, groupe, réponse). */
-export function PeopleTable({ rows }: { rows: readonly PersonRow[] }) {
+export function PeopleTable({
+    rows,
+    url,
+}: {
+    rows: readonly PersonRow[];
+    url: string;
+}) {
     return (
         <>
-            <PeopleList rows={rows} />
+            <PeopleList rows={rows} url={url} />
             <div className="hidden md:block">
                 <Table>
                     <caption className="sr-only">
@@ -154,7 +219,20 @@ export function PeopleTable({ rows }: { rows: readonly PersonRow[] }) {
                             <TableRow key={row.id} className="h-11">
                                 <TableCell className="font-medium">
                                     <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
-                                        {row.name}
+                                        {row.householdId === null ? (
+                                            row.name
+                                        ) : (
+                                            <HouseholdLink
+                                                url={url}
+                                                householdId={row.householdId}
+                                                name={
+                                                    row.householdName ??
+                                                    row.name
+                                                }
+                                            >
+                                                {row.name}
+                                            </HouseholdLink>
+                                        )}
                                         {row.kind === 'child' && (
                                             <Badge variant="outline">
                                                 {t('guests.kind.child')}
@@ -187,10 +265,16 @@ export function PeopleTable({ rows }: { rows: readonly PersonRow[] }) {
 }
 
 /** Vue Foyers : une ligne par foyer (nom, personnes, groupe, réponse). */
-export function HouseholdsTable({ rows }: { rows: readonly HouseholdRow[] }) {
+export function HouseholdsTable({
+    rows,
+    url,
+}: {
+    rows: readonly HouseholdRow[];
+    url: string;
+}) {
     return (
         <>
-            <HouseholdList rows={rows} />
+            <HouseholdList rows={rows} url={url} />
             <div className="hidden md:block">
                 <Table>
                     <caption className="sr-only">
@@ -219,7 +303,13 @@ export function HouseholdsTable({ rows }: { rows: readonly HouseholdRow[] }) {
                         {rows.map((row) => (
                             <TableRow key={row.id} className="h-11">
                                 <TableCell className="font-medium">
-                                    {row.name}
+                                    <HouseholdLink
+                                        url={url}
+                                        householdId={row.id}
+                                        name={row.name}
+                                    >
+                                        {row.name}
+                                    </HouseholdLink>
                                 </TableCell>
                                 <TableCell className="text-muted-foreground">
                                     {joinNames(row.members)}

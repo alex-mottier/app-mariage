@@ -9,6 +9,7 @@ use App\Domains\Access\Public\AccessMorphMap;
 use App\Domains\Access\Public\Permission;
 use App\Domains\Access\Public\Queries\CanAccessWedding;
 use App\Domains\Access\Public\Queries\ResolvePermissions;
+use App\Domains\Core\Internal\Household;
 use App\Domains\Core\Internal\Person;
 use App\Domains\Core\Internal\Wedding;
 use App\Http\View\GuestHeadComposer;
@@ -80,6 +81,7 @@ class AppServiceProvider extends ServiceProvider
         Relation::enforceMorphMap([
             'wedding' => Wedding::class,
             'person' => Person::class,
+            'household' => Household::class,
             ...AccessMorphMap::aliases(),
         ]);
     }

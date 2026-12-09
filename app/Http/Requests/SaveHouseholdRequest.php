@@ -1,0 +1,98 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Http\Requests;
+
+use App\Domains\Core\Internal\Person;
+use App\Domains\Core\Public\PersonKind;
+use App\Domains\Guests\Public\Data\HouseholdInput;
+use App\Domains\Guests\Public\Data\HouseholdMemberInput;
+use App\Support\Tenancy\WeddingRule;
+use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
+
+/**
+ * Création ou modification d'un foyer (tâche 24b) : nom, contact et liste complète des membres. L'accès est refusé avant, par
+ * la route (`can:guests.edit`). Seuls les champs listés sont lus : `wedding_id`, `household_id` ou un champ de santé envoyés
+ * par le client sont ignorés. L'identifiant d'un membre est cherché dans le mariage du contexte (`WeddingRule`) ; l'Action
+ * vérifie en plus qu'il appartient bien à ce foyer.
+ */
+final class SaveHouseholdRequest extends FormRequest
+{
+    /** Chiffres, espace, `+`, parenthèses, point, tiret, barre oblique : assez pour « +41 79 123 45 67 », pas pour du texte libre. */
+    private const string PHONE_PATTERN = '/^\+?[0-9 ().\/-]{6,32}$/';
+
+    /**
+     * Contacts jamais copiés dans la session après une erreur de validation (`SESSION_DRIVER=database`).
+     *
+     * @var list<string>
+     */
+    protected $dontFlash = ['email', 'phone', 'members'];
+
+    public function authorize(): bool
+    {
+        return true;
+    }
+
+    /**
+     * @return array<string, array<int, mixed>>
+     */
+    public function rules(): array
+    {
+        $maxMembers = config('guests.max_household_members');
+
+        return [
+            'name' => ['required', 'string', 'max:120'],
+            'email' => ['nullable', 'email:rfc', 'max:254'],
+            'phone' => ['nullable', 'string', 'regex:'.self::PHONE_PATTERN],
+            'members' => ['required', 'array', 'min:1', 'max:'.(is_int($maxMembers) ? $maxMembers : 20)],
+            'members.*' => ['array'],
+            'members.*.id' => ['nullable', 'uuid', 'distinct', WeddingRule::exists(Person::class)],
+            'members.*.first_name' => ['required', 'string', 'max:100'],
+            'members.*.last_name' => ['nullable', 'string', 'max:100'],
+            'members.*.kind' => ['required', Rule::enum(PersonKind::class)],
+            'members.*.email' => ['nullable', 'email:rfc', 'max:254'],
+            'members.*.phone' => ['nullable', 'string', 'regex:'.self::PHONE_PATTERN],
+        ];
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    public function attributes(): array
+    {
+        return [
+            'name' => 'nom du foyer',
+            'email' => 'adresse e-mail',
+            'phone' => 'téléphone',
+            'members' => 'membres',
+            'members.*.id' => 'membre',
+            'members.*.first_name' => 'prénom',
+            'members.*.last_name' => 'nom',
+            'members.*.kind' => 'type',
+            'members.*.email' => 'adresse e-mail',
+            'members.*.phone' => 'téléphone',
+        ];
+    }
+
+    public function toInput(): HouseholdInput
+    {
+        /** @var array{name: string, email?: string|null, phone?: string|null, members: array<int, array{id?: string|null, first_name: string, last_name?: string|null, kind: string, email?: string|null, phone?: string|null}>} $data */
+        $data = $this->validated();
+
+        return new HouseholdInput(
+            $data['name'],
+            $data['email'] ?? null,
+            $data['phone'] ?? null,
+            array_map(fn (array $member): HouseholdMemberInput => new HouseholdMemberInput(
+                $member['id'] ?? null,
+                $member['first_name'],
+                $member['last_name'] ?? null,
+                $member['kind'] === PersonKind::Child->value ? PersonKind::Child : PersonKind::Adult,
+                $member['email'] ?? null,
+                $member['phone'] ?? null,
+            ), array_values($data['members'])),
+        );
+    }
+}

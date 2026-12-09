@@ -114,4 +114,50 @@ describe('SidePanel', () => {
 
         expect(clicked).not.toHaveBeenCalled();
     });
+
+    it('does not close on Escape typed in a field of the panel (Escape belongs to the field)', () => {
+        setPage('/w/lea-marc?panel=foyer:rochat', [lea]);
+        mount(<SidePanel />);
+        const close = document.querySelector<HTMLAnchorElement>('aside a')!;
+        const clicked = vi.fn((event: Event) => event.preventDefault());
+        close.addEventListener('click', clicked);
+
+        for (const tag of ['input', 'textarea', 'select']) {
+            const field = document.createElement(tag);
+            document.body.append(field);
+            field.focus();
+
+            press(field, 'Escape');
+            field.remove();
+        }
+
+        const editable = document.createElement('div');
+        editable.setAttribute('contenteditable', 'true');
+        document.body.append(editable);
+        press(editable, 'Escape');
+        editable.remove();
+
+        expect(clicked).not.toHaveBeenCalled();
+    });
+
+    it('does not close while the command palette is open (a dialog with the search field)', () => {
+        setPage('/w/lea-marc?panel=foyer:rochat', [lea]);
+        mount(<SidePanel />);
+        const close = document.querySelector<HTMLAnchorElement>('aside a')!;
+        const clicked = vi.fn((event: Event) => event.preventDefault());
+        close.addEventListener('click', clicked);
+        const dialog = document.createElement('div');
+        dialog.setAttribute('role', 'dialog');
+        dialog.setAttribute('data-state', 'open');
+        const search = document.createElement('input');
+        dialog.append(search);
+        document.body.append(dialog);
+        search.focus();
+
+        press(search, 'Escape');
+        press(document.body, 'Escape');
+        dialog.remove();
+
+        expect(clicked).not.toHaveBeenCalled();
+    });
 });
