@@ -1,21 +1,27 @@
-import { Head, router, usePage } from '@inertiajs/react';
+import { Head, Link, router, usePage } from '@inertiajs/react';
+import { Plus } from 'lucide-react';
+import { buttonVariants } from '@/components/ui/button';
 import { GuestFilters } from '@/guests/guest-filters';
 import { HouseholdsTable, PeopleTable } from '@/guests/guest-table';
 import { queryParams, type GuestQuery } from '@/guests/filters';
 import { summaryText, withoutHouseholdText } from '@/guests/labels';
 import { t } from '@/guests/t';
 import { guests as guestsRoute } from '@/routes/wedding';
+import { withPanel } from '@/shell/panel';
 import { currentWeddingSlug } from '@/shell/wedding-switcher';
 
-type GuestsProps = { guests: App.Domains.Guests.Public.Data.GuestListData };
+type GuestsProps = {
+    guests: App.Domains.Guests.Public.Data.GuestListData;
+    canEdit: boolean;
+};
 
 /**
  * Liste des invités d'un mariage (tâche 24a, lecture seule) : une ligne par personne ou par foyer, filtrée par foyer et
  * par groupe. Les données viennent de `ListGuests` (DTO) ; les filtres vivent dans l'adresse. Le panneau d'un foyer
- * (modifier, ajouter) est la tâche 24b.
+ * s'ouvre depuis une ligne (`?panel=household:<id>`, tâche 24b) ; « Ajouter un foyer » ouvre `?panel=household`.
  */
 export default function WeddingGuests() {
-    const { guests } = usePage<GuestsProps>().props;
+    const { guests, canEdit } = usePage<GuestsProps>().props;
     const { url } = usePage();
     const slug = currentWeddingSlug(url) ?? '';
     const query: GuestQuery = {
@@ -38,18 +44,34 @@ export default function WeddingGuests() {
         <>
             <Head title={t('guests.pageTitle')} />
             <div className="mx-auto max-w-[65rem] p-4 md:p-8">
-                <header className="mb-6">
-                    <h1 className="text-2xl font-bold tracking-[-0.02em] md:text-[1.75rem]">
-                        {t('guests.title')}
-                    </h1>
-                    {guests.total > 0 && (
-                        <p className="mt-1 text-sm text-muted-foreground">
-                            {summaryText(
-                                guests.total,
-                                guests.householdOptions.length,
-                            )}{' '}
-                            {withoutHousehold}
-                        </p>
+                <header className="mb-6 flex flex-wrap items-start justify-between gap-3">
+                    <div>
+                        <h1 className="text-2xl font-bold tracking-[-0.02em] md:text-[1.75rem]">
+                            {t('guests.title')}
+                        </h1>
+                        {guests.total > 0 && (
+                            <p className="mt-1 text-sm text-muted-foreground">
+                                {summaryText(
+                                    guests.total,
+                                    guests.householdOptions.length,
+                                )}{' '}
+                                {withoutHousehold}
+                            </p>
+                        )}
+                    </div>
+                    {canEdit && (
+                        <Link
+                            href={withPanel(url, {
+                                type: 'household',
+                                id: null,
+                            })}
+                            preserveScroll
+                            preserveState
+                            className={buttonVariants()}
+                        >
+                            <Plus aria-hidden="true" />
+                            {t('guests.add')}
+                        </Link>
                     )}
                 </header>
                 {guests.total === 0 ? (
@@ -82,9 +104,12 @@ export default function WeddingGuests() {
                                 </p>
                             </section>
                         ) : guests.view === 'people' ? (
-                            <PeopleTable rows={guests.people} />
+                            <PeopleTable rows={guests.people} url={url} />
                         ) : (
-                            <HouseholdsTable rows={guests.households} />
+                            <HouseholdsTable
+                                rows={guests.households}
+                                url={url}
+                            />
                         )}
                     </>
                 )}

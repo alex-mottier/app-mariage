@@ -9,6 +9,7 @@ use App\Domains\Guests\Public\Actions\CreateHousehold;
 use App\Domains\Guests\Public\Actions\DeleteHousehold;
 use App\Domains\Guests\Public\Actions\UpdateHousehold;
 use App\Domains\Guests\Public\Exceptions\GuestLimitReached;
+use App\Domains\Guests\Public\Queries\CountRemainingGuestSlots;
 use App\Http\Requests\SaveHouseholdRequest;
 use App\Models\User;
 use Illuminate\Http\RedirectResponse;
@@ -59,6 +60,6 @@ final class HouseholdController extends Controller
 
     private function limitReached(GuestLimitReached $limit): ValidationException
     {
-        return ValidationException::withMessages(['members' => __('guests.limit_reached', ['max' => (string) config('guests.max_people')])]);
+        return ValidationException::withMessages(['members' => __('guests.limit_reached', ['max' => (string) CountRemainingGuestSlots::maxPeople()])]);
     }
 }

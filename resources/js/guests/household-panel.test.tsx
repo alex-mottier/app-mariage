@@ -1,0 +1,200 @@
+// @vitest-environment happy-dom
+import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
+import { HouseholdPanel, HouseholdPanelFooter } from './household-panel';
+import { householdPanelTitle } from './household-title';
+import { click, lea, mount, setPage, unmount } from '@/shell/test-support';
+
+const router = vi.hoisted(() => ({
+    post: vi.fn(),
+    put: vi.fn(),
+    delete: vi.fn(),
+}));
+
+vi.mock('@inertiajs/react', async () => {
+    const support = await import('@/shell/test-support');
+
+    return { ...support.inertiaMock, router };
+});
+
+afterEach(async () => {
+    vi.clearAllMocks();
+    await unmount();
+});
+
+const martin: App.Domains.Guests.Public.Data.HouseholdData = {
+    id: '0190aaaa-0000-7000-8000-000000000001',
+    name: 'Famille Martin',
+    email: 'martin@example.test',
+    phone: null,
+    members: [
+        {
+            id: '0190aaaa-0000-7000-8000-000000000002',
+            firstName: 'Marie',
+            lastName: 'Martin',
+            kind: 'adult',
+            email: null,
+            phone: null,
+        },
+    ],
+    groups: [{ id: 'g1', name: 'Amis Tom' }],
+};
+
+function open(
+    household: typeof martin | null,
+    canEdit = true,
+    panel = `household:${household?.id ?? ''}`,
+) {
+    setPage(`/w/lea-marc/guests?panel=${panel}`, [lea], {
+        household,
+        canEdit,
+    });
+}
+
+function submit() {
+    const form = document.querySelector<HTMLFormElement>(
+        'form#household-form',
+    )!;
+
+    form.dispatchEvent(
+        new Event('submit', { bubbles: true, cancelable: true }),
+    );
+}
+
+const removeButton = () =>
+    Array.from(document.querySelectorAll('button')).find(
+        (button) => button.textContent === 'Retirer',
+    ) ?? null;
+
+const memberNames = () =>
+    document.querySelectorAll('input[id^="member-"][id$="-first"]');
+
+describe('householdPanelTitle', () => {
+    it('names the sheet by its household once loaded, a new household otherwise', () => {
+        expect(householdPanelTitle(null, {})).toBe('Nouveau foyer');
+        expect(householdPanelTitle(martin.id, { household: martin })).toBe(
+            'Famille Martin',
+        );
+        expect(householdPanelTitle('other', { household: martin })).toBe(
+            'Foyer',
+        );
+        expect(householdPanelTitle(martin.id, undefined)).toBe('Foyer');
+    });
+});
+
+describe('HouseholdPanel', () => {
+    it('shows a loading state while the sheet of another household is still on the page', () => {
+        open(null, true, `household:${martin.id}`);
+        mount(<HouseholdPanel id={martin.id} />);
+
+        expect(document.body.textContent).toContain('Chargement de la fiche');
+        expect(document.querySelector('form')).toBeNull();
+    });
+
+    it('fills the form from the sheet, with its groups', () => {
+        open(martin);
+        mount(<HouseholdPanel id={martin.id} />);
+
+        expect(
+            document.querySelector<HTMLInputElement>('#household-name')!.value,
+        ).toBe('Famille Martin');
+        expect(
+            document.querySelector<HTMLInputElement>('#household-email')!.value,
+        ).toBe('martin@example.test');
+        expect(
+            document.querySelector<HTMLInputElement>('#member-0-first')!.value,
+        ).toBe('Marie');
+        expect(document.body.textContent).toContain('Amis Tom');
+    });
+
+    it('saves an existing household with PUT, keeping the member ids', () => {
+        open(martin);
+        mount(<HouseholdPanel id={martin.id} />);
+
+        submit();
+
+        expect(router.put).toHaveBeenCalledTimes(1);
+        const [url, body] = router.put.mock.calls[0];
+
+        expect(url).toBe(`/w/lea-marc/guests/households/${martin.id}`);
+        expect(body.members[0].id).toBe(martin.members[0].id);
+        expect(body.phone).toBeNull();
+    });
+
+    it('creates a new household with POST from a blank form', () => {
+        open(null, true, 'household');
+        mount(<HouseholdPanel id={null} />);
+
+        submit();
+
+        expect(router.post).toHaveBeenCalledTimes(1);
+        expect(router.post.mock.calls[0][0]).toBe(
+            '/w/lea-marc/guests/households',
+        );
+        expect(router.post.mock.calls[0][1].members).toHaveLength(1);
+    });
+
+    it('adds a person, and removes one only when more than one remain', () => {
+        open(null, true, 'household');
+        mount(<HouseholdPanel id={null} />);
+
+        expect(removeButton()).toBeNull();
+
+        click(
+            Array.from(document.querySelectorAll('button')).find(
+                (button) => button.textContent === 'Ajouter une personne',
+            )!,
+        );
+
+        expect(memberNames()).toHaveLength(2);
+
+        click(removeButton()!);
+
+        expect(memberNames()).toHaveLength(1);
+    });
+
+    it('is read-only without the edit permission: no field, no write', () => {
+        open(martin, false);
+        mount(<HouseholdPanel id={martin.id} />);
+
+        expect(document.querySelector('input')).toBeNull();
+        expect(document.body.textContent).toContain('martin@example.test');
+        expect(document.body.textContent).toContain('Marie Martin');
+    });
+
+    it('offers no new household without the edit permission', () => {
+        open(null, false, 'household');
+        mount(<HouseholdPanel id={null} />);
+
+        expect(document.querySelector('form')).toBeNull();
+    });
+});
+
+describe('HouseholdPanelFooter', () => {
+    it('offers save and delete for an existing household', () => {
+        open(martin);
+        mount(<HouseholdPanelFooter id={martin.id} />);
+
+        const save = document.querySelector('button[type="submit"]')!;
+
+        expect(save.textContent).toBe('Enregistrer');
+        expect(save.getAttribute('form')).toBe('household-form');
+        expect(document.body.textContent).toContain('Supprimer');
+    });
+
+    it('creates from the footer of a new household, without a delete button', () => {
+        open(null, true, 'household');
+        mount(<HouseholdPanelFooter id={null} />);
+
+        expect(
+            document.querySelector('button[type="submit"]')!.textContent,
+        ).toBe('Créer le foyer');
+        expect(document.body.textContent).not.toContain('Supprimer');
+    });
+
+    it('renders nothing without the edit permission', () => {
+        open(martin, false);
+        mount(<HouseholdPanelFooter id={martin.id} />);
+
+        expect(document.querySelector('button')).toBeNull();
+    });
+});

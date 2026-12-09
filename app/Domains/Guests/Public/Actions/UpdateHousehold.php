@@ -9,8 +9,8 @@ use App\Domains\Core\Internal\Person;
 use App\Domains\Guests\Public\Data\HouseholdInput;
 use App\Domains\Guests\Public\Exceptions\GuestLimitReached;
 use App\Domains\Guests\Public\Queries\CountRemainingGuestSlots;
+use App\Support\Database\Atomically;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
-use Illuminate\Support\Facades\DB;
 
 /**
  * Action : remplace le nom, le contact et les membres d'un foyer du mariage du contexte. Un membre sans identifiant est
@@ -23,11 +23,11 @@ use Illuminate\Support\Facades\DB;
  */
 final readonly class UpdateHousehold
 {
-    public function __construct(private CountRemainingGuestSlots $remaining) {}
+    public function __construct(private Atomically $atomically, private CountRemainingGuestSlots $remaining) {}
 
     public function __invoke(string $householdId, HouseholdInput $input): void
     {
-        DB::transaction(function () use ($householdId, $input): void {
+        ($this->atomically)(function () use ($householdId, $input): void {
             $household = Household::query()->findOrFail($householdId);
             $current = $household->people()->get()->keyBy('id');
             $keptIds = [];

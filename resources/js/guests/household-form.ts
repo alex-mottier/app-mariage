@@ -1,0 +1,95 @@
+type Household = App.Domains.Guests.Public.Data.HouseholdData;
+type PersonKind = App.Domains.Core.Public.PersonKind;
+
+/** Un membre dans le formulaire : champs texte jamais `null` (un champ vide est `''`), `id` null pour une personne à créer. */
+export type MemberFields = {
+    id: string | null;
+    first_name: string;
+    last_name: string;
+    kind: PersonKind;
+    email: string;
+    phone: string;
+};
+
+export type HouseholdFields = {
+    name: string;
+    email: string;
+    phone: string;
+    members: MemberFields[];
+};
+
+/** Plafond d'une demande : le même que `config('guests.max_household_members')` (le serveur revérifie). */
+export const MAX_MEMBERS = 20;
+
+export const blankMember = (): MemberFields => ({
+    id: null,
+    first_name: '',
+    last_name: '',
+    kind: 'adult',
+    email: '',
+    phone: '',
+});
+
+/** Un foyer neuf : une personne vide, prête à saisir. */
+export const blankHousehold = (): HouseholdFields => ({
+    name: '',
+    email: '',
+    phone: '',
+    members: [blankMember()],
+});
+
+export const fieldsOf = (household: Household): HouseholdFields => ({
+    name: household.name,
+    email: household.email ?? '',
+    phone: household.phone ?? '',
+    members: household.members.map((member) => ({
+        id: member.id,
+        first_name: member.firstName,
+        last_name: member.lastName ?? '',
+        kind: member.kind,
+        email: member.email ?? '',
+        phone: member.phone ?? '',
+    })),
+});
+
+/**
+ * Ce qui part au serveur : un champ vide devient `null` (le serveur le range comme « pas de valeur »), les espaces
+ * autour sont retirés. Le serveur reste seul juge du format.
+ */
+export function payloadOf(fields: HouseholdFields): Record<string, unknown> {
+    const clean = (value: string): string | null => {
+        const trimmed = value.trim();
+
+        return trimmed === '' ? null : trimmed;
+    };
+
+    return {
+        name: fields.name.trim(),
+        email: clean(fields.email),
+        phone: clean(fields.phone),
+        members: fields.members.map((member) => ({
+            id: member.id,
+            first_name: member.first_name.trim(),
+            last_name: clean(member.last_name),
+            kind: member.kind,
+            email: clean(member.email),
+            phone: clean(member.phone),
+        })),
+    };
+}
+
+export const canAddMember = (fields: HouseholdFields): boolean =>
+    fields.members.length < MAX_MEMBERS;
+
+/** Retire la personne à cet index, jamais la dernière : un foyer a toujours une personne. */
+export function withoutMember(
+    fields: HouseholdFields,
+    index: number,
+): HouseholdFields {
+    return fields.members.length <= 1
+        ? fields
+        : {
+              ...fields,
+              members: fields.members.filter((_, at) => at !== index),
+          };
+}

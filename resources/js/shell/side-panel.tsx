@@ -1,18 +1,26 @@
 import { Link, usePage } from '@inertiajs/react';
 import { X } from 'lucide-react';
-import { useEffect, useId, useRef } from 'react';
+import { Suspense, useEffect, useId, useRef } from 'react';
 import { t } from '@/i18n';
 import { parsePanel, withPanel } from '@/shell/panel';
 import { panels } from '@/shell/panels';
 
+const FIELD_SELECTOR =
+    'input, textarea, select, [contenteditable]:not([contenteditable="false"]), [role="combobox"], [role="textbox"]';
+
+/** Le focus est dans un champ de saisie : Échap y appartient (effacer, fermer une liste), il ne ferme pas le panneau. */
+function isEditingField(target: EventTarget | null): boolean {
+    return target instanceof Element && target.closest(FIELD_SELECTOR) !== null;
+}
+
 /**
  * Fiche en colonne à droite (400 px), ouverte et fermée par l'URL (`?panel=`) : en-tête avec titre, pied d'actions de la
  * fiche, glissement de 200 ms (un fondu seul en mouvement réduit) ; plein écran sur mobile. À l'ouverture, le focus va
- * au titre ; Échap ou le bouton referment (navigation Inertia sans perdre le défilement, historique remplacé) et le
+ * au titre ; Échap (hors d'un champ de saisie et d'un dialogue ouvert, dont la palette ⌘K) ou le bouton referment (navigation Inertia sans perdre le défilement, historique remplacé) et le
  * focus revient à l'élément d'où l'on venait, la ligne d'origine.
  */
 export function SidePanel() {
-    const { url } = usePage();
+    const { url, props } = usePage();
     const search = url.includes('?') ? url.slice(url.indexOf('?')) : '';
     const panel = parsePanel(search);
     const titleId = useId();
@@ -39,6 +47,7 @@ export function SidePanel() {
             if (
                 event.key === 'Escape' &&
                 !dialogOpen &&
+                !isEditingField(event.target) &&
                 !event.defaultPrevented
             ) {
                 closeRef.current?.click();
@@ -76,7 +85,7 @@ export function SidePanel() {
     const title =
         definition === null
             ? t('shell.panel.unknownTitle')
-            : definition.title(panel.id);
+            : definition.title(panel.id, props);
 
     return (
         <aside
@@ -111,12 +120,16 @@ export function SidePanel() {
                         {t('shell.panel.unknown')}
                     </p>
                 ) : (
-                    <Content id={panel.id} />
+                    <Suspense fallback={null}>
+                        <Content id={panel.id} />
+                    </Suspense>
                 )}
             </div>
             {Footer !== null && (
                 <footer className="flex shrink-0 items-center justify-end gap-2 border-t border-border p-3">
-                    <Footer id={panel.id} />
+                    <Suspense fallback={null}>
+                        <Footer id={panel.id} />
+                    </Suspense>
                 </footer>
             )}
         </aside>

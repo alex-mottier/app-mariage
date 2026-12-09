@@ -8,8 +8,8 @@ use App\Domains\Compliance\Public\Actions\RecordAuditEvent;
 use App\Domains\Compliance\Public\AuditAction;
 use App\Domains\Core\Internal\Household;
 use App\Models\User;
+use App\Support\Database\Atomically;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
-use Illuminate\Support\Facades\DB;
 
 /**
  * Action : supprime (suppression douce, réversible) un foyer du mariage du contexte et ses membres. Un foyer inconnu ou d'un
@@ -20,11 +20,11 @@ use Illuminate\Support\Facades\DB;
  */
 final readonly class DeleteHousehold
 {
-    public function __construct(private RecordAuditEvent $audit) {}
+    public function __construct(private Atomically $atomically, private RecordAuditEvent $audit) {}
 
     public function __invoke(User $actor, string $householdId): void
     {
-        DB::transaction(function () use ($actor, $householdId): void {
+        ($this->atomically)(function () use ($actor, $householdId): void {
             $household = Household::query()->findOrFail($householdId);
             $members = $household->people()->get();
 

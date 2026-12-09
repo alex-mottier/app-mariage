@@ -70,7 +70,7 @@ final class SaveHouseholdRequest extends FormRequest
 
     public function toInput(): HouseholdInput
     {
-        /** @var array{name: string, email?: string|null, phone?: string|null, members: list<array{id?: string|null, first_name: string, last_name?: string|null, kind: string, email?: string|null, phone?: string|null}>} $data */
+        /** @var array{name: string, email?: string|null, phone?: string|null, members: array<int, array{id?: string|null, first_name: string, last_name?: string|null, kind: string, email?: string|null, phone?: string|null}>} $data */
         $data = $this->validated();
 
         return new HouseholdInput(
@@ -81,7 +81,7 @@ final class SaveHouseholdRequest extends FormRequest
                 $member['id'] ?? null,
                 $member['first_name'],
                 $member['last_name'] ?? null,
-                PersonKind::from($member['kind']),
+                $member['kind'] === PersonKind::Child->value ? PersonKind::Child : PersonKind::Adult,
                 $member['email'] ?? null,
                 $member['phone'] ?? null,
             ), array_values($data['members'])),
