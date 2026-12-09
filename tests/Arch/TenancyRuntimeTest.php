@@ -104,6 +104,7 @@ const DIRECT_ACCESS_ALLOWLIST = [
     'app/Support/Tenancy/WeddingCache.php',
     'app/Support/Tenancy/WeddingFiles.php',
     'app/Providers/FortifyServiceProvider.php',
+    'app/Providers/GuestSiteRateLimitServiceProvider.php',
     'app/Providers/GuestWriteRateLimitServiceProvider.php',
 ];
 
