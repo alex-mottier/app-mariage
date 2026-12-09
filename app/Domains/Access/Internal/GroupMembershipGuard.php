@@ -42,7 +42,7 @@ final readonly class GroupMembershipGuard
 
         $actorPersonId = Membership::query()->where('user_id', $actor->getKey())->value('person_id');
 
-        if (is_string($actorPersonId) && in_array($actorPersonId, $personIds, true)) {
+        if (is_string($actorPersonId) && in_array(strtolower($actorPersonId), array_map(strtolower(...), $personIds), true)) {
             $this->refuse($actor, 'own_rights');
 
             throw GrantRefused::ownRights();

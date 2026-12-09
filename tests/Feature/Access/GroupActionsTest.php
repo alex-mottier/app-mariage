@@ -106,6 +106,27 @@ describe('AddPeopleToGroup', function (): void {
         });
     });
 
+    it('refuses the actor own person given in upper case, logs own_rights and writes nothing (A1)', function (): void {
+        $this->ab->inA(function (): void {
+            $ids = [$this->people[0]->id, strtoupper($this->actorPerson->id)];
+
+            expect(fn () => app(AddPeopleToGroup::class)($this->actor, $this->group->id, $ids))->toThrow(GrantRefused::class)
+                ->and($this->group->people()->count())->toBe(0)
+                ->and(AuditEvent::query()->where('action', AuditAction::GroupMemberAdded)->count())->toBe(0)
+                ->and(refusalRules())->toBe(['own_rights']);
+        });
+    });
+
+    it('treats the same id in both cases as one person', function (): void {
+        $this->ab->inA(function (): void {
+            $id = $this->people[0]->id;
+
+            app(AddPeopleToGroup::class)($this->actor, $this->group->id, [$id, strtoupper($id)]);
+
+            expect($this->group->people()->count())->toBe(1);
+        });
+    });
+
     it('refuses a group carrying a grant the actor does not hold, and keeps the refusal in the log', function (): void {
         $this->ab->inA(function (): void {
             Grant::factory()->forGroup($this->group)->permission(Permission::BudgetView)->create();

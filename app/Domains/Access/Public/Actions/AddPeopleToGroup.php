@@ -41,15 +41,20 @@ final readonly class AddPeopleToGroup
      */
     public function __invoke(User $actor, string $groupId, array $personIds): void
     {
-        $personIds = array_values(array_unique($personIds));
+        // Les uuid se comparent sans la casse en base : on normalise avant de dédoublonner (A1).
+        $personIds = array_values(array_unique(array_map(strtolower(...), $personIds)));
 
         if ($personIds === [] || count($personIds) > self::MAX_PEOPLE) {
             throw new InvalidArgumentException('Select between 1 and '.self::MAX_PEOPLE.' people.');
         }
 
+        $requested = count($personIds);
         $group = Group::query()->findOrFail($groupId);
 
-        if (Person::query()->whereIn('id', $personIds)->count() !== count($personIds)) {
+        // Le garde, l'écriture et l'audit travaillent sur les ids lus en base, jamais sur ceux du client (A1).
+        $personIds = array_values(Person::query()->whereIn('id', $personIds)->get()->map(fn (Person $person): string => $person->id)->all());
+
+        if (count($personIds) !== $requested) {
             throw (new ModelNotFoundException)->setModel(Person::class);
         }
 
