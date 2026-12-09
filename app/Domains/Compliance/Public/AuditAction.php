@@ -18,6 +18,7 @@ enum AuditAction: string
     case GrantRefused = 'grant.refused';
     case GroupMemberAdded = 'group.member_added';
     case GroupMemberRefused = 'group.member_refused';
+    case HouseholdDeleted = 'household.deleted';
 
     /**
      * Liste blanche des clés de `meta` de l'action (S12) : clé => type. Type = `'uuid'`, `'int'`, `'bool'`, le nom d'une
@@ -35,6 +36,7 @@ enum AuditAction: string
             self::GrantRefused => ['rule' => self::REFUSAL_RULES, 'permission' => Permission::class],
             self::GroupMemberAdded => ['person_id' => 'uuid'],
             self::GroupMemberRefused => ['rule' => self::REFUSAL_RULES],
+            self::HouseholdDeleted => ['members' => 'int'],
         };
     }
 
