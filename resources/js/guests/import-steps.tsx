@@ -35,7 +35,7 @@ import {
     toSelectValue,
     type ColumnMapping,
 } from '@/guests/import-form';
-import { t } from '@/guests/t';
+import { t } from '@/guests/import-t';
 import { guests as guestsRoute } from '@/routes/wedding';
 import { discard, stage, start } from '@/routes/wedding/guests/import';
 

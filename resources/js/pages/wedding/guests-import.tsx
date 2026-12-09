@@ -6,7 +6,7 @@ import {
     ResultStep,
     UploadStep,
 } from '@/guests/import-steps';
-import { t } from '@/guests/t';
+import { t } from '@/guests/import-t';
 import { guests as guestsRoute } from '@/routes/wedding';
 import { currentWeddingSlug } from '@/shell/wedding-switcher';
 

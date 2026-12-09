@@ -1,4 +1,4 @@
-import { t } from '@/guests/t';
+import { t } from '@/guests/import-t';
 
 export type ColumnMapping = App.Domains.Guests.Public.Data.ColumnMapping;
 export type MappingField = keyof ColumnMapping;
