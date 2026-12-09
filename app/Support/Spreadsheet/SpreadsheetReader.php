@@ -126,15 +126,9 @@ final readonly class SpreadsheetReader
     /** Séparateur le plus fréquent dans la première ligne non vide, hors guillemets : `;` (Excel français), tabulation (collage) ou `,`. */
     private function separator(string $content): string
     {
-        $first = '';
         $unquoted = (string) preg_replace('/"(?:[^"]|"")*"/us', '', $content);
-
-        foreach (preg_split('/\R/u', $unquoted) ?: [] as $line) {
-            if (trim($line) !== '') {
-                $first = $line;
-                break;
-            }
-        }
+        // Première ligne non vide, cherchée sans découper le contenu : 2 Mo de lignes vides donneraient deux millions d'éléments (A1).
+        $first = preg_match('/^[^\r\n]*\S[^\r\n]*/mu', $unquoted, $match) === 1 ? $match[0] : '';
 
         $best = ',';
         $bestCount = substr_count($first, ',');
