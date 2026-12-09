@@ -3,12 +3,15 @@
 declare(strict_types=1);
 
 use App\Domains\Access\Internal\InvitationLink;
+use App\Domains\Access\Internal\InvitationToken;
 use App\Domains\Access\Internal\Membership;
 use App\Domains\Access\Public\Actions\IssueInvitationLink;
 use App\Domains\Access\Public\Queries\ResolveInvitationToken;
 use App\Domains\Access\Public\Queries\RevealInvitationLink;
 use App\Domains\Compliance\Internal\AuditEvent;
+use App\Domains\Compliance\Public\AuditAction;
 use App\Domains\Core\Internal\Household;
+use App\Domains\Guests\Public\Actions\DeleteHousehold;
 use App\Http\Middleware\HandleInertiaRequests;
 use App\Models\User;
 use Illuminate\Http\Request;
@@ -89,6 +92,43 @@ describe('flow', function (): void {
             ->and(json_encode(session()->all()))->not->toContain($token)
             ->and(implode('', $logs))->not->toContain($token)
             ->and(json_encode(DB::table('audit_events')->get()))->not->toContain($token);
+    });
+
+    it('audits every copy of the link, with the household as subject and never the token or its hash', function (): void {
+        $this->actingAs($this->user);
+        $this->post(linkUrl('alpha', $this->household->id));
+
+        $url = $this->postJson(linkUrl('alpha', $this->household->id, '/reveal'))->json('url');
+        $this->postJson(linkUrl('alpha', $this->household->id, '/reveal'))->assertOk();
+        $token = basename((string) $url);
+
+        $events = $this->ab->inA(fn () => AuditEvent::query()->where('action', AuditAction::InvitationLinkRevealed)->get());
+
+        expect($events)->toHaveCount(2)
+            ->and($events->every(fn (AuditEvent $event): bool => $event->subject_type === 'household'
+                && $event->subject_id === $this->household->id
+                && $event->actor_user_id === $this->user->id
+                && $event->meta === []))->toBeTrue()
+            ->and(json_encode(DB::table('audit_events')->get()))->not->toContain($token)->not->toContain(InvitationToken::hash($token));
+    });
+
+    it('does not audit a copy that finds no active link', function (): void {
+        $this->actingAs($this->user)->postJson(linkUrl('alpha', $this->household->id, '/reveal'))->assertNotFound();
+
+        expect($this->ab->inA(fn () => AuditEvent::query()->where('action', AuditAction::InvitationLinkRevealed)->count()))->toBe(0);
+    });
+
+    it('revokes the link of a household when the household is deleted', function (): void {
+        $this->actingAs($this->user);
+        $this->post(linkUrl('alpha', $this->household->id));
+        $token = basename((string) $this->postJson(linkUrl('alpha', $this->household->id, '/reveal'))->json('url'));
+
+        $this->ab->inA(fn () => app(DeleteHousehold::class)($this->user, $this->household->id));
+
+        expect(app(ResolveInvitationToken::class)($token)?->isActive())->toBeFalse()
+            ->and($this->ab->inA(fn () => InvitationLink::query()->whereNull('revoked_at')->count()))->toBe(0)
+            ->and($this->ab->inA(fn () => app(RevealInvitationLink::class)($this->household->id)))->toBeNull();
+        $this->postJson(linkUrl('alpha', $this->household->id, '/reveal'))->assertNotFound();
     });
 
     it('answers 404 to a reveal when the household has no active link', function (): void {
