@@ -163,13 +163,14 @@ jobs:
         if: failure()
         run: docker compose --env-file .env.docker logs --tail=80 postgres s3
 
-  # Tests en vrai navigateur (tâche 24c, pest-plugin-browser + Chromium sans tête). Même zone que `tests` (ils lisent le même code et le front construit) ;
-  # base SQLite en mémoire (phpunit.xml), aucun service : le serveur HTTP du test tourne dans le processus Pest. Pas encore un check requis des rulesets.
+  # Tests en vrai navigateur (tâche 24c, pest-plugin-browser + Chromium sans tête). Base SQLite en mémoire (phpunit.xml), aucun service :
+  # le serveur HTTP du test tourne dans le processus Pest. Pas un check requis des rulesets.
+  # Seulement à la release (décision d'Alex, 2026-12-09) : PR vers `main`, push sur `main`, cron et lancement manuel. Jamais sur une PR vers
+  # `develop` ni sur un push sur `develop` ; en dev, `composer test:browser` en local.
   browser:
     name: browser
     needs: changes
-    # Saute le job si sa zone n'a pas changé ; si `changes` échoue, le job tourne (en cas de doute, on lance).
-    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.tests == 'true') }}
+    if: ${{ !cancelled() && (github.base_ref == 'main' || github.ref == 'refs/heads/main' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') }}
     runs-on: ubuntu-26.04
     timeout-minutes: 15
     steps:
