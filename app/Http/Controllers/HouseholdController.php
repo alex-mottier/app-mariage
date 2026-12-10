@@ -11,7 +11,6 @@ use App\Domains\Guests\Public\Actions\UpdateHousehold;
 use App\Domains\Guests\Public\Exceptions\GuestLimitReached;
 use App\Domains\Guests\Public\Queries\CountRemainingGuestSlots;
 use App\Http\Requests\SaveHouseholdRequest;
-use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
@@ -48,7 +47,7 @@ final class HouseholdController extends Controller
 
     public function destroy(Request $request, Wedding $wedding, string $household, DeleteHousehold $delete): RedirectResponse
     {
-        $delete($request->user() instanceof User ? $request->user() : abort(401), $household);
+        $delete($request->user() ?? abort(401), $household);
 
         return to_route('wedding.guests', ['wedding' => $wedding], 303);
     }

@@ -8,7 +8,6 @@ use App\Domains\Access\Public\Actions\PinWedding;
 use App\Domains\Access\Public\Actions\UnpinWedding;
 use App\Domains\Core\Internal\Wedding;
 use App\Http\Requests\WeddingPinRequest;
-use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 
 /**
@@ -19,14 +18,14 @@ final class WeddingPinController extends Controller
 {
     public function store(WeddingPinRequest $request, Wedding $wedding, PinWedding $pin): RedirectResponse
     {
-        $pin($wedding, $request->user() instanceof User ? $request->user() : abort(401));
+        $pin($wedding, $request->user() ?? abort(401));
 
         return back();
     }
 
     public function destroy(WeddingPinRequest $request, Wedding $wedding, UnpinWedding $unpin): RedirectResponse
     {
-        $unpin($wedding, $request->user() instanceof User ? $request->user() : abort(401));
+        $unpin($wedding, $request->user() ?? abort(401));
 
         return back();
     }
