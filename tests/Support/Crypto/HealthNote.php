@@ -24,6 +24,8 @@ final class HealthNote extends Model
 
     protected $guarded = [];
 
+    protected $hidden = ['allergies'];
+
     protected function casts(): array
     {
         return ['allergies' => HealthEncrypted::class];

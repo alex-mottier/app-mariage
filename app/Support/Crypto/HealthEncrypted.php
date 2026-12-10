@@ -17,7 +17,7 @@ use Illuminate\Database\Eloquent\Model;
  */
 final class HealthEncrypted implements CastsAttributes
 {
-    public function get(Model $model, string $key, mixed $value, array $attributes): ?string
+    public function get(Model $model, string $key, #[\SensitiveParameter] mixed $value, #[\SensitiveParameter] array $attributes): ?string
     {
         if ($value === null) {
             return null;
@@ -26,7 +26,7 @@ final class HealthEncrypted implements CastsAttributes
         return HealthEncrypter::fromConfig()->decrypt(is_string($value) ? $value : '');
     }
 
-    public function set(Model $model, string $key, mixed $value, array $attributes): ?string
+    public function set(Model $model, string $key, #[\SensitiveParameter] mixed $value, #[\SensitiveParameter] array $attributes): ?string
     {
         if ($value === null) {
             return null;

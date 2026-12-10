@@ -22,15 +22,19 @@ final readonly class HealthEncrypter
     /**
      * @param  list<string>  $previousKeys
      */
-    public function __construct(string $key, array $previousKeys, string $cipher, string $appKey)
-    {
+    public function __construct(
+        #[\SensitiveParameter] string $key,
+        #[\SensitiveParameter] array $previousKeys,
+        string $cipher,
+        #[\SensitiveParameter] string $appKey,
+    ) {
         $raw = self::parse($key, $cipher, 'HEALTH_KEY');
 
         if ($appKey !== '' && hash_equals(self::decodeKey($appKey), $raw)) {
             throw new HealthKeyException('HEALTH_KEY must differ from APP_KEY (S13).');
         }
 
-        $previous = array_map(fn (string $old): string => self::parse($old, $cipher, 'HEALTH_PREVIOUS_KEYS'), $previousKeys);
+        $previous = array_map(fn (#[\SensitiveParameter] string $old): string => self::parse($old, $cipher, 'HEALTH_PREVIOUS_KEYS'), $previousKeys);
 
         $this->current = new Encrypter($raw, $cipher);
         $this->withPrevious = (new Encrypter($raw, $cipher))->previousKeys($previous);
@@ -56,7 +60,7 @@ final readonly class HealthEncrypter
         );
     }
 
-    public function encrypt(string $value): string
+    public function encrypt(#[\SensitiveParameter] string $value): string
     {
         return $this->current->encryptString($value);
     }
@@ -64,7 +68,7 @@ final readonly class HealthEncrypter
     /**
      * @throws DecryptException si ni la clé courante ni une ancienne clé ne déchiffrent.
      */
-    public function decrypt(string $payload): string
+    public function decrypt(#[\SensitiveParameter] string $payload): string
     {
         return $this->withPrevious->decryptString($payload);
     }
@@ -72,7 +76,7 @@ final readonly class HealthEncrypter
     /**
      * Vrai si la valeur ne se déchiffre pas avec la clé courante (elle dépend d'une ancienne clé).
      */
-    public function usesPreviousKey(string $payload): bool
+    public function usesPreviousKey(#[\SensitiveParameter] string $payload): bool
     {
         try {
             $this->current->decryptString($payload);
@@ -86,12 +90,12 @@ final readonly class HealthEncrypter
     /**
      * Réécrit la valeur avec la clé courante.
      */
-    public function reencrypt(string $payload): string
+    public function reencrypt(#[\SensitiveParameter] string $payload): string
     {
         return $this->encrypt($this->decrypt($payload));
     }
 
-    private static function parse(string $key, string $cipher, string $name): string
+    private static function parse(#[\SensitiveParameter] string $key, string $cipher, string $name): string
     {
         $raw = self::decodeKey($key);
 
@@ -102,7 +106,7 @@ final readonly class HealthEncrypter
         return $raw;
     }
 
-    private static function decodeKey(string $key): string
+    private static function decodeKey(#[\SensitiveParameter] string $key): string
     {
         return str_starts_with($key, 'base64:') ? (string) base64_decode(substr($key, 7), true) : $key;
     }

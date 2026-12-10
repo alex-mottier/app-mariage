@@ -71,3 +71,13 @@ it('refuses to start without a valid health key', function (string $env): void {
 
     expect($code)->not->toBe(0)->and($out)->not->toContain('started');
 })->with(['local', 'production']);
+
+it('runs health:check before migrate, and migrates nothing when the key is invalid', function (): void {
+    [, , , $calls] = runEntrypoint(['APP_ENV' => 'local', 'RUN_MIGRATIONS' => 'true']);
+
+    expect(strpos($calls, 'health:check'))->toBeLessThan(strpos($calls, 'migrate'));
+
+    [, , , $callsOnFailure] = runEntrypoint(['APP_ENV' => 'local', 'RUN_MIGRATIONS' => 'true'], healthCheckExit: 1);
+
+    expect($callsOnFailure)->toContain('health:check')->not->toContain('migrate');
+});

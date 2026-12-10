@@ -82,3 +82,13 @@ describe('health:reencrypt', function (): void {
             ->and(HealthEncrypter::fromConfig()->usesPreviousKey($raw))->toBeFalse();
     });
 });
+
+it('health:reencrypt with no declared source says so and keeps the old key', function (): void {
+    config(['health.sources' => []]);
+
+    $this->artisan('health:reencrypt')
+        ->expectsOutputToContain('No health source is declared')
+        ->expectsOutputToContain('Keep the old key')
+        ->doesntExpectOutputToContain('Remove the old key')
+        ->assertExitCode(0);
+});

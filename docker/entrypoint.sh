@@ -5,6 +5,10 @@ set -eu
 cd /app
 mkdir -p storage/framework/cache storage/framework/sessions storage/framework/views storage/logs bootstrap/cache
 
+# Clé santé (S13) avant toute migration, pour tous les rôles et tous les environnements, local compris : absente, invalide ou égale à APP_KEY,
+# le conteneur refuse de démarrer plutôt que de chiffrer avec la mauvaise clé (ou de planter à la première allergie).
+php artisan health:check
+
 # Local : migrations au démarrage du seul service qui le demande. En prod, c'est le pipeline de déploiement.
 if [ "${RUN_MIGRATIONS:-false}" = "true" ]; then
     php artisan migrate --force
@@ -27,10 +31,6 @@ case "${APP_ENV:-}" in
     local | testing) ;;
     *) php artisan hosts:check ;;
 esac
-
-# Clé santé (S13) pour tous les rôles et tous les environnements, local compris : absente, invalide ou égale à APP_KEY,
-# le conteneur refuse de démarrer plutôt que de chiffrer avec la mauvaise clé (ou de planter à la première allergie).
-php artisan health:check
 
 if [ "${APP_ENV:-}" = "production" ]; then
     php artisan optimize

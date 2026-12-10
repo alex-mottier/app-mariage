@@ -18,6 +18,11 @@ final class HealthNoteSource implements HealthColumn
         return 'health_crypto_test_rows.allergies';
     }
 
+    public function columns(): array
+    {
+        return [HealthNote::class => ['allergies']];
+    }
+
     public function reencrypt(HealthEncrypter $encrypter): int
     {
         $count = 0;

@@ -31,9 +31,10 @@ class HealthReencrypt extends Command
         }
 
         $sources = config('health.sources');
+        $sources = is_array($sources) ? $sources : [];
         $total = 0;
 
-        foreach (is_array($sources) ? $sources : [] as $class) {
+        foreach ($sources as $class) {
             $source = is_string($class) ? app($class) : null;
 
             if (! $source instanceof HealthColumn) {
@@ -45,6 +46,12 @@ class HealthReencrypt extends Command
             $count = $source->reencrypt($encrypter);
             $total += $count;
             $this->line("{$source->label()}: {$count} value(s) rewritten.");
+        }
+
+        if ($sources === []) {
+            $this->warn('No health source is declared in config/health.php (sources): nothing was rewritten. Keep the old key in HEALTH_PREVIOUS_KEYS.');
+
+            return self::SUCCESS;
         }
 
         $this->info("Done: {$total} value(s) rewritten. Remove the old key from HEALTH_PREVIOUS_KEYS.");
