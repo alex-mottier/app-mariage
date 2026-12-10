@@ -44,6 +44,13 @@ export const guests = {
     'guests.panel.members': 'Personnes',
     'guests.panel.groups': 'Groupes',
     'guests.panel.noGroups': 'Aucun groupe',
+    'guests.groups.hint':
+        'Les groupes de chaque personne. Retirez-la d’un groupe ou ajoutez-la à un groupe existant, ou à un nouveau.',
+    'guests.groups.remove': 'Retirer {person} du groupe {group}',
+    'guests.groups.addLabel': 'Ajouter {person} à un groupe',
+    'guests.groups.choose': 'Choisir un groupe',
+    'guests.groups.name': 'Nom du nouveau groupe',
+    'guests.groups.submit': 'Ajouter',
     'guests.panel.readOnly':
         'Vous pouvez consulter cette fiche, pas la modifier.',
     'guests.panel.none': 'Non renseigné',
@@ -72,6 +79,9 @@ export const guests = {
     'guests.selection.count': '{count} invités sélectionnés',
     'guests.selection.one': 'Un invité sélectionné',
     'guests.selection.clear': 'Tout désélectionner',
+    'guests.selection.label': 'Sélection d’invités',
+    'guests.selection.hint':
+        'Cochez des invités pour les ajouter à un groupe ou en créer un.',
     'guests.group.add': 'Ajouter au groupe',
     'guests.group.title': 'Ajouter au groupe',
     'guests.group.description':

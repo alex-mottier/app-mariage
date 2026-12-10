@@ -81,3 +81,52 @@ describe('selection column (task 26)', () => {
         expect(handlers.onToggleAll).toHaveBeenCalledTimes(1);
     });
 });
+
+describe('selection bar (task 26b)', () => {
+    const bar = async (personIds: string[]) => {
+        const { SelectionBar } = await import('./group-actions');
+
+        mount(
+            <SelectionBar
+                slug="lea-marc"
+                groups={[{ id: 'g1', name: 'Amis' }]}
+                personIds={personIds}
+                onDone={vi.fn()}
+                onClear={vi.fn()}
+            />,
+        );
+    };
+    const addButton = () =>
+        Array.from(document.querySelectorAll('button')).find((button) =>
+            button.textContent?.includes('Ajouter au groupe'),
+        )!;
+
+    it('is there without a selection, tells what to do and keeps the add button disabled', async () => {
+        await bar([]);
+
+        expect(
+            document.querySelector('[data-test="selection-bar"]'),
+        ).not.toBeNull();
+        expect(document.body.textContent).toContain(t('guests.selection.hint'));
+        expect(addButton().disabled).toBe(true);
+        expect(document.body.textContent).not.toContain(
+            t('guests.selection.clear'),
+        );
+    });
+
+    it('announces the count, enables the add button and offers to clear', async () => {
+        await bar(['p1', 'p2']);
+
+        const status = document.querySelector(
+            '[data-test="selection-bar"] [role="status"]',
+        );
+
+        expect(status?.textContent).toBe(
+            t('guests.selection.count', { count: 2 }),
+        );
+        expect(addButton().disabled).toBe(false);
+        expect(document.body.textContent).toContain(
+            t('guests.selection.clear'),
+        );
+    });
+});

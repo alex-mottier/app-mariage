@@ -21,6 +21,7 @@ const sheet: App.Domains.Guests.Public.Data.HouseholdData = {
             kind: 'adult',
             email: 'marie@example.test',
             phone: null,
+            groups: [],
         },
         {
             id: 'p2',
@@ -29,6 +30,7 @@ const sheet: App.Domains.Guests.Public.Data.HouseholdData = {
             kind: 'child',
             email: null,
             phone: null,
+            groups: [],
         },
     ],
     groups: [],

@@ -33,7 +33,7 @@ type GuestsProps = {
 
 /**
  * Liste des invités d'un mariage (tâche 24a, lecture seule) : une ligne par personne ou par foyer, filtrée par foyer et
- * par groupe. En vue Personnes, `guests.edit` ouvre la sélection multiple et « Ajouter au groupe » (tâche 26). Les données viennent de `ListGuests` (DTO) ; les filtres vivent dans l'adresse. Le panneau d'un foyer
+ * par groupe. En vue Personnes, `guests.edit` ouvre la sélection multiple et « Ajouter au groupe » (tâche 26) : la barre est en tête, collante (26b). Les données viennent de `ListGuests` (DTO) ; les filtres vivent dans l'adresse. Le panneau d'un foyer
  * s'ouvre depuis une ligne (`?panel=household:<id>`, tâche 24b) ; « Ajouter un foyer » ouvre `?panel=household`.
  */
 export default function WeddingGuests() {
@@ -129,6 +129,17 @@ export default function WeddingGuests() {
                     </section>
                 ) : (
                     <>
+                        {selection && (
+                            <Suspense fallback={null}>
+                                <SelectionBar
+                                    slug={slug}
+                                    groups={guests.groupOptions}
+                                    personIds={personIds(selected, shownIds)}
+                                    onDone={() => setPicked(emptySelection)}
+                                    onClear={() => setPicked(emptySelection)}
+                                />
+                            </Suspense>
+                        )}
                         <GuestFilters
                             query={query}
                             households={guests.householdOptions}
@@ -158,17 +169,6 @@ export default function WeddingGuests() {
                                 rows={guests.households}
                                 url={url}
                             />
-                        )}
-                        {selection && selected.size > 0 && (
-                            <Suspense fallback={null}>
-                                <SelectionBar
-                                    slug={slug}
-                                    groups={guests.groupOptions}
-                                    personIds={personIds(selected, shownIds)}
-                                    onDone={() => setPicked(emptySelection)}
-                                    onClear={() => setPicked(emptySelection)}
-                                />
-                            </Suspense>
                         )}
                     </>
                 )}

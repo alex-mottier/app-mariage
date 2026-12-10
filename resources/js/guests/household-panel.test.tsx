@@ -38,6 +38,7 @@ const martin: App.Domains.Guests.Public.Data.HouseholdData = {
             kind: 'adult',
             email: null,
             phone: null,
+            groups: [{ id: 'g1', name: 'Amis Tom' }],
         },
     ],
     groups: [{ id: 'g1', name: 'Amis Tom' }],
@@ -51,6 +52,12 @@ function open(
     setPage(`/w/lea-marc/guests?panel=${panel}`, [lea], {
         household,
         canEdit,
+        guests: {
+            groupOptions: [
+                { id: 'g1', name: 'Amis Tom' },
+                { id: 'g2', name: 'Famille' },
+            ],
+        },
     });
 }
 
@@ -200,5 +207,45 @@ describe('HouseholdPanelFooter', () => {
         mount(<HouseholdPanelFooter id={martin.id} />);
 
         expect(document.querySelector('button')).toBeNull();
+    });
+});
+
+describe('groups section (task 26b)', () => {
+    const labelled = (label: string) =>
+        document.querySelector<HTMLElement>(`[aria-label="${label}"]`);
+
+    it('shows the groups of each person with a remove button that calls the existing route', () => {
+        open(martin);
+        mount(<HouseholdPanel id={martin.id} />);
+
+        click(labelled('Retirer Marie Martin du groupe Amis Tom')!);
+
+        expect(router.delete).toHaveBeenCalledWith(
+            `/w/lea-marc/guests/groups/g1/people/${martin.members[0].id}`,
+            expect.objectContaining({ preserveScroll: true }),
+        );
+    });
+
+    it('offers a named add field for each person', () => {
+        open({
+            ...martin,
+            members: [{ ...martin.members[0], groups: [] }],
+        });
+        mount(<HouseholdPanel id={martin.id} />);
+
+        expect(
+            document.querySelector(
+                '#person-groups-' + martin.members[0].id + '-choice',
+            ),
+        ).not.toBeNull();
+        expect(router.post).not.toHaveBeenCalled();
+    });
+
+    it('hides every group control without guests.edit', () => {
+        open(martin, false);
+        mount(<HouseholdPanel id={martin.id} />);
+
+        expect(labelled('Retirer Marie Martin du groupe Amis Tom')).toBeNull();
+        expect(document.querySelector('[id^="person-groups-"]')).toBeNull();
     });
 });

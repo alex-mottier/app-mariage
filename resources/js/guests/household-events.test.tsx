@@ -38,6 +38,7 @@ const household: App.Domains.Guests.Public.Data.HouseholdData = {
             kind: 'adult',
             email: null,
             phone: null,
+            groups: [],
         },
         {
             id: leo,
@@ -46,6 +47,7 @@ const household: App.Domains.Guests.Public.Data.HouseholdData = {
             kind: 'child',
             email: null,
             phone: null,
+            groups: [],
         },
     ],
     groups: [],

@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Domains\Access\Internal\Group;
 use App\Domains\Access\Internal\Membership;
 use App\Domains\Core\Internal\Event;
 use App\Domains\Core\Internal\Household;
@@ -127,4 +128,59 @@ it('uses the events section of the household panel at 375 px: reachable, tappabl
 
     // Le clic pose l'exception ; l'état affiché vient de la page rechargée par le serveur après la redirection.
     $page->click($button)->assertSee('Invité en plus')->assertSee('Son groupe : pas invité')->assertSee('Annuler l’exception (retirer)')->assertNoJavaScriptErrors();
+});
+
+it('keeps the selection bar at the top of the list at 375 px, visible and above the bottom bar even after scrolling', function (): void {
+    Person::factory()->count(25)->create(['household_id' => null]);
+
+    $page = visit('/w/alpha/guests')->on()->mobile()->resize(375, 812);
+    $page->assertSee('Marie Martin')->assertSee('Cochez des invités');
+
+    // Cases visibles sans survol : opaques et assez larges pour être vues.
+    expect($page->script("() => { const c = document.querySelector('[role=checkbox]'); return getComputedStyle(c).opacity === '1' && c.getBoundingClientRect().width >= 16; }"))->toBeTrue();
+
+    $page->script("() => document.querySelectorAll('[role=checkbox]')[1].click()");
+    $page->assertSee('Un invité sélectionné')->script('() => window.scrollTo(0, 400)');
+    $page->wait(0.3);
+
+    // Collée en haut de l'écran, entièrement visible, au-dessus de la barre basse.
+    $box = $page->script("() => { const r = document.querySelector('[data-test=selection-bar]').getBoundingClientRect(); const nav = document.querySelector('nav.fixed').getBoundingClientRect(); return { top: r.top, bottom: r.bottom, navTop: nav.top }; }");
+
+    expect($box['top'])->toBeGreaterThanOrEqual(0)->toBeLessThan(2)
+        ->and($box['bottom'])->toBeLessThan($box['navTop'])
+        ->and($page->script('() => document.documentElement.scrollWidth <= window.innerWidth'))->toBeTrue();
+});
+
+it('adds a person to an existing group, creates a new one and removes her, from the household panel at 375 px', function (): void {
+    $household = Household::factory()->create(['name' => 'Famille Lambert']);
+    $anna = Person::factory()->create(['first_name' => 'Anna', 'last_name' => 'Lambert', 'household_id' => $household->id]);
+    Group::factory()->create(['name' => 'Amis']);
+
+    $page = visit('/w/alpha/guests?panel=household:'.$household->id)->on()->mobile()->resize(375, 812);
+    $page->assertSee('Famille Lambert')->assertSee('Aucun groupe')->wait(0.6);
+
+    $choice = '#person-groups-'.$anna->id.'-choice';
+    $pick = fn (string $label) => $page->script("() => { const o = [...document.querySelectorAll('[role=option]')].find((e) => e.textContent.trim() === '{$label}'); o.click(); }");
+    $submit = "() => [...document.querySelectorAll('[data-test=side-panel] button')].find((b) => b.textContent.trim() === 'Ajouter').click()";
+
+    expect($page->script('() => document.documentElement.scrollWidth <= window.innerWidth'))->toBeTrue();
+
+    $page->script("() => document.querySelector('{$choice}').scrollIntoView()");
+    $page->click($choice)->wait(0.3);
+    $pick('Amis');
+    $page->script($submit);
+    $page->assertSee('Amis')->assertDontSee('Aucun groupe');
+
+    $page->click($choice)->wait(0.3);
+    $pick('Nouveau groupe…');
+    $page->type('[aria-label="Nom du nouveau groupe"]', 'Collègues');
+    $page->script($submit);
+    $page->assertSee('Collègues');
+
+    // Retrait : le bouton fait au moins 44 px sur téléphone, le groupe disparaît de la page rechargée.
+    $remove = '[aria-label="Retirer Anna Lambert du groupe Amis"]';
+    expect($page->script("() => document.querySelector('{$remove}').getBoundingClientRect().height"))->toBeGreaterThanOrEqual(44);
+    $page->click($remove)->wait(0.5);
+    expect($page->script("() => document.querySelector('{$remove}')"))->toBeNull();
+    $page->assertSee('Collègues')->assertNoJavaScriptErrors();
 });

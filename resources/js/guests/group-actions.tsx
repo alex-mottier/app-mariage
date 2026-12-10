@@ -22,14 +22,12 @@ import {
     SelectValue,
 } from '@/components/ui/select';
 import { Spinner } from '@/components/ui/spinner';
+import { NEW_GROUP } from '@/guests/groups';
 import { t } from '@/guests/t';
 import { store } from '@/routes/wedding/groups';
 import { add } from '@/routes/wedding/groups/people';
 
 type Option = App.Domains.Guests.Public.Data.GuestFilterOptionData;
-
-/** Valeur du choix « Nouveau groupe… » : jamais un identifiant (les groupes sont des UUID). */
-export const NEW_GROUP = 'new';
 
 type Props = {
     slug: string;
@@ -41,7 +39,7 @@ type Props = {
 };
 
 /**
- * Barre de la sélection (tâche 26) : nombre d'invités choisis, « Ajouter au groupe » et « Tout désélectionner ». Le
+ * Barre de la sélection (tâche 26, en tête de la liste et collante depuis la 26b : visible dès l'arrivée, même sans sélection) : nombre d'invités choisis, « Ajouter au groupe » et « Tout désélectionner ». Le
  * dialogue propose les groupes existants et « Nouveau groupe… » (création à la volée, avec la sélection). Le serveur refait
  * toutes les vérifications (`guests.edit`, droits du groupe) : un refus revient en message du formulaire.
  */
@@ -57,13 +55,23 @@ export function SelectionBar({
     return (
         <div
             role="region"
-            aria-label={t('guests.group.add')}
-            className="sticky bottom-3 z-10 mt-4 flex flex-wrap items-center gap-2 rounded-lg border bg-card p-2 pl-4 shadow-md"
+            aria-label={t('guests.selection.label')}
+            data-test="selection-bar"
+            className="sticky top-0 z-20 mb-4 flex flex-wrap items-center gap-2 rounded-lg border bg-card p-2 pl-4 shadow-md"
         >
-            <p className="mr-auto text-sm font-medium" aria-live="polite">
-                {count === 1
-                    ? t('guests.selection.one')
-                    : t('guests.selection.count', { count })}
+            <p
+                className={
+                    count === 0
+                        ? 'mr-auto text-sm text-muted-foreground'
+                        : 'mr-auto text-sm font-medium'
+                }
+                role="status"
+            >
+                {count === 0
+                    ? t('guests.selection.hint')
+                    : count === 1
+                      ? t('guests.selection.one')
+                      : t('guests.selection.count', { count })}
             </p>
             <AddToGroupDialog
                 slug={slug}
@@ -71,10 +79,17 @@ export function SelectionBar({
                 personIds={personIds}
                 onDone={onDone}
             />
-            <Button type="button" variant="ghost" size="sm" onClick={onClear}>
-                <X aria-hidden="true" />
-                {t('guests.selection.clear')}
-            </Button>
+            {count > 0 && (
+                <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    onClick={onClear}
+                >
+                    <X aria-hidden="true" />
+                    {t('guests.selection.clear')}
+                </Button>
+            )}
         </div>
     );
 }
@@ -131,7 +146,11 @@ function AddToGroupDialog({
             }}
         >
             <DialogTrigger asChild>
-                <Button type="button" size="sm">
+                <Button
+                    type="button"
+                    size="sm"
+                    disabled={personIds.length === 0}
+                >
                     <UsersRound aria-hidden="true" />
                     {t('guests.group.add')}
                 </Button>

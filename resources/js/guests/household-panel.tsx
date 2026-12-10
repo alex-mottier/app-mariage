@@ -39,6 +39,7 @@ import {
     InvitationLinkSection,
 } from '@/guests/invitation-link';
 import { HouseholdEventsSection } from '@/guests/household-events';
+import { HouseholdGroupsSection } from '@/guests/person-groups';
 import { t } from '@/guests/t';
 import { destroy, store, update } from '@/routes/wedding/households';
 import { currentWeddingSlug } from '@/shell/wedding-switcher';
@@ -82,6 +83,9 @@ export function HouseholdPanel({ id }: { id: string | null }) {
     return canEdit ? (
         <div className="space-y-6">
             <HouseholdForm key={id ?? 'new'} household={household} />
+            {household !== null && (
+                <HouseholdGroupsSection household={household} />
+            )}
             {household !== null && (
                 <HouseholdEventsSection household={household} />
             )}
@@ -238,32 +242,6 @@ function HouseholdForm({ household }: { household: Household | null }) {
                     </Button>
                 )}
             </section>
-
-            {household !== null && (
-                <section
-                    className="space-y-2"
-                    aria-labelledby="household-groups"
-                >
-                    <h3 id="household-groups" className="text-sm font-semibold">
-                        {t('guests.panel.groups')}
-                    </h3>
-                    {household.groups.length === 0 ? (
-                        <p className="text-sm text-muted-foreground">
-                            {t('guests.panel.noGroups')}
-                        </p>
-                    ) : (
-                        <ul className="flex flex-wrap gap-1.5">
-                            {household.groups.map((group) => (
-                                <li key={group.id}>
-                                    <Badge variant="outline">
-                                        {group.name}
-                                    </Badge>
-                                </li>
-                            ))}
-                        </ul>
-                    )}
-                </section>
-            )}
         </form>
     );
 }
