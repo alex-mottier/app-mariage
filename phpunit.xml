@@ -21,8 +21,10 @@
         </include>
     </source>
     <php>
-        <!-- La suite (datasets des tests d'architecture et de rejeu A/B) dépasse les 128 Mo par défaut du CLI. -->
-        <ini name="memory_limit" value="256M"/>
+        <!-- La suite (datasets des tests d'architecture et de rejeu A/B) dépasse les 128 Mo par défaut du CLI. Pic mesuré le
+             2026-12-10 dans les conditions de la CI (Postgres, S3) : 237 Mo sur develop ; la mémoire s'accumule d'un test à
+             l'autre (cause à chercher). 512 Mo laissent de la marge sans masquer une fuite d'un seul test. -->
+        <ini name="memory_limit" value="512M"/>
         <env name="APP_ENV" value="testing"/>
         <env name="APP_HOST" value="app.mariage.localhost"/>
         <env name="ADMIN_HOST" value="admin.mariage.localhost"/>
