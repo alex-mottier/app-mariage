@@ -7,3 +7,7 @@ c661f9926e4903588ecb5bd88ab56483d4f4a31d:.gitleaksignore:generic-api-key:2
 cd00fab33e67d1472cd2e9d9ac5dd9f0717498c8:tests/Unit/Logging/RedactInvitationLinksTest.php:generic-api-key:13
 # 4. Faux jeton d'invitation d'un test (tâche 31b), commit d'origine.
 0d2b4d3ae6f01ed544608c00888979a3a2b01112:tests/Feature/Guest/GuestThrottleTest.php:generic-api-key:162
+# 5 et 6. Les mêmes faux jetons dans le commit de squash de la PR #75 sur develop (les empreintes dépendent du commit).
+# Les deux lignes portent désormais un commentaire gitleaks:allow : un futur squash ne les signalera plus.
+df5e31f8c3f46191435c400b74228c99e21c9ef1:tests/Feature/Guest/GuestThrottleTest.php:generic-api-key:162
+df5e31f8c3f46191435c400b74228c99e21c9ef1:tests/Unit/Logging/RedactInvitationLinksTest.php:generic-api-key:13
