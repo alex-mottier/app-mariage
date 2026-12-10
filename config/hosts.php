@@ -37,6 +37,9 @@ return [
     // (GET et POST du bouton comptés) et freine l'essai de jetons. Les 429 sont comptés au journal (`guest.rate_limited`).
     'guest_invitation_rate_limit' => (int) env('GUEST_INVITATION_RATE_LIMIT', 30),
 
+    // Envois de réponses `POST /repondre` (tâche 32a) : requêtes par minute et par IP, en plus de `guest-site`.
+    'guest_rsvp_rate_limit' => (int) env('GUEST_RSVP_RATE_LIMIT', 20),
+
     // Slugs réservés et motif de route : source unique App\Support\Hosts\Slug (réutilisée à la création du mariage).
     'reserved_slugs' => Slug::RESERVED,
 
