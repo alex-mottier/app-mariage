@@ -2,9 +2,17 @@
 
 declare(strict_types=1);
 
+use App\Domains\Access\Internal\Group;
+use App\Domains\Access\Internal\InvitationLink;
 use App\Domains\Access\Public\Queries\ListUserWeddings;
+use App\Domains\Core\Internal\Event;
+use App\Domains\Core\Internal\Household;
 use App\Domains\Core\Internal\Person;
 use App\Domains\Core\Internal\Wedding;
+use App\Domains\Core\Public\Queries\ListEvents;
+use App\Domains\Guests\Internal\EventGroupInvitation;
+use App\Domains\Guests\Internal\EventPersonException;
+use App\Domains\Guests\Public\Queries\InvitedEvents;
 use App\Models\User;
 use App\Support\Tenancy\WeddingContext;
 use Database\Seeders\DatabaseSeeder;
@@ -66,7 +74,7 @@ it('only seeds fictitious data in local and testing', function (string $environm
     'empty' => ['', false],
 ]);
 
-it('seeds a few fictitious guests in the demo wedding only, without touching existing ones', function (): void {
+it('seeds a few fictitious guests in each demo wedding, without touching existing ones', function (): void {
     $this->seed(DatabaseSeeder::class);
     $this->seed(DatabaseSeeder::class);
 
@@ -75,5 +83,54 @@ it('seeds a few fictitious guests in the demo wedding only, without touching exi
         fn (): int => Person::query()->count(),
     );
 
-    expect($count('demo'))->toBe(9)->and($count('autre'))->toBe(0);
+    expect($count('demo'))->toBe(9)->and($count('autre'))->toBe(4);
+});
+
+it('seeds groups, events, invitations, exceptions and invitation links per wedding, idempotently', function (): void {
+    $counts = function (): array {
+        $rows = [];
+
+        foreach (['demo', 'autre'] as $slug) {
+            $rows[$slug] = app(WeddingContext::class)->run(
+                Wedding::query()->where('slug', $slug)->firstOrFail(),
+                fn (): array => [
+                    'groups' => Group::query()->count(),
+                    'memberships' => (int) Group::query()->withCount('people')->get()->sum('people_count'),
+                    'events' => Event::query()->count(),
+                    'invitations' => EventGroupInvitation::query()->count(),
+                    'exceptions' => EventPersonException::query()->count(),
+                    'links' => InvitationLink::query()->whereNull('revoked_at')->count(),
+                ],
+            );
+        }
+
+        return $rows;
+    };
+
+    $this->seed(DatabaseSeeder::class);
+    $first = $counts();
+    $this->seed(DatabaseSeeder::class);
+
+    expect($counts())->toBe($first)
+        ->and($first['demo'])->toBe(['groups' => 4, 'memberships' => 9, 'events' => 4, 'invitations' => 12, 'exceptions' => 2, 'links' => 3])
+        ->and($first['autre'])->toBe(['groups' => 2, 'memberships' => 4, 'events' => 2, 'invitations' => 3, 'exceptions' => 1, 'links' => 1]);
+});
+
+it('excludes the demo child from the dinner and adds the colleague to it', function (): void {
+    $this->seed(DatabaseSeeder::class);
+
+    $demo = Wedding::query()->where('slug', 'demo')->firstOrFail();
+    [$dinnerId, $invitedByName] = app(WeddingContext::class)->run($demo, function (): array {
+        $dinner = collect(app(ListEvents::class)()->events)->firstWhere('name', 'Dîner');
+        $people = Person::query()->get()->keyBy(fn (Person $person): string => $person->first_name);
+        $household = Household::query()->where('name', 'Famille Rochat')->firstOrFail();
+        $rochat = app(InvitedEvents::class)($household->id)->eventIdsByPerson;
+
+        return [$dinner->id, [
+            'Claire' => $rochat[$people['Claire']->id] ?? [],
+            'Zoé' => $rochat[$people['Zoé']->id] ?? [],
+        ]];
+    });
+
+    expect($invitedByName['Claire'])->toContain($dinnerId)->and($invitedByName['Zoé'])->not->toContain($dinnerId);
 });

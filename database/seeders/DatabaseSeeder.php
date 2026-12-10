@@ -4,12 +4,21 @@ declare(strict_types=1);
 
 namespace Database\Seeders;
 
+use App\Domains\Access\Public\Actions\AddPeopleToGroup;
+use App\Domains\Access\Public\Actions\CreateGroup;
 use App\Domains\Access\Public\Actions\EnsureMembership;
+use App\Domains\Access\Public\Actions\IssueInvitationLink;
 use App\Domains\Access\Public\MembershipPreset;
+use App\Domains\Access\Public\Queries\ListGroupMemberships;
 use App\Domains\Core\Internal\Household;
 use App\Domains\Core\Internal\Person;
 use App\Domains\Core\Internal\Wedding;
+use App\Domains\Core\Public\Actions\CreateEvent;
+use App\Domains\Core\Public\Data\EventInput;
 use App\Domains\Core\Public\PersonKind;
+use App\Domains\Core\Public\Queries\ListEvents;
+use App\Domains\Guests\Public\Actions\InviteGroupToEvent;
+use App\Domains\Guests\Public\Actions\SetPersonEventException;
 use App\Models\User;
 use App\Support\Tenancy\WeddingContext;
 use Illuminate\Database\Seeder;
@@ -42,20 +51,132 @@ class DatabaseSeeder extends Seeder
         }
 
         $this->guests($demo);
+        $this->guests($autre, [
+            'Famille Dubois' => [['Élise', 'Dubois', PersonKind::Adult], ['Karim', 'Dubois', PersonKind::Adult], ['Lina', 'Dubois', PersonKind::Child]],
+            'Thomas Blanc' => [['Thomas', 'Blanc', PersonKind::Adult]],
+        ]);
+
+        $this->agenda($demo, $user, [
+            'Famille de la mariée' => ['Claire Rochat', 'Julien Rochat', 'Zoé Rochat', 'Anh Nguyen', 'Mai Nguyen'],
+            'Famille du marié' => ['Marie Martin', 'Paul Martin'],
+            'Amis' => ['Hugo Bernard'],
+            'Collègues' => ['Anouk Zeller'],
+        ], [
+            'Cérémonie' => new EventInput('Cérémonie', 'Temple de Cully', 'Place du Temple, 1096 Cully', '2027-06-13T15:00', '2027-06-13T16:00'),
+            'Vin d\'honneur' => new EventInput('Vin d\'honneur', 'Caveau de Cully', 'Quai Forel, 1096 Cully', '2027-06-13T16:30', '2027-06-13T18:30'),
+            'Dîner' => new EventInput('Dîner', 'Salle des Mariadoules', 'Route de la Corniche, 1096 Cully', '2027-06-13T19:30', '2027-06-14T01:00'),
+            'Brunch du lendemain' => new EventInput('Brunch du lendemain', 'Domaine de Lavaux', 'Chemin des Vignes, 1096 Cully', '2027-06-14T10:30', '2027-06-14T13:00'),
+        ], [
+            'Famille de la mariée' => ['Cérémonie', 'Vin d\'honneur', 'Dîner', 'Brunch du lendemain'],
+            'Famille du marié' => ['Cérémonie', 'Vin d\'honneur', 'Dîner', 'Brunch du lendemain'],
+            'Amis' => ['Cérémonie', 'Vin d\'honneur', 'Dîner'],
+            'Collègues' => ['Vin d\'honneur'],
+        ], [
+            // Un enfant de la famille n'est pas invité au dîner ; une collègue l'est en plus de son groupe.
+            ['Dîner', 'Zoé Rochat', false],
+            ['Dîner', 'Anouk Zeller', true],
+        ], ['Famille Rochat', 'Famille Nguyen', 'Hugo Bernard']);
+
+        $this->agenda($autre, $user, [
+            'Famille de la mariée' => ['Élise Dubois', 'Karim Dubois', 'Lina Dubois'],
+            'Amis' => ['Thomas Blanc'],
+        ], [
+            'Cérémonie' => new EventInput('Cérémonie', 'Chapelle de Gruyères', null, '2027-04-24T14:00', '2027-04-24T15:00'),
+            'Dîner' => new EventInput('Dîner', 'Château de Gruyères', null, '2027-04-24T19:00', '2027-04-25T00:00'),
+        ], [
+            'Famille de la mariée' => ['Cérémonie', 'Dîner'],
+            'Amis' => ['Cérémonie'],
+        ], [
+            ['Dîner', 'Lina Dubois', false],
+        ], ['Famille Dubois']);
     }
 
     /**
-     * Quelques invités fictifs pour le mariage `demo` (tâche 24a), seulement si le mariage n'en a aucun : une base déjà
-     * semée ou des invités ajoutés à la main ne sont pas touchés.
+     * Groupes, événements, invitations par groupe, exceptions par personne et liens d'invitation d'un mariage de démo
+     * (tâches 26 à 28a), par les Actions publiques. Chaque étape est idempotente : un second passage ne crée rien, et une
+     * personne ou un foyer absent (base semée avant, ou supprimé à la main) est ignoré. Aucun jeton n'est lu ni affiché.
+     *
+     * @param  array<string, list<string>>  $groups  nom du groupe => « Prénom Nom » de ses membres
+     * @param  array<string, EventInput>  $events  nom de l'événement => saisie
+     * @param  array<string, list<string>>  $invitations  nom du groupe => noms des événements
+     * @param  list<array{string, string, bool}>  $exceptions  [événement, « Prénom Nom », invité ?]
+     * @param  list<string>  $linkedHouseholds  noms des foyers qui reçoivent un lien d'invitation actif
      */
-    private function guests(Wedding $wedding): void
+    private function agenda(Wedding $wedding, User $user, array $groups, array $events, array $invitations, array $exceptions, array $linkedHouseholds): void
     {
-        app(WeddingContext::class)->run($wedding, function (): void {
+        app(WeddingContext::class)->run($wedding, function () use ($user, $groups, $events, $invitations, $exceptions, $linkedHouseholds): void {
+            $groupIds = [];
+            foreach (array_keys($groups) as $name) {
+                $groupIds[$name] = $this->groupId($name) ?? app(CreateGroup::class)($user, $name);
+            }
+
+            $people = [];
+            foreach (Person::query()->get() as $person) {
+                $people[$person->first_name.' '.$person->last_name] = $person->id;
+            }
+
+            foreach ($groups as $name => $members) {
+                $ids = array_values(array_filter(array_map(fn (string $member): ?string => $people[$member] ?? null, $members)));
+                if ($ids !== []) {
+                    app(AddPeopleToGroup::class)($user, $groupIds[$name], $ids);
+                }
+            }
+
+            $eventIds = [];
+            foreach (app(ListEvents::class)()->events as $event) {
+                $eventIds[$event->name] = $event->id;
+            }
+            foreach ($events as $name => $input) {
+                $eventIds[$name] ??= app(CreateEvent::class)($input);
+            }
+
+            foreach ($invitations as $group => $eventNames) {
+                foreach ($eventNames as $eventName) {
+                    app(InviteGroupToEvent::class)($eventIds[$eventName], $groupIds[$group]);
+                }
+            }
+
+            foreach ($exceptions as [$eventName, $member, $invited]) {
+                if (isset($people[$member])) {
+                    app(SetPersonEventException::class)($eventIds[$eventName], $people[$member], $invited);
+                }
+            }
+
+            foreach ($linkedHouseholds as $name) {
+                $household = Household::query()->where('name', $name)->first();
+                if ($household !== null) {
+                    app(IssueInvitationLink::class)($user, $household->id);
+                }
+            }
+        });
+    }
+
+    private function groupId(string $name): ?string
+    {
+        foreach (app(ListGroupMemberships::class)()->groups as $group) {
+            if ($group->name === $name) {
+                return $group->id;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * Quelques invités fictifs (tâche 24a ; jeu par défaut = celui du mariage `demo`), seulement si le mariage n'en a aucun : une base déjà
+     * semée ou des invités ajoutés à la main ne sont pas touchés.
+     *
+     * @param  array<string, list<array{string, string, PersonKind}>>|null  $households  foyer => [prénom, nom, type]
+     */
+    private function guests(Wedding $wedding, ?array $households = null): void
+    {
+        app(WeddingContext::class)->run($wedding, function () use ($households): void {
             if (Person::query()->exists()) {
                 return;
             }
 
-            $households = [
+            $standalone = $households === null;
+            $households ??= [
                 'Famille Rochat' => [['Claire', 'Rochat', PersonKind::Adult], ['Julien', 'Rochat', PersonKind::Adult], ['Zoé', 'Rochat', PersonKind::Child]],
                 'Famille Nguyen' => [['Anh', 'Nguyen', PersonKind::Adult], ['Mai', 'Nguyen', PersonKind::Adult]],
                 'Famille Martin' => [['Marie', 'Martin', PersonKind::Adult], ['Paul', 'Martin', PersonKind::Adult]],
@@ -71,7 +192,9 @@ class DatabaseSeeder extends Seeder
                 }
             }
 
-            Person::query()->create(['first_name' => 'Anouk', 'last_name' => 'Zeller']);
+            if ($standalone) {
+                Person::query()->create(['first_name' => 'Anouk', 'last_name' => 'Zeller']);
+            }
         });
     }
 
