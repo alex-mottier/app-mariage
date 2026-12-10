@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Http\Controllers\GuestHomeController;
+use App\Http\Controllers\GuestHouseholdController;
 use App\Http\Controllers\GuestInvitationController;
 use Illuminate\Support\Facades\Route;
 
@@ -15,6 +16,9 @@ use Illuminate\Support\Facades\Route;
  */
 
 Route::get('/', GuestHomeController::class)->name('guest.home');
+
+// « Ce n'est pas vous ? » (31c, S3) : POST (CSRF du groupe `web`), invalide la session du foyer.
+Route::post('/non-merci', [GuestHouseholdController::class, 'forget'])->name('guest.household.forget');
 
 // Lien personnel d'un foyer (31a, S1-S3) : GET ne consomme rien ; le bouton des aperçus est un POST ; Referrer-Policy: no-referrer.
 Route::middleware('no.referrer')->group(function (): void {

@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Domains\Access\Internal\InvitationLink;
 use App\Domains\Access\Public\Actions\IssueInvitationLink;
 use App\Domains\Access\Public\Actions\RegenerateInvitationLink;
 use App\Domains\Access\Public\Actions\RevokeInvitationLink;
@@ -148,7 +149,10 @@ describe('exchange', function (): void {
 
     it('refuses a session whose household belongs to another wedding than the sub-domain', function (): void {
         [$other] = exLinkIn($this->b);
-        $this->withSession(['guest.link' => $this->token, 'guest.household' => $other->id, 'guest.wedding' => $this->b->id])
+        // L'identifiant réel du lien de B (pas le jeton) : seule la comparaison de mariage doit refuser la session.
+        $otherLinkId = exInContext($this->b, fn () => InvitationLink::query()->where('household_id', $other->id)->value('id'));
+        expect($otherLinkId)->toBeString();
+        $this->withSession(['guest.link' => $otherLinkId, 'guest.household' => $other->id, 'guest.wedding' => $this->b->id])
             ->get(exHost($this->a).'/')->assertOk();
 
         $this->assertGuest('guest');

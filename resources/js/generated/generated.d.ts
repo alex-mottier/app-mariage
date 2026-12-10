@@ -156,6 +156,9 @@ phone: string | null,
 members: App.Domains.Guests.Public.Data.HouseholdMemberData[],
 groups: App.Domains.Access.Public.Data.GroupData[],
 };
+export type HouseholdGreetingData = {
+firstNames: string[],
+};
 export type HouseholdMemberData = {
 id: string,
 firstName: string,
