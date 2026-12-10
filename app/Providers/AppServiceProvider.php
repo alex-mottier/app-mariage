@@ -14,6 +14,7 @@ use App\Domains\Access\Public\Queries\ResolvePermissions;
 use App\Domains\Core\Internal\Household;
 use App\Domains\Core\Internal\Person;
 use App\Domains\Core\Internal\Wedding;
+use App\Domains\Export\Public\ExportMorphMap;
 use App\Http\View\GuestHeadComposer;
 use App\Models\User;
 use App\Support\Hosts\HostBoundSsrGateway;
@@ -91,6 +92,7 @@ class AppServiceProvider extends ServiceProvider
             'person' => Person::class,
             'household' => Household::class,
             ...AccessMorphMap::aliases(),
+            ...ExportMorphMap::aliases(),
         ]);
     }
 

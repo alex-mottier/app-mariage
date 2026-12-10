@@ -12,6 +12,7 @@ use App\Http\Controllers\GuestListController;
 use App\Http\Controllers\HouseholdController;
 use App\Http\Controllers\InvitationLinkController;
 use App\Http\Controllers\PersonEventExceptionController;
+use App\Http\Controllers\QrPdfController;
 use App\Http\Controllers\WeddingHomeController;
 use App\Http\Controllers\WeddingPinController;
 use Illuminate\Support\Facades\Route;
@@ -78,6 +79,13 @@ Route::prefix('w/{wedding}')
             Route::post('groups', [GroupController::class, 'store'])->name('wedding.groups.store');
             Route::post('groups/{group}/people', [GroupController::class, 'addPeople'])->whereUuid('group')->name('wedding.groups.people.add');
             Route::delete('groups/{group}/people/{person}', [GroupController::class, 'removePerson'])->whereUuid(['group', 'person'])->name('wedding.groups.people.remove');
+        });
+
+        // PDF des QR des foyers (tâche 29, S16) : `wedding.export` (le PDF porte le lien de tous les foyers, S9). Génération dans un job,
+        // téléchargement par cette route authentifiée (jamais d'URL publique du stockage), expiré après 48 h (410), chaque téléchargement audité.
+        Route::middleware(['can:wedding.export', 'throttle:guests-write'])->prefix('guests/qr-pdf')->group(function (): void {
+            Route::post('/', [QrPdfController::class, 'store'])->name('wedding.qr-pdf.store');
+            Route::get('{export}', [QrPdfController::class, 'download'])->whereUuid('export')->name('wedding.qr-pdf.download');
         });
 
         // Événements (tâche 27a) : lecture et écriture réservées à `events.manage` (S9), écritures limitées comme celles des invités

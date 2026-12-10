@@ -24,6 +24,8 @@ enum AuditAction: string
     case InvitationLinkRegenerated = 'invitation_link.regenerated';
     case InvitationLinkRevoked = 'invitation_link.revoked';
     case InvitationLinkRevealed = 'invitation_link.revealed';
+    case QrPdfRequested = 'qr_pdf.requested';
+    case QrPdfDownloaded = 'qr_pdf.downloaded';
 
     /**
      * Liste blanche des clés de `meta` de l'action (S12) : clé => type. Type = `'uuid'`, `'int'`, `'bool'`, le nom d'une
@@ -45,6 +47,9 @@ enum AuditAction: string
             self::HouseholdDeleted => ['members' => 'int'],
             // Jamais le jeton ni son empreinte (S2, m47) : le foyer est le sujet, rien d'autre.
             self::InvitationLinkCreated, self::InvitationLinkRegenerated, self::InvitationLinkRevoked, self::InvitationLinkRevealed => [],
+            // Le PDF porte les liens de tous les foyers : l'export est le sujet, seul le nombre de foyers est noté, jamais un lien.
+            self::QrPdfRequested => ['households' => 'int'],
+            self::QrPdfDownloaded => [],
         };
     }
 

@@ -12,7 +12,7 @@ Un domaine n'a de dossier que lorsqu'il reçoit son premier code (pas de dossier
 | `Site`       | site invité, blocs, publication                                             | présent (brouillon des pages, tâche 36)             |
 | `Planning`   | tâches, budget, prestataires                                                | à venir                                             |
 | `Search`     | recherche et ⌘K                                                             | à venir                                             |
-| `Export`     | exports et PDF des QR                                                       | à venir                                             |
+| `Export`     | exports et PDF des QR                                                       | présent (PDF des QR, tâche 29)                      |
 | `Home`       | Accueil d'un mariage : compose les faits des autres domaines (Public)       | présent (Accueil, tâche 18f)                        |
 | `Compliance` | durées de conservation, purges, journal d'audit                             | présent (rétention, journal d'audit)                |
 
