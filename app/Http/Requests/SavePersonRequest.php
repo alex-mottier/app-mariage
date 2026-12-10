@@ -1,0 +1,73 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Http\Requests;
+
+use App\Domains\Core\Public\PersonKind;
+use App\Domains\Guests\Public\Data\PersonInput;
+use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
+
+/**
+ * Création ou modification d'une personne seule (tâche 24d) : nom, type, contact et, à la création seulement, le foyer où la
+ * rattacher (`household_id`, absent = foyer créé avec elle). L'accès est refusé avant, par la route (`can:guests.edit`) et par
+ * l'Action. Seuls les champs listés sont lus : `wedding_id` ou un champ de santé envoyés par le client sont ignorés. Le foyer
+ * est seulement validé comme UUID : l'Action le cherche dans le mariage du contexte et répond 404 s'il n'y est pas (un 422
+ * confirmerait qu'un identifiant existe ailleurs, S5).
+ */
+final class SavePersonRequest extends FormRequest
+{
+    /** Chiffres, espace, `+`, parenthèses, point, tiret, barre oblique : assez pour « +41 79 123 45 67 », pas pour du texte libre. */
+    private const string PHONE_PATTERN = '/^\+?[0-9 ().\/-]{6,32}$/';
+
+    public function authorize(): bool
+    {
+        return true;
+    }
+
+    /**
+     * @return array<string, array<int, mixed>>
+     */
+    public function rules(): array
+    {
+        return [
+            'first_name' => ['required', 'string', 'max:100'],
+            'last_name' => ['nullable', 'string', 'max:100'],
+            'kind' => ['required', Rule::enum(PersonKind::class)],
+            'email' => ['nullable', 'email:rfc', 'max:254'],
+            'phone' => ['nullable', 'string', 'regex:'.self::PHONE_PATTERN],
+            'household_id' => ['nullable', 'uuid'],
+        ];
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    public function attributes(): array
+    {
+        return [
+            'first_name' => 'prénom',
+            'last_name' => 'nom',
+            'kind' => 'type',
+            'email' => 'adresse e-mail',
+            'phone' => 'téléphone',
+            'household_id' => 'foyer',
+        ];
+    }
+
+    public function toInput(): PersonInput
+    {
+        /** @var array{first_name: string, last_name?: string|null, kind: string, email?: string|null, phone?: string|null, household_id?: string|null} $data */
+        $data = $this->validated();
+
+        return new PersonInput(
+            $data['first_name'],
+            $data['last_name'] ?? null,
+            $data['kind'] === PersonKind::Child->value ? PersonKind::Child : PersonKind::Adult,
+            $data['email'] ?? null,
+            $data['phone'] ?? null,
+            isset($data['household_id']) ? strtolower($data['household_id']) : null,
+        );
+    }
+}

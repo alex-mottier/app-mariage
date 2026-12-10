@@ -27,12 +27,19 @@ final class PersonEventExceptionRequest extends FormRequest
         return [
             'invited' => ['required', 'boolean'],
             'household' => ['nullable', 'uuid'],
+            'person_panel' => ['nullable', 'boolean'],
         ];
     }
 
     public function invited(): bool
     {
         return $this->boolean('invited');
+    }
+
+    /** Vrai quand l'écriture vient de la fiche de la personne (tâche 24d) : le retour rouvre cette fiche, pas celle du foyer. */
+    public function fromPersonPanel(): bool
+    {
+        return $this->boolean('person_panel');
     }
 
     public function household(): ?string

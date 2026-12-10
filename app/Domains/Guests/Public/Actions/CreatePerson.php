@@ -1,0 +1,74 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Domains\Guests\Public\Actions;
+
+use App\Domains\Access\Public\Exceptions\GrantRefused;
+use App\Domains\Access\Public\Permission;
+use App\Domains\Access\Public\Queries\ResolvePermissions;
+use App\Domains\Core\Internal\Household;
+use App\Domains\Core\Internal\Person;
+use App\Domains\Guests\Public\Data\PersonInput;
+use App\Domains\Guests\Public\Exceptions\GuestLimitReached;
+use App\Domains\Guests\Public\Exceptions\HouseholdFull;
+use App\Domains\Guests\Public\Queries\CountRemainingGuestSlots;
+use App\Models\User;
+use App\Support\Tenancy\SerializedPerWedding;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
+
+/**
+ * Action : ajoute une personne seule au mariage du contexte, `guests.edit` vérifié ici (défense en profondeur, en plus de la
+ * route). Sans foyer demandé, un foyer d'une personne est créé avec elle, nommé d'après elle ; avec un identifiant de foyer,
+ * la personne y est rattachée. Un foyer inconnu, supprimé ou d'un autre mariage lève `ModelNotFoundException` (404, aucun
+ * oracle d'existence, S5) ; `wedding_id` vient du contexte, jamais de la demande. Le plafond de personnes du mariage (m58)
+ * et celui du foyer sont contrôlés sous le verrou du mariage (m60), sans rien écrire en cas de refus. Renvoie l'identifiant
+ * de la personne.
+ *
+ * @throws GrantRefused
+ * @throws ModelNotFoundException
+ * @throws GuestLimitReached
+ * @throws HouseholdFull
+ */
+final readonly class CreatePerson
+{
+    public function __construct(private SerializedPerWedding $serialized, private CountRemainingGuestSlots $remaining, private ResolvePermissions $permissions) {}
+
+    public function __invoke(User $actor, PersonInput $input): string
+    {
+        if (! ($this->permissions)($actor)->has(Permission::GuestsEdit)) {
+            throw GrantRefused::notAllowed();
+        }
+
+        return ($this->serialized)(CountRemainingGuestSlots::LOCK, function () use ($input): string {
+            $household = $input->householdId === null ? null : Household::query()->findOrFail($input->householdId);
+
+            if ($household instanceof Household && $household->people()->count() >= config()->integer('guests.max_household_members', 20)) {
+                throw HouseholdFull::for(config()->integer('guests.max_household_members', 20));
+            }
+
+            if (($this->remaining)() < 1) {
+                throw GuestLimitReached::for(CountRemainingGuestSlots::maxPeople());
+            }
+
+            if (! $household instanceof Household) {
+                $household = new Household;
+                $household->fill(['name' => mb_substr(trim($input->firstName.' '.($input->lastName ?? '')), 0, 120)]);
+                $household->save();
+            }
+
+            $person = new Person;
+            $person->fill([
+                'first_name' => $input->firstName,
+                'last_name' => $input->lastName,
+                'kind' => $input->kind,
+                'email' => $input->email,
+                'phone' => $input->phone,
+            ]);
+            $person->household_id = $household->id;
+            $person->save();
+
+            return $person->id;
+        });
+    }
+}

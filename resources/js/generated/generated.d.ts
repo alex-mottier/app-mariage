@@ -196,6 +196,17 @@ id: string,
 name: string,
 peopleCount: number,
 };
+export type PersonData = {
+id: string,
+firstName: string,
+lastName: string | null,
+kind: App.Domains.Core.Public.PersonKind,
+email: string | null,
+phone: string | null,
+householdId: string | null,
+householdName: string | null,
+groups: App.Domains.Access.Public.Data.GroupData[],
+};
 export type PersonEventExceptionData = {
 personId: string,
 eventId: string,

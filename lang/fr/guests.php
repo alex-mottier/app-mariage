@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 return [
     'limit_reached' => 'Ce mariage ne peut pas dépasser :max personnes.',
+    'household_full' => 'Ce foyer ne peut pas dépasser :max personnes.',
 
     // Import d'un tableur (tâche 25) : raison du refus d'un fichier (codes de `UnreadableSpreadsheet`).
     'import' => [

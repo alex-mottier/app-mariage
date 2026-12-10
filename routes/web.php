@@ -11,6 +11,7 @@ use App\Http\Controllers\GuestImportController;
 use App\Http\Controllers\GuestListController;
 use App\Http\Controllers\HouseholdController;
 use App\Http\Controllers\InvitationLinkController;
+use App\Http\Controllers\PersonController;
 use App\Http\Controllers\PersonEventExceptionController;
 use App\Http\Controllers\QrPdfController;
 use App\Http\Controllers\WeddingHomeController;
@@ -67,6 +68,10 @@ Route::prefix('w/{wedding}')
             Route::post('households', [HouseholdController::class, 'store'])->name('wedding.households.store');
             Route::put('households/{household}', [HouseholdController::class, 'update'])->whereUuid('household')->name('wedding.households.update');
             Route::delete('households/{household}', [HouseholdController::class, 'destroy'])->whereUuid('household')->name('wedding.households.destroy');
+
+            // Personne seule (tâche 24d) : ajouter un invité (foyer créé avec lui ou existant) et modifier sa fiche.
+            Route::post('people', [PersonController::class, 'store'])->name('wedding.people.store');
+            Route::put('people/{person}', [PersonController::class, 'update'])->whereUuid('person')->name('wedding.people.update');
 
             // Lien d'invitation du foyer (tâche 28a, S2) : le lien ne sort que par le POST `reveal` (réponse `no-store`).
             Route::prefix('households/{household}/invitation-link')->whereUuid('household')->group(function (): void {
