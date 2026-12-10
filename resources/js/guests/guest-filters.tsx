@@ -57,10 +57,10 @@ export function GuestFilters({
                     }
                 }}
             >
-                <ToggleGroupItem value="people" className="max-md:h-11">
+                <ToggleGroupItem value="people" className="px-3 max-md:h-9">
                     {t('guests.view.people')}
                 </ToggleGroupItem>
-                <ToggleGroupItem value="households" className="max-md:h-11">
+                <ToggleGroupItem value="households" className="px-3 max-md:h-9">
                     {t('guests.view.households')}
                 </ToggleGroupItem>
             </ToggleGroup>
@@ -87,7 +87,7 @@ export function GuestFilters({
                     type="button"
                     variant="outline"
                     size="sm"
-                    className="max-md:h-11 md:hidden"
+                    className="max-md:h-9 md:hidden"
                     onClick={selecting.onToggle}
                 >
                     {selecting.active
@@ -100,7 +100,7 @@ export function GuestFilters({
                     type="button"
                     variant="ghost"
                     size="sm"
-                    className="max-md:h-11"
+                    className="max-md:h-9"
                     onClick={() =>
                         onChange({ ...query, household: null, group: null })
                     }
@@ -133,7 +133,7 @@ function FilterSelect({
             <SelectTrigger
                 size="sm"
                 aria-label={label}
-                className="min-w-40 max-md:data-[size=sm]:h-11"
+                className="min-w-40 max-md:data-[size=sm]:h-9"
             >
                 <SelectValue />
             </SelectTrigger>
