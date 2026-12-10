@@ -207,7 +207,7 @@ describe('permissions (S9)', function (): void {
         $this->put(eventsUrl('alpha', '/'.$this->event->id), eventPayload(['name' => 'Piraté']))->assertForbidden();
         $this->delete(eventsUrl('alpha', '/'.$this->event->id))->assertForbidden();
 
-        expect($this->ab->inA(fn () => Event::query()->pluck('name')->all()))->toBe(['A', 'Repas']);
+        expect($this->ab->inA(fn () => Event::query()->orderBy('name')->pluck('name')->all()))->toBe(['A', 'Repas']);
     });
 
     it('is hidden from a visitor', function (): void {
