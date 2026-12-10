@@ -6,6 +6,7 @@ namespace App\Http\Controllers;
 
 use App\Domains\Access\Public\Permission;
 use App\Domains\Access\Public\Queries\ShowInvitationLink;
+use App\Domains\Export\Public\Queries\ShowQrPdf;
 use App\Domains\Guests\Public\Queries\ListGuests;
 use App\Domains\Guests\Public\Queries\ShowHousehold;
 use App\Http\Requests\ListGuestsRequest;
@@ -18,19 +19,24 @@ use Inertia\Response;
  * jamais un modèle (S8). `?panel=household:<id>` charge la fiche (contact compris) ; un foyer inconnu ou d'un autre
  * mariage répond 404, comme un identifiant mal formé, jamais 403 (S5). Sans panneau, la prop `household` est `null` : le
  * contact n'est lu que quand la fiche est demandée. La réponse est `no-store, private` comme tout le back-office
- * (`NoStoreResponses`) : la liste contient des noms de personnes.
+ * (`NoStoreResponses`) : la liste contient des noms de personnes. `qrPdf` (état du PDF des QR, tâche 29) n'est lu que pour
+ * `wedding.export`.
  */
 final class GuestListController extends Controller
 {
-    public function __invoke(ListGuestsRequest $request, ListGuests $guests, ShowHousehold $household, ShowInvitationLink $invitationLink): Response
+    public function __invoke(ListGuestsRequest $request, ListGuests $guests, ShowHousehold $household, ShowInvitationLink $invitationLink, ShowQrPdf $qrPdf): Response
     {
         $householdId = $request->panelHouseholdId();
         $canEdit = $request->user()?->can(Permission::GuestsEdit->value) === true;
+        $canExport = $request->user()?->can(Permission::WeddingExport->value) === true;
 
         return Inertia::render('wedding/guests', [
             'guests' => $guests($request->view(), $request->household(), $request->group()),
             'household' => $householdId === null ? null : ($household($householdId) ?? abort(404)),
             'canEdit' => $canEdit,
+            'canExport' => $canExport,
+            // PDF des QR (tâche 29) : l'état seulement, jamais un lien ; pour qui a `wedding.export` (S9, S16).
+            'qrPdf' => $canExport ? $qrPdf() : null,
             // État du lien (jamais le jeton, S2) : seulement pour qui peut le gérer et seulement quand la fiche est ouverte (S8).
             'invitationLink' => $householdId !== null && $canEdit ? $invitationLink($householdId) : null,
         ]);
