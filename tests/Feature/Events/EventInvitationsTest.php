@@ -26,8 +26,10 @@ use App\Support\Tenancy\MissingWeddingContext;
 use App\Support\Tenancy\WeddingContext;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Database\QueryException;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Route;
+use Tests\Support\Tenancy\AdvisoryLock;
 use Tests\Support\Tenancy\TenantAB;
 
 /*
@@ -413,4 +415,36 @@ describe('event limit (m87)', function (): void {
         expect($this->ab->inA(fn () => Event::query()->count()))->toBe(5)
             ->and($this->ab->inB(fn () => Event::query()->count()))->toBe(1);
     });
+
+    it('checks the limit and writes under the advisory lock of its wedding', function (): void {
+        $weddingId = $this->ab->a->id;
+        $seen = [];
+        Event::creating(function () use (&$seen, $weddingId): void {
+            $seen[] = AdvisoryLock::isFree($weddingId, 'events');
+        });
+
+        $this->ab->inA(fn () => app(CreateEvents::class)(['Un', 'Deux']));
+
+        expect($seen)->toHaveCount(2)->and(array_unique($seen))->toBe([false]);
+    })->skip(fn (): bool => DB::connection()->getDriverName() !== 'pgsql', 'The advisory lock needs PostgreSQL (make test-pg).');
+});
+
+describe('advisory lock on invitations', function (): void {
+    it('writes an invitation and an exception under the advisory lock of the wedding', function (): void {
+        $weddingId = $this->ab->a->id;
+        $seen = [];
+        EventGroupInvitation::creating(function () use (&$seen, $weddingId): void {
+            $seen[] = AdvisoryLock::isFree($weddingId, 'event-invitations');
+        });
+        EventPersonException::creating(function () use (&$seen, $weddingId): void {
+            $seen[] = AdvisoryLock::isFree($weddingId, 'event-invitations');
+        });
+
+        $this->ab->inA(function (): void {
+            app(InviteGroupToEvent::class)($this->ceremony->id, $this->family->id);
+            app(SetPersonEventException::class)($this->ceremony->id, Person::factory()->create()->id, true);
+        });
+
+        expect($seen)->toHaveCount(2)->and(array_unique($seen))->toBe([false]);
+    })->skip(fn (): bool => DB::connection()->getDriverName() !== 'pgsql', 'The advisory lock needs PostgreSQL (make test-pg).');
 });

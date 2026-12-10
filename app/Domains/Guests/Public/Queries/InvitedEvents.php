@@ -40,7 +40,7 @@ final readonly class InvitedEvents
         }
 
         /** @var list<string> $personIds */
-        $personIds = array_values(Person::query()->where('household_id', $household->id)->orderBy('id')->pluck('id')->map(fn (mixed $id): string => (string) $id)->all());
+        $personIds = array_values(Person::query()->where('household_id', $household->id)->orderBy('id')->get()->map(fn (Person $person): string => $person->id)->all());
         $events = ($this->events)()->events;
         $eventIds = array_map(fn (EventData $event): string => $event->id, $events);
 
