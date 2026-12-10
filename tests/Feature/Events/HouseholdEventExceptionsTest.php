@@ -104,9 +104,16 @@ describe('set and clear an exception', function (): void {
         $this->actingAs($this->user)->put($url, [])->assertSessionHasErrors('invited');
         $this->actingAs($this->user)->put($url, ['invited' => 'maybe'])->assertSessionHasErrors('invited');
         $this->actingAs($this->user)->put($url, ['invited' => true, 'household' => 'nope'])->assertSessionHasErrors('household');
-        $this->actingAs($this->user)->delete($url, ['household' => 'nope'])->assertSessionHasErrors('household');
 
         expect($this->ab->inA(fn () => exceptionRows()))->toBe($this->baseline);
+
+        $this->ab->inA(fn () => app(SetPersonEventException::class)($this->dinner->id, $this->anna->id, false));
+        $withException = $this->ab->inA(fn () => exceptionRows());
+
+        $this->actingAs($this->user)->delete($url, ['household' => 'nope'])->assertSessionHasErrors('household');
+
+        expect($withException)->not->toBe($this->baseline)
+            ->and($this->ab->inA(fn () => exceptionRows()))->toBe($withException);
     });
 });
 

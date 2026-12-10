@@ -28,9 +28,9 @@ final class PersonEventExceptionController extends Controller
 
     public function clear(Request $request, Wedding $wedding, string $event, string $person, ClearPersonEventException $clear): RedirectResponse
     {
-        $clear($event, $person);
-
         $household = $request->validate(['household' => ['nullable', 'uuid']])['household'] ?? null;
+
+        $clear($event, $person);
 
         return $this->toPanel($wedding, is_string($household) ? strtolower($household) : null);
     }
