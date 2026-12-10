@@ -156,6 +156,11 @@ phone: string | null,
 members: App.Domains.Guests.Public.Data.HouseholdMemberData[],
 groups: App.Domains.Access.Public.Data.GroupData[],
 };
+export type HouseholdEventsData = {
+events: App.Domains.Core.Public.Data.EventData[],
+eventIdsByPerson: Record<string, string[]>,
+exceptions: App.Domains.Guests.Public.Data.PersonEventExceptionData[],
+};
 export type HouseholdMemberData = {
 id: string,
 firstName: string,
@@ -172,6 +177,11 @@ export type InvitedGroupRowData = {
 id: string,
 name: string,
 peopleCount: number,
+};
+export type PersonEventExceptionData = {
+personId: string,
+eventId: string,
+invited: boolean,
 };
 }
 }

@@ -38,6 +38,7 @@ import {
     CopyInvitationLinkButton,
     InvitationLinkSection,
 } from '@/guests/invitation-link';
+import { HouseholdEventsSection } from '@/guests/household-events';
 import { t } from '@/guests/t';
 import { destroy, store, update } from '@/routes/wedding/households';
 import { currentWeddingSlug } from '@/shell/wedding-switcher';
@@ -81,6 +82,9 @@ export function HouseholdPanel({ id }: { id: string | null }) {
     return canEdit ? (
         <div className="space-y-6">
             <HouseholdForm key={id ?? 'new'} household={household} />
+            {household !== null && (
+                <HouseholdEventsSection household={household} />
+            )}
             {household !== null && (
                 <InvitationLinkSection householdId={household.id} />
             )}
@@ -463,6 +467,7 @@ function HouseholdReadOnly({ household }: { household: Household }) {
                     ))}
                 </ul>
             </section>
+            <HouseholdEventsSection household={household} />
         </div>
     );
 }
