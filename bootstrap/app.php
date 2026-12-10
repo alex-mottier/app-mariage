@@ -13,6 +13,7 @@ use App\Http\Middleware\ResolveBackOfficeWedding;
 use App\Http\Middleware\ResolveGuestHousehold;
 use App\Http\Middleware\ResolveGuestWedding;
 use App\Http\Middleware\StartHostBoundSession;
+use App\Http\Middleware\ThrottleGuestInvitation;
 use App\Http\Middleware\ThrottleGuestSite;
 use Illuminate\Contracts\Auth\Middleware\AuthenticatesRequests;
 use Illuminate\Foundation\Application;
@@ -75,6 +76,8 @@ return Application::configure(basePath: dirname(__DIR__))
         // publié) ne démarre ni n'écrive aucune session. Le contexte n'a pas besoin de la session ; un 404 lève avant elle.
         $middleware->prependToPriorityList(before: StartSession::class, prepend: ResolveGuestWedding::class);
         $middleware->prependToPriorityList(before: ResolveGuestWedding::class, prepend: ThrottleGuestSite::class);
+        // Liens d'invitation (31b) : limite plus stricte, juste après celle du groupe (avant contexte et session).
+        $middleware->prependToPriorityList(before: ResolveGuestWedding::class, prepend: ThrottleGuestInvitation::class);
 
         $middleware->encryptCookies(except: ['appearance']);
 

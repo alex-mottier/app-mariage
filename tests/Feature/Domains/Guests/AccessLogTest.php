@@ -131,4 +131,24 @@ describe('tenant isolation (A/B)', function (): void {
 
         expect($this->ab->inA(fn () => AccessLog::query()->count()))->toBe(1);
     });
+
+    it('never lets a recent access of one wedding dedupe an access of the other (m93)', function (): void {
+        $householdB = $this->ab->inB(fn () => Household::factory()->create());
+
+        $this->ab->inA(fn () => app(RecordAccess::class)($this->household->id, AccessKind::Opened, SAFARI_UA));
+        $this->ab->inB(fn () => app(RecordAccess::class)($householdB->id, AccessKind::Opened, SAFARI_UA));
+
+        expect($this->ab->inA(fn () => AccessLog::query()->pluck('household_id')->all()))->toBe([$this->household->id])
+            ->and($this->ab->inB(fn () => AccessLog::query()->pluck('household_id')->all()))->toBe([$householdB->id]);
+
+        // Reverse order, on a fresh pair: B first, then A.
+        $this->ab->inA(fn () => AccessLog::query()->delete());
+        $this->ab->inB(fn () => AccessLog::query()->delete());
+
+        $this->ab->inB(fn () => app(RecordAccess::class)($householdB->id, AccessKind::Opened, SAFARI_UA));
+        $this->ab->inA(fn () => app(RecordAccess::class)($this->household->id, AccessKind::Opened, SAFARI_UA));
+
+        expect($this->ab->inA(fn () => AccessLog::query()->count()))->toBe(1)
+            ->and($this->ab->inB(fn () => AccessLog::query()->count()))->toBe(1);
+    });
 });
