@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Http\Controllers\AccountHomeController;
 use App\Http\Controllers\DesignReferenceController;
 use App\Http\Controllers\EventController;
+use App\Http\Controllers\EventInvitationController;
 use App\Http\Controllers\GroupController;
 use App\Http\Controllers\GuestImportController;
 use App\Http\Controllers\GuestListController;
@@ -89,6 +90,10 @@ Route::prefix('w/{wedding}')
                 Route::post('batch', [EventController::class, 'storeMany'])->name('wedding.events.store-many');
                 Route::put('{event}', [EventController::class, 'update'])->whereUuid('event')->name('wedding.events.update');
                 Route::delete('{event}', [EventController::class, 'destroy'])->whereUuid('event')->name('wedding.events.destroy');
+
+                // Grille « qui est invité à quoi » (tâche 27b) : un groupe convié à un événement, ou retiré (idempotent).
+                Route::put('{event}/groups/{group}', [EventInvitationController::class, 'invite'])->whereUuid(['event', 'group'])->name('wedding.events.groups.invite');
+                Route::delete('{event}/groups/{group}', [EventInvitationController::class, 'uninvite'])->whereUuid(['event', 'group'])->name('wedding.events.groups.uninvite');
             });
         });
 

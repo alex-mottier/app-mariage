@@ -9,12 +9,16 @@ use App\Domains\Core\Public\Actions\CreateEvent;
 use App\Domains\Core\Public\Actions\CreateEvents;
 use App\Domains\Core\Public\Actions\DeleteEvent;
 use App\Domains\Core\Public\Actions\UpdateEvent;
+use App\Domains\Core\Public\Exceptions\EventLimitReached;
+use App\Domains\Core\Public\Queries\CountRemainingEventSlots;
 use App\Domains\Core\Public\Queries\ListEvents;
 use App\Domains\Core\Public\Queries\ShowEvent;
+use App\Domains\Guests\Public\Queries\ShowEventInvitations;
 use App\Http\Requests\NewEventsRequest;
 use App\Http\Requests\SaveEventRequest;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -27,7 +31,7 @@ use Inertia\Response;
  */
 final class EventController extends Controller
 {
-    public function index(Request $request, ListEvents $events, ShowEvent $event): Response
+    public function index(Request $request, ListEvents $events, ShowEvent $event, ShowEventInvitations $invitations): Response
     {
         $panel = $request->input('panel');
         $panel = is_string($panel) ? $panel : '';
@@ -35,18 +39,29 @@ final class EventController extends Controller
 
         return Inertia::render('wedding/events', [
             'events' => $events(),
+            'invitations' => $invitations(),
             'event' => $eventId === null ? null : ($event($eventId) ?? abort(404)),
         ]);
     }
 
     public function store(SaveEventRequest $request, Wedding $wedding, CreateEvent $create): RedirectResponse
     {
-        return $this->toPanel($wedding, $create($request->toInput()));
+        try {
+            $id = $create($request->toInput());
+        } catch (EventLimitReached) {
+            throw $this->limitReached('name');
+        }
+
+        return $this->toPanel($wedding, $id);
     }
 
     public function storeMany(NewEventsRequest $request, Wedding $wedding, CreateEvents $create): RedirectResponse
     {
-        $create($request->names());
+        try {
+            $create($request->names());
+        } catch (EventLimitReached) {
+            throw $this->limitReached('names');
+        }
 
         return to_route('wedding.events', ['wedding' => $wedding], 303);
     }
@@ -68,5 +83,10 @@ final class EventController extends Controller
     private function toPanel(Wedding $wedding, string $eventId): RedirectResponse
     {
         return to_route('wedding.events', ['wedding' => $wedding, 'panel' => 'event:'.strtolower($eventId)], 303);
+    }
+
+    private function limitReached(string $field): ValidationException
+    {
+        return ValidationException::withMessages([$field => __('events.limit_reached', ['max' => (string) CountRemainingEventSlots::maxEvents()])]);
     }
 }
