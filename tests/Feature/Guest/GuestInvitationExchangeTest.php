@@ -12,7 +12,9 @@ use App\Domains\Guests\Internal\AccessLog;
 use App\Domains\Guests\Public\Data\AccessKind;
 use App\Models\User;
 use App\Support\Tenancy\WeddingContext;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Testing\TestResponse;
+use Inertia\Inertia;
 use Tests\Support\Tenancy\TenantAB;
 
 /*
@@ -62,6 +64,18 @@ function exInContext(Wedding $wedding, Closure $callback): mixed
 function exSnapshot(TestResponse $response): array
 {
     return [$response->getStatusCode(), $response->headers->get('Location'), $response->headers->get('Referrer-Policy')];
+}
+
+/*
+ * Ce que le mode worker fait entre deux requêtes : le test garde la même application, on vide donc à la main
+ * l'utilisateur mémorisé du garde et les props partagées d'Inertia (sinon les fermetures de la requête
+ * précédente survivraient).
+ */
+function resetRequestState(): void
+{
+    test()->flushSession();
+    auth('web')->forgetUser();
+    Inertia::flushShared();
 }
 
 beforeEach(function (): void {
@@ -155,6 +169,69 @@ describe('exchange', function (): void {
 
         $this->assertGuest('guest');
         expect($this->get(exHost($this->a).'/')->getContent())->not->toContain($user->email);
+    });
+
+    it('ignores a real remember_web cookie replayed on the wedding site, while it logs in on the back-office', function (): void {
+        $user = User::factory()->create();
+        $login = $this->post('https://'.config('hosts.app').'/login', ['email' => $user->email, 'password' => 'password', 'remember' => true]);
+        $name = auth('web')->getRecallerName();
+        $value = $login->getCookie($name)?->getValue();
+        expect($value)->not->toBeNull();
+
+        // Témoin : le même cookie, seul, reconnecte le compte sur l'hôte du back-office.
+        resetRequestState();
+        $this->withCookie($name, $value)->get('https://'.config('hosts.app').'/dashboard');
+        expect(auth('web')->hasUser())->toBeTrue();
+
+        resetRequestState();
+        $response = $this->withCookie($name, $value)->get(exHost($this->a).'/');
+
+        $response->assertOk();
+        expect(auth('web')->hasUser())->toBeFalse();
+        $this->assertGuest('guest');
+        expect($response->getContent())->not->toContain($user->email);
+    });
+});
+
+describe('session never holds the token (A1, S2)', function (): void {
+    /**
+     * Rend tout ce que la session contient, y compris ce que le pilote a écrit (ligne de `sessions` en base).
+     */
+    $dump = function (): string {
+        $stored = DB::table('sessions')->pluck('payload')->map(fn ($p) => base64_decode((string) $p, true) ?: '')->implode("\n");
+
+        return json_encode(session()->all()).$stored;
+    };
+
+    it('keeps the token out of the session after a successful exchange, a preview and a refused link', function () use ($dump): void {
+        config(['session.driver' => 'database']);
+        $refused = 'zzzz'.substr($this->token, 4);
+
+        foreach ([
+            [$this->url, EX_SAFARI, $this->token],
+            [$this->url, EX_WHATSAPP, $this->token],
+            [exHost($this->a).'/i/'.$refused, EX_SAFARI, $refused],
+        ] as [$url, $agent, $token]) {
+            $this->flushSession();
+            $this->get($url, ['User-Agent' => $agent]);
+
+            expect(DB::table('sessions')->count())->toBeGreaterThan(0);
+            expect($dump())->not->toContain($token)
+                ->and(json_encode(session()->all()))->not->toContain('/i/');
+        }
+    });
+
+    it('keeps the token out of every session key, including the previous URL and intended', function (): void {
+        $this->get($this->url, ['User-Agent' => EX_SAFARI]);
+
+        expect(json_encode(session()->all()))->not->toContain($this->token);
+        expect((string) session()->previousUrl())->not->toContain('/i/');
+    });
+
+    it('still records the previous URL on other pages of the wedding site', function (): void {
+        $this->get(exHost($this->a).'/')->assertOk();
+
+        expect(session()->previousUrl())->toBe(exHost($this->a));
     });
 });
 
