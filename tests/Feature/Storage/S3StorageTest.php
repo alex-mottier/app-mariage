@@ -43,6 +43,29 @@ function s3Client(): S3Client
 }
 
 /** Nombre de parts d'un objet d'après son ETag (`<md5>-N`), 1 pour un envoi simple. */
+/** Fichier aléatoire écrit par blocs de 1 Mo : jamais toute la taille en mémoire. */
+function writeRandomFile(string $path, int $size): void
+{
+    $handle = fopen($path, 'wb');
+    expect($handle)->toBeResource();
+    for ($written = 0; $written < $size; $written += 1024 * 1024) {
+        fwrite($handle, random_bytes(min(1024 * 1024, $size - $written)));
+    }
+    fclose($handle);
+}
+
+/** Empreinte SHA-256 d'un objet du disque, lue en flux : jamais le contenu entier en mémoire (fichiers de 12 et 17 Mo). */
+function storedSha256(Filesystem $disk, string $key): string
+{
+    $stream = $disk->readStream($key);
+    expect($stream)->toBeResource();
+    $context = hash_init('sha256');
+    hash_update_stream($context, $stream);
+    fclose($stream);
+
+    return hash_final($context);
+}
+
 function multipartPartCount(string $key): int
 {
     $etag = trim((string) s3Client()->headObject([
@@ -125,7 +148,7 @@ it('accepts a signed PUT URL over real HTTP', function (): void {
 it('assembles a multipart upload larger than 5 MB', function (): void {
     $size = 12 * 1024 * 1024;
     $source = tempnam(sys_get_temp_dir(), 's3mp');
-    file_put_contents($source, random_bytes($size));
+    writeRandomFile($source, $size);
 
     try {
         $key = "{$this->prefix}/multipart.bin";
@@ -138,7 +161,7 @@ it('assembles a multipart upload larger than 5 MB', function (): void {
 
         expect($this->disk->size($key))->toBe($size)
             ->and(multipartPartCount($key))->toBeGreaterThanOrEqual(2)
-            ->and(hash('sha256', $this->disk->get($key)))->toBe(hash_file('sha256', $source));
+            ->and(storedSha256($this->disk, $key))->toBe(hash_file('sha256', $source));
     } finally {
         @unlink($source);
     }
@@ -147,7 +170,7 @@ it('assembles a multipart upload larger than 5 MB', function (): void {
 it('streams a file above the Flysystem multipart threshold', function (): void {
     $size = 17 * 1024 * 1024;
     $source = tempnam(sys_get_temp_dir(), 's3big');
-    file_put_contents($source, random_bytes($size));
+    writeRandomFile($source, $size);
 
     try {
         $stream = fopen($source, 'rb');
@@ -156,7 +179,7 @@ it('streams a file above the Flysystem multipart threshold', function (): void {
 
         expect($this->disk->size("{$this->prefix}/big.bin"))->toBe($size)
             ->and(multipartPartCount("{$this->prefix}/big.bin"))->toBeGreaterThanOrEqual(2)
-            ->and(hash('sha256', $this->disk->get("{$this->prefix}/big.bin")))->toBe(hash_file('sha256', $source));
+            ->and(storedSha256($this->disk, "{$this->prefix}/big.bin"))->toBe(hash_file('sha256', $source));
     } finally {
         @unlink($source);
     }
