@@ -10,7 +10,7 @@ use Monolog\LogRecord;
  * Tâche 31b (S2) : le processeur retire le jeton d'un lien d'invitation de toute ligne de journal.
  */
 
-const RIL_TOKEN = 'k3J9xQ2mZpL8vR4tYw7NaB';
+const RIL_TOKEN = 'k3J9xQ2mZpL8vR4tYw7NaB'; // gitleaks:allow (faux jeton de test)
 
 /**
  * @param  array<string, mixed>  $context
