@@ -26,9 +26,17 @@ const SelectionBar = lazy(() =>
     })),
 );
 
+// PDF des QR (tâche 29) : à la demande, seulement pour qui a `wedding.export` (budget de poids de l'entrée).
+const QrPdfSection = lazy(() =>
+    import('@/guests/qr-pdf').then((module) => ({
+        default: module.QrPdfSection,
+    })),
+);
+
 type GuestsProps = {
     guests: App.Domains.Guests.Public.Data.GuestListData;
     canEdit: boolean;
+    canExport: boolean;
 };
 
 /**
@@ -37,7 +45,7 @@ type GuestsProps = {
  * s'ouvre depuis une ligne (`?panel=household:<id>`, tâche 24b) ; « Ajouter un foyer » ouvre `?panel=household`.
  */
 export default function WeddingGuests() {
-    const { guests, canEdit } = usePage<GuestsProps>().props;
+    const { guests, canEdit, canExport } = usePage<GuestsProps>().props;
     const { url } = usePage();
     const slug = currentWeddingSlug(url) ?? '';
     const query: GuestQuery = {
@@ -129,6 +137,11 @@ export default function WeddingGuests() {
                     </section>
                 ) : (
                     <>
+                        {canExport && (
+                            <Suspense fallback={null}>
+                                <QrPdfSection />
+                            </Suspense>
+                        )}
                         <GuestFilters
                             query={query}
                             households={guests.householdOptions}

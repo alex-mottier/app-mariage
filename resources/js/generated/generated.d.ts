@@ -32,7 +32,7 @@ venue: string | null,
 }
 namespace Compliance {
 namespace Public {
-export type AuditAction = 'grant.added' | 'grant.removed' | 'grant.refused' | 'group.member_added' | 'group.member_refused' | 'group.member_removed' | 'household.deleted' | 'invitation_link.created' | 'invitation_link.regenerated' | 'invitation_link.revoked' | 'invitation_link.revealed';
+export type AuditAction = 'grant.added' | 'grant.removed' | 'grant.refused' | 'group.member_added' | 'group.member_refused' | 'group.member_removed' | 'household.deleted' | 'invitation_link.created' | 'invitation_link.regenerated' | 'invitation_link.revoked' | 'invitation_link.revealed' | 'qr_pdf.requested' | 'qr_pdf.downloaded';
 namespace Data {
 export type AuditEventData = {
 readonly id: string,
@@ -70,6 +70,20 @@ mapUrl: string | null,
 export type EventListData = {
 events: App.Domains.Core.Public.Data.EventData[],
 };
+}
+}
+}
+namespace Export {
+namespace Public {
+namespace Data {
+export type QrPdfData = {
+id: string,
+status: App.Domains.Export.Public.Data.QrPdfStatus,
+households: number,
+skipped: number,
+expiresAt: string | null,
+};
+export type QrPdfStatus = 'queued' | 'processing' | 'ready' | 'failed' | 'expired';
 }
 }
 }

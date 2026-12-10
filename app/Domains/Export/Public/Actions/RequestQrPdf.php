@@ -62,7 +62,7 @@ final readonly class RequestQrPdf
             $this->retirePrevious();
 
             $export = new QrPdfExport;
-            $export->forceFill(['requested_by' => (string) $actor->getKey(), 'status' => QrPdfStatus::Queued, 'households' => 0, 'skipped' => 0]);
+            $export->forceFill(['requested_by' => $actor->id, 'status' => QrPdfStatus::Queued, 'households' => 0, 'skipped' => 0]);
             $export->save();
 
             ($this->audit)(AuditAction::QrPdfRequested, $actor, $export, ['households' => $households]);

@@ -53,11 +53,10 @@ final class GenerateQrPdf implements ShouldQueue, WeddingJob
             $urls[$link->householdId] = $link->url;
         }
 
-        $names = Household::query()->whereIn('id', array_keys($urls))->pluck('name', 'id');
         $cards = [];
 
-        foreach ($names as $householdId => $name) {
-            $cards[] = ['label' => (string) $name, 'url' => $urls[$householdId]];
+        foreach (Household::query()->whereIn('id', array_keys($urls))->get() as $household) {
+            $cards[] = ['label' => $household->name, 'url' => $urls[$household->id]];
         }
 
         usort($cards, static fn (array $a, array $b): int => strcmp($a['label'], $b['label']));
