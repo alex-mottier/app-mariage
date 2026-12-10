@@ -6,6 +6,7 @@ use App\Domains\Core\Internal\Wedding;
 use App\Support\Hosts\HostGroup;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Testing\TestResponse;
 
 /*
@@ -114,4 +115,81 @@ it('never lets a zero or negative limit cut every site off', function (): void {
 
     config()->set('hosts.guest_rate_limit', -5);
     throttleFrom('203.0.113.7')->assertNotFound();
+});
+
+describe('invitation links (31b)', function (): void {
+    it('limits /i/* more strictly than the rest of the guest group, per IP', function (): void {
+        config()->set('hosts.guest_invitation_rate_limit', 2);
+        Wedding::factory()->published()->create(['slug' => 'lea-marc']);
+        $link = throttleHost('lea-marc').'/i/'.str_repeat('A', 22);
+
+        $this->get($link)->assertStatus(303);
+        $this->get($link)->assertStatus(303);
+        $this->get($link)->assertStatus(429);
+        $this->post($link)->assertStatus(429);
+
+        // La limite du groupe (120) n'est pas atteinte : le reste du site répond encore.
+        $this->get(throttleHost('lea-marc').'/')->assertOk();
+    });
+
+    it('keeps a separate counter per IP and lets the limit be tuned', function (): void {
+        config()->set('hosts.guest_invitation_rate_limit', 1);
+        Wedding::factory()->published()->create(['slug' => 'lea-marc']);
+        $link = throttleHost('lea-marc').'/i/'.str_repeat('A', 22);
+
+        $this->withServerVariables(['REMOTE_ADDR' => '203.0.113.7'])->get($link)->assertStatus(303);
+        $this->withServerVariables(['REMOTE_ADDR' => '203.0.113.8'])->get($link)->assertStatus(303);
+        $this->withServerVariables(['REMOTE_ADDR' => '203.0.113.7'])->get($link)->assertStatus(429);
+    });
+
+    it('starts no session on a throttled link', function (): void {
+        config()->set('session.driver', 'database');
+        config()->set('hosts.guest_invitation_rate_limit', 1);
+        Wedding::factory()->published()->create(['slug' => 'lea-marc']);
+        $link = throttleHost('lea-marc').'/i/'.str_repeat('A', 22);
+
+        $this->get($link);
+        DB::table('sessions')->delete();
+
+        $this->get($link)->assertStatus(429)->assertCookieMissing(HostGroup::Guest->sessionCookieName());
+        expect(DB::table('sessions')->count())->toBe(0);
+    });
+
+    it('counts every 429 in the log, without IP, path or token', function (): void {
+        config()->set('hosts.guest_invitation_rate_limit', 100);
+        config()->set('hosts.guest_rate_limit', 1);
+        Wedding::factory()->published()->create(['slug' => 'lea-marc']);
+        $token = 'k3J9xQ2mZpL8vR4tYw7NaB';
+        $lines = [];
+        Log::listen(function ($event) use (&$lines): void {
+            if ($event->message === 'guest.rate_limited') {
+                $lines[] = $event;
+            }
+        });
+
+        $this->withServerVariables(['REMOTE_ADDR' => '203.0.113.7'])->get(throttleHost('lea-marc').'/i/'.$token);
+        $this->withServerVariables(['REMOTE_ADDR' => '203.0.113.7'])->get(throttleHost('lea-marc').'/i/'.$token)->assertStatus(429);
+
+        expect($lines)->toHaveCount(1)
+            ->and($lines[0]->context['limiter'])->toBe('guest-site');
+        $serialised = json_encode(array_map(fn ($e) => [$e->message, $e->context], $lines));
+        expect($serialised)->not->toContain('203.0.113.7')->not->toContain($token)->not->toContain('lea-marc');
+    });
+
+    it('names the invitation limiter when only that one trips', function (): void {
+        config()->set('hosts.guest_invitation_rate_limit', 1);
+        Wedding::factory()->published()->create(['slug' => 'lea-marc']);
+        $limiters = [];
+        Log::listen(function ($event) use (&$limiters): void {
+            if ($event->message === 'guest.rate_limited') {
+                $limiters[] = $event->context['limiter'];
+            }
+        });
+        $link = throttleHost('lea-marc').'/i/'.str_repeat('A', 22);
+
+        $this->get($link);
+        $this->get($link)->assertStatus(429);
+
+        expect($limiters)->toBe(['guest-invitation']);
+    });
 });

@@ -316,3 +316,63 @@ it('records no access kind other than opened or preview from the exchange', func
 
     expect(array_unique(exKinds($this->a)))->each->toBeIn([AccessKind::Opened->value, AccessKind::Preview->value]);
 });
+
+describe('HEAD and repeated opens (m93)', function (): void {
+    /**
+     * @return array{0: int, 1: string|null, 2: string|null, 3: list<string>}
+     */
+    function exHeadSnapshot(TestResponse $response): array
+    {
+        return [...exSnapshot($response), collect($response->headers->getCookies())->map->getName()->sort()->values()->all()];
+    }
+
+    it('answers HEAD like a refusal: no household session, no log, same status, headers and cookies', function (): void {
+        $refused = exHeadSnapshot($this->get(exHost($this->a).'/i/'.str_repeat('A', 22), ['User-Agent' => EX_SAFARI]));
+        resetRequestState();
+
+        $head = $this->call('HEAD', $this->url, [], [], [], ['HTTP_USER_AGENT' => EX_SAFARI]);
+
+        expect(exHeadSnapshot($head))->toBe($refused)
+            ->and($head->getContent())->toBe('')
+            ->and(session()->has('guest.household'))->toBeFalse()
+            ->and(exKinds($this->a))->toBe([]);
+        $this->assertGuest('guest');
+    });
+
+    it('writes one opened entry for a household inside the window, and another once it has passed', function (): void {
+        $this->get($this->url, ['User-Agent' => EX_SAFARI]);
+        resetRequestState();
+        $this->get($this->url, ['User-Agent' => EX_SAFARI])->assertStatus(303);
+        resetRequestState();
+
+        expect(exKinds($this->a))->toBe(['opened']);
+
+        $this->travel(config()->integer('guests.access_log_window_minutes') + 1)->minutes();
+        $this->get($this->url, ['User-Agent' => EX_SAFARI]);
+
+        expect(exKinds($this->a))->toBe(['opened', 'opened']);
+    });
+
+    it('still opens the session on a repeated visit whose log line is skipped', function (): void {
+        $this->get($this->url, ['User-Agent' => EX_SAFARI]);
+        resetRequestState();
+
+        $this->get($this->url, ['User-Agent' => EX_SAFARI])->assertStatus(303);
+
+        expect(session('guest.household'))->toBe($this->household->id);
+    });
+
+    it('counts each household on its own, and previews apart from opens', function (): void {
+        [, $otherToken] = exLinkIn($this->a, 'Famille Durand');
+
+        $this->get($this->url, ['User-Agent' => EX_SAFARI]);
+        resetRequestState();
+        $this->get(exHost($this->a).'/i/'.$otherToken, ['User-Agent' => EX_SAFARI]);
+        resetRequestState();
+        $this->get($this->url, ['User-Agent' => EX_WHATSAPP]);
+        resetRequestState();
+        $this->get($this->url, ['User-Agent' => EX_WHATSAPP]);
+
+        expect(exKinds($this->a))->toEqualCanonicalizing(['opened', 'opened', 'preview']);
+    });
+});
