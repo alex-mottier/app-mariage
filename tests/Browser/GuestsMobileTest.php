@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Domains\Access\Internal\Membership;
+use App\Domains\Core\Internal\Event;
 use App\Domains\Core\Internal\Household;
 use App\Domains\Core\Internal\Person;
 use Tests\Support\Tenancy\TenantAB;
@@ -106,4 +107,24 @@ it('keeps the table and the side column on a desktop', function (): void {
         ->and($page->script("() => document.querySelector('[data-test=side-panel]').getBoundingClientRect().right"))->toEqual(1280)
         ->and($page->script("() => document.querySelector('[data-test=side-panel]').getBoundingClientRect().width"))->toEqual(400)
         ->and($page->script("() => getComputedStyle(document.querySelector('[data-test=side-panel-scrim]')).display"))->toBe('none');
+});
+
+it('uses the events section of the household panel at 375 px: reachable, tappable, exception saved', function (): void {
+    // Le contexte (mariage A) et l'utilisateur viennent du `beforeEach`.
+    $household = Household::factory()->create(['name' => 'Famille Durand']);
+    Person::factory()->create(['first_name' => 'Paul', 'last_name' => 'Durand', 'household_id' => $household->id]);
+    Event::factory()->create(['name' => 'Dîner', 'starts_at' => '2027-06-12 19:00']);
+
+    $page = visit('/w/alpha/guests?panel=household:'.$household->id)->on()->mobile()->resize(375, 812);
+    $page->assertSee('Famille Durand')->assertSee('Événements')->wait(0.6);
+
+    $button = '[aria-label="Inviter Paul à Dîner"]';
+
+    // Feuille du bas : le bouton est dans la feuille, sans défilement horizontal, et assez grand pour le doigt (44 px).
+    expect($page->script("() => document.querySelector('[data-test=side-panel]').contains(document.querySelector('{$button}'))"))->toBeTrue()
+        ->and($page->script("() => document.querySelector('{$button}').getBoundingClientRect().height"))->toBeGreaterThanOrEqual(44)
+        ->and($page->script('() => document.documentElement.scrollWidth <= window.innerWidth'))->toBeTrue();
+
+    // Le clic pose l'exception ; l'état affiché vient de la page rechargée par le serveur après la redirection.
+    $page->click($button)->assertSee('Invité en plus')->assertSee('Son groupe : pas invité')->assertSee('Annuler l’exception (retirer)')->assertNoJavaScriptErrors();
 });
