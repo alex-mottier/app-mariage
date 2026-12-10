@@ -166,6 +166,11 @@ function MemberEvents({
                                         variant={
                                             invited ? 'secondary' : 'outline'
                                         }
+                                        className={
+                                            invited
+                                                ? undefined
+                                                : 'border-transparent bg-muted text-muted-foreground'
+                                        }
                                     >
                                         {t(`guests.events.status.${status}`)}
                                     </Badge>
