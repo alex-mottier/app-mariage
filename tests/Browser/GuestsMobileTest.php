@@ -65,6 +65,16 @@ it('stacks the guest list at 375 px without sideways scrolling', function (): vo
         ->and($page->script('() => window.innerWidth'))->toBe(375);
 });
 
+it('gives every control of the filter bar the same 44 px height at 375 px', function (): void {
+    $page = visit('/w/alpha/guests')->on()->mobile()->resize(375, 812);
+
+    // Bascule de vue, filtres et « Sélectionner » : une seule hauteur, sinon la barre paraît bancale.
+    $heights = $page->script("() => [...document.querySelectorAll('[role=group][aria-label] button, [role=group][aria-label] [role=combobox]')].filter((el) => el.closest('[role=group]').parentElement.closest('main') && el.getClientRects().length).map((el) => Math.round(el.getBoundingClientRect().height))");
+
+    expect($heights)->not->toBeEmpty()
+        ->and(array_unique($heights))->toBe([44]);
+});
+
 it('opens the panel as a bottom sheet at 375 px and closes it with Escape', function (): void {
     $page = visit('/w/alpha/guests?panel=foyer-test')->on()->mobile()->resize(375, 812);
 
