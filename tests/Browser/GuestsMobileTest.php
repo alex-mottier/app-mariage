@@ -126,5 +126,5 @@ it('uses the events section of the household panel at 375 px: reachable, tappabl
         ->and($page->script('() => document.documentElement.scrollWidth <= window.innerWidth'))->toBeTrue();
 
     // Le clic pose l'exception ; l'état affiché vient de la page rechargée par le serveur après la redirection.
-    $page->click($button)->assertSee('Invité en plus')->assertSee('Suivre le groupe')->assertNoJavaScriptErrors();
+    $page->click($button)->assertSee('Invité en plus')->assertSee('Son groupe : pas invité')->assertSee('Annuler l’exception (retirer)')->assertNoJavaScriptErrors();
 });

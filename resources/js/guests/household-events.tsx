@@ -139,8 +139,13 @@ function MemberEvents({
                     const isException = status.startsWith('exception');
                     const invited =
                         status === 'invited' || status === 'exceptionInvited';
+                    // Une exception l'emporte sur le groupe : le groupe a donc l'état contraire (l'interface ne pose
+                    // jamais une exception identique à son groupe).
+                    const groupInvites = !invited;
                     const action = isException
-                        ? 'clear'
+                        ? groupInvites
+                            ? 'clearReinvite'
+                            : 'clearRemove'
                         : invited
                           ? 'remove'
                           : 'add';
@@ -148,9 +153,9 @@ function MemberEvents({
                     return (
                         <li
                             key={event.id}
-                            className="flex items-center justify-between gap-3 py-2"
+                            className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 py-2"
                         >
-                            <span className="min-w-0 text-sm">
+                            <span className="min-w-[11rem] flex-1 text-sm">
                                 <span className="block truncate font-medium">
                                     {event.name}
                                 </span>
@@ -164,6 +169,15 @@ function MemberEvents({
                                     >
                                         {t(`guests.events.status.${status}`)}
                                     </Badge>
+                                    {isException && (
+                                        <span className="mt-0.5 block">
+                                            {t(
+                                                groupInvites
+                                                    ? 'guests.events.group.invited'
+                                                    : 'guests.events.group.notInvited',
+                                            )}
+                                        </span>
+                                    )}
                                 </span>
                             </span>
                             <Button
@@ -177,7 +191,8 @@ function MemberEvents({
                                     event: event.name,
                                 })}
                                 onClick={() =>
-                                    action === 'clear'
+                                    action === 'clearReinvite' ||
+                                    action === 'clearRemove'
                                         ? onClear(event.id)
                                         : onSet(event.id, action === 'add')
                                 }

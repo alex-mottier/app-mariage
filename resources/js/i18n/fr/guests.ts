@@ -92,11 +92,16 @@ export const guests = {
     'guests.events.status.exceptionNotInvited': 'Pas invité, par exception',
     'guests.events.action.add': 'Inviter',
     'guests.events.action.remove': 'Ne pas inviter',
-    'guests.events.action.clear': 'Suivre le groupe',
+    'guests.events.action.clearReinvite': 'Annuler l’exception (réinviter)',
+    'guests.events.action.clearRemove': 'Annuler l’exception (retirer)',
+    'guests.events.group.invited': 'Son groupe : invité',
+    'guests.events.group.notInvited': 'Son groupe : pas invité',
     'guests.events.label.add': 'Inviter {person} à {event}',
     'guests.events.label.remove': 'Ne pas inviter {person} à {event}',
-    'guests.events.label.clear':
-        'Retirer l’exception de {person} pour {event} : suivre son groupe',
+    'guests.events.label.clearReinvite':
+        'Annuler l’exception de {person} pour {event} : réinviter',
+    'guests.events.label.clearRemove':
+        'Annuler l’exception de {person} pour {event} : retirer',
     'guests.link.title': 'Lien d’invitation',
     'guests.link.none':
         'Ce foyer n’a pas encore de lien. Le lien lui donne accès à son invitation, sans compte.',

@@ -117,10 +117,21 @@ describe('HouseholdEventsSection', () => {
         expect(document.body.textContent).toContain(
             'Pas invité, par exception',
         );
+        expect(document.body.textContent).toContain('Son groupe : invité');
+        expect(document.body.textContent).toContain('Son groupe : pas invité');
+        expect(
+            button('Annuler l’exception de Marie pour Dîner : retirer'),
+        ).not.toBeNull();
+        expect(document.body.textContent).toContain(
+            'Annuler l’exception (réinviter)',
+        );
+        expect(document.body.textContent).toContain(
+            'Annuler l’exception (retirer)',
+        );
         expect(document.body.textContent).toContain('12 juin 2027 à 15:00');
         expect(button('Ne pas inviter Marie à Cérémonie')).not.toBeNull();
         expect(
-            button('Retirer l’exception de Léo pour Dîner : suivre son groupe'),
+            button('Annuler l’exception de Léo pour Dîner : réinviter'),
         ).not.toBeNull();
     });
 
@@ -157,11 +168,7 @@ describe('HouseholdEventsSection', () => {
 
     it('clears an exception with DELETE', () => {
         open(data);
-        click(
-            button(
-                'Retirer l’exception de Léo pour Dîner : suivre son groupe',
-            )!,
-        );
+        click(button('Annuler l’exception de Léo pour Dîner : réinviter')!);
 
         const [url, options] = router.delete.mock.calls[0];
 
