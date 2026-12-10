@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace App\Providers;
 
 use App\Auth\HouseholdGuard;
-use App\Console\Local\DemoInvitationUrl;
 use App\Auth\UuidUserProvider;
+use App\Console\Local\DemoInvitationUrl;
 use App\Domains\Access\Public\AccessMorphMap;
 use App\Domains\Access\Public\Permission;
 use App\Domains\Access\Public\Queries\CanAccessWedding;

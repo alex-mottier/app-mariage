@@ -32,11 +32,15 @@ final readonly class GreetHousehold
         $people = $household->people()->orderBy('id')->get();
         $adults = $people->filter(fn (Person $person): bool => $person->kind === PersonKind::Adult);
         $children = $people->filter(fn (Person $person): bool => $person->kind !== PersonKind::Adult);
-        $names = $adults->concat($children)
-            ->map(fn (Person $person): string => trim($person->first_name))
-            ->filter(fn (string $name): bool => $name !== '')
-            ->values()
-            ->all();
+        $names = [];
+
+        foreach ($adults->concat($children) as $person) {
+            $name = trim($person->first_name);
+
+            if ($name !== '') {
+                $names[] = $name;
+            }
+        }
 
         return $names === [] ? null : new HouseholdGreetingData($names);
     }

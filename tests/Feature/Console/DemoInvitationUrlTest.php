@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Console\Local\DemoInvitationUrl;
 use Database\Seeders\DatabaseSeeder;
+use Illuminate\Console\Application;
 use Illuminate\Support\Facades\Artisan;
 
 /*
@@ -18,7 +19,7 @@ beforeEach(function (): void {
 it('is not registered outside the local environment', function (): void {
     // L'environnement de test n'est pas `local` : le fournisseur n'a pas enregistré la commande.
     expect(app()->environment('local'))->toBeFalse();
-    $names = array_keys((new Illuminate\Console\Application(app(), app('events'), '1'))->all());
+    $names = array_keys((new Application(app(), app('events'), '1'))->all());
 
     expect($names)->not->toContain('demo:invitation');
 });
