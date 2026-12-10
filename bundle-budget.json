@@ -5,9 +5,7 @@
             "requirePages": true,
             "maxJsGzipKb": 199,
             "maxCssGzipKb": 16,
-            "cssEntries": [
-                "resources/css/app.css"
-            ],
+            "cssEntries": ["resources/css/app.css"],
             "maxTotalJsGzipKb": 312,
             "maxPageJsGzipKb": 226
         },
@@ -15,9 +13,7 @@
             "requirePages": true,
             "maxJsGzipKb": 124,
             "maxCssGzipKb": 4,
-            "cssEntries": [
-                "resources/css/guest.css"
-            ],
+            "cssEntries": ["resources/css/guest.css"],
             "maxTotalJsGzipKb": 125,
             "maxPageJsGzipKb": 125
         },
@@ -25,9 +21,7 @@
             "requirePages": true,
             "maxJsGzipKb": 124,
             "maxCssGzipKb": 4,
-            "cssEntries": [
-                "resources/css/admin.css"
-            ],
+            "cssEntries": ["resources/css/admin.css"],
             "maxTotalJsGzipKb": 124,
             "maxPageJsGzipKb": 124
         }
