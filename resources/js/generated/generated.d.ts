@@ -161,6 +161,9 @@ events: App.Domains.Core.Public.Data.EventData[],
 eventIdsByPerson: Record<string, string[]>,
 exceptions: App.Domains.Guests.Public.Data.PersonEventExceptionData[],
 };
+export type HouseholdGreetingData = {
+firstNames: string[],
+};
 export type HouseholdMemberData = {
 id: string,
 firstName: string,

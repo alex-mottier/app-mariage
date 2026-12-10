@@ -128,8 +128,10 @@ it('shares only the app name and errors on a guest site', function (): void {
 
     $props = inertiaProps('https://demo.'.config('hosts.guest_domain').'/');
 
-    // `wedding` est une prop de la page d'accueil invité (DTO), pas une prop partagée.
-    expect(shellKeys($props))->toBe(['errors', 'name', 'wedding'])
+    // `wedding` et `household` sont des props de la page d'accueil invité (DTO), pas des props partagées ; `household`
+    // est `null` sans session de foyer (31c).
+    expect(shellKeys($props))->toBe(['errors', 'household', 'name', 'wedding'])
+        ->and($props['household'])->toBeNull()
         ->and(array_keys($props['wedding']))->toBe(['partnerOne', 'partnerTwo']);
 });
 
