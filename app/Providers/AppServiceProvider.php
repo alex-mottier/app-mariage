@@ -6,6 +6,7 @@ namespace App\Providers;
 
 use App\Auth\HouseholdGuard;
 use App\Auth\UuidUserProvider;
+use App\Console\Local\DemoInvitationUrl;
 use App\Domains\Access\Public\AccessMorphMap;
 use App\Domains\Access\Public\Permission;
 use App\Domains\Access\Public\Queries\CanAccessWedding;
@@ -70,6 +71,11 @@ class AppServiceProvider extends ServiceProvider
         $this->configureWeddingRouting();
         View::composer('guest', GuestHeadComposer::class);
         $this->configureSsr();
+
+        // Outil de développement qui affiche un jeton d'invitation : n'existe qu'en `local` (S2).
+        if ($this->app->environment('local')) {
+            $this->commands([DemoInvitationUrl::class]);
+        }
     }
 
     /**
