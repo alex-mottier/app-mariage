@@ -51,3 +51,21 @@ it('replaces an exception whose message holds a link, and keeps any other except
 it('leaves unrelated messages untouched', function (string $message): void {
     expect((new RedactInvitationLinks)(rilRecord($message))->message)->toBe($message);
 })->with(['/api/items/42', 'multi/path/here', 'https://x.test/i/', 'user said hi']);
+
+it('replaces an exception whose link sits only in a previous exception, at any depth', function (): void {
+    $deep = new InvalidArgumentException('No route /i/'.RIL_TOKEN);
+    $wrapped = new RuntimeException('wrapped', 0, new LogicException('middle', 0, $deep));
+
+    $record = (new RedactInvitationLinks)(rilRecord('x', ['exception' => $wrapped]));
+
+    expect($record->context['exception'])->toBeString()
+        ->not->toContain(RIL_TOKEN)
+        ->toContain('RuntimeException')->toContain('LogicException')->toContain('InvalidArgumentException')
+        ->toContain('/i/[redacted]');
+});
+
+it('keeps an exception chain that holds no link', function (): void {
+    $chain = new RuntimeException('outer', 0, new LogicException('inner'));
+
+    expect((new RedactInvitationLinks)(rilRecord('x', ['exception' => $chain]))->context['exception'])->toBe($chain);
+});

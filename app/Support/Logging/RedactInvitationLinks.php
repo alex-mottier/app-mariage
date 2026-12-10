@@ -12,7 +12,8 @@ use Throwable;
  * Processeur Monolog (tâche 31b, S2) : remplace le jeton d'un lien d'invitation (`/i/{token}`, avec ou sans barre
  * oblique initiale) par `[redacted]` dans le message et dans tout le contexte et le champ `extra` d'une ligne de journal.
  * Une exception du contexte dont le message contient un lien est remplacée par une description sans jeton (classe, message
- * nettoyé, fichier et ligne) : la pile n'est pas gardée dans ce seul cas. Sur-masque volontairement tout `i/<texte>`.
+ * nettoyé, fichier et ligne) : la pile n'est pas gardée dans ce seul cas. Toute la chaîne `previous` est parcourue : un lien
+ * à n'importe quel niveau remplace l'exception entière par la description de la chaîne. Sur-masque volontairement tout `i/<texte>`.
  * Aucun état : sans danger en mode worker.
  */
 final readonly class RedactInvitationLinks implements ProcessorInterface
@@ -54,13 +55,16 @@ final readonly class RedactInvitationLinks implements ProcessorInterface
 
     private static function redactThrowable(Throwable $throwable): Throwable|string
     {
-        $message = $throwable->getMessage();
-        $clean = self::redactString($message);
+        $leaks = false;
+        $parts = [];
 
-        if ($clean === $message) {
-            return $throwable;
+        for ($current = $throwable; $current !== null; $current = $current->getPrevious()) {
+            $message = $current->getMessage();
+            $clean = self::redactString($message);
+            $leaks = $leaks || $clean !== $message;
+            $parts[] = sprintf('[%s] %s at %s:%d', $current::class, $clean, $current->getFile(), $current->getLine());
         }
 
-        return sprintf('[%s] %s at %s:%d', $throwable::class, $clean, $throwable->getFile(), $throwable->getLine());
+        return $leaks ? implode(' <- previous: ', $parts) : $throwable;
     }
 }
