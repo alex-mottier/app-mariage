@@ -135,7 +135,8 @@
         "audit": {
             "ignore": {
                 "PKSA-4hy6-m98j-dz9f": "Plage mal transcrite par Packagist (>=12.45.0|<13.27.0 vise toutes les versions). GHSA-5wcm-3v2w-8362 : 13.0 a 13.27 seulement, corrige en 13.27.0.",
-                "PKSA-8qx3-n5y5-vvnd": "Plage mal transcrite par Packagist (<11.44.1|>=12|<12.1.1 vise toutes les versions). GHSA-78fx-h6xr-vch4 : 12.0 a 12.1.0 seulement, corrige en 12.1.1."
+                "PKSA-8qx3-n5y5-vvnd": "Plage mal transcrite par Packagist (<11.44.1|>=12|<12.1.1 vise toutes les versions). GHSA-78fx-h6xr-vch4 : 12.0 a 12.1.0 seulement, corrige en 12.1.1.",
+                "PKSA-88pq-9bwm-q4nh": "Plage mal transcrite par Packagist (>=1.0.0|>=0.8.0 vise toutes les versions). GHSA-m25c-38v7-94p8 : 0.8.0 a 0.9.6 et 1.0 a 1.1.0 seulement, corrige en 0.9.7 et 1.1.0 ; laravel/mcp est en 1.3.0."
             }
         }
     },
