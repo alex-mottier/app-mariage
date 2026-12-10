@@ -1,6 +1,7 @@
 import { lazy, type ComponentType } from 'react';
 import { eventPanelTitle } from '@/events/event-title';
 import { householdPanelTitle } from '@/guests/household-title';
+import { personPanelTitle } from '@/guests/person-title';
 
 /**
  * Registre des panneaux latéraux : `?panel=<type>[:<id>]` → définition. Chaque
@@ -34,6 +35,20 @@ export const panels: Readonly<Record<string, PanelDefinition>> = {
         footer: lazy(() =>
             import('@/guests/household-panel').then((module) => ({
                 default: module.HouseholdPanelFooter,
+            })),
+        ),
+    },
+    person: {
+        title: personPanelTitle,
+        // Fiche d'une personne (tâche 24d) : formulaire à la demande, comme celui du foyer (budget de poids de l'entrée).
+        component: lazy(() =>
+            import('@/guests/person-panel').then((module) => ({
+                default: module.PersonPanel,
+            })),
+        ),
+        footer: lazy(() =>
+            import('@/guests/person-panel').then((module) => ({
+                default: module.PersonPanelFooter,
             })),
         ),
     },

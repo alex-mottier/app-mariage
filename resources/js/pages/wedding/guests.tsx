@@ -42,7 +42,8 @@ type GuestsProps = {
 /**
  * Liste des invités d'un mariage (tâche 24a, lecture seule) : une ligne par personne ou par foyer, filtrée par foyer et
  * par groupe. En vue Personnes, `guests.edit` ouvre la sélection multiple et « Ajouter au groupe » (tâche 26) : la barre est en tête, collante (26b). Les données viennent de `ListGuests` (DTO) ; les filtres vivent dans l'adresse. Le panneau d'un foyer
- * s'ouvre depuis une ligne (`?panel=household:<id>`, tâche 24b) ; « Ajouter un foyer » ouvre `?panel=household`.
+ * s'ouvre depuis le foyer d'une ligne (`?panel=household:<id>`, tâche 24b) ; « Ajouter un foyer » ouvre `?panel=household`. La fiche d'une
+ * personne s'ouvre d'un clic sur sa ligne (`?panel=person:<id>`) et « + Invité » ouvre `?panel=person` (tâche 24d).
  */
 export default function WeddingGuests() {
     const { guests, canEdit, canExport } = usePage<GuestsProps>().props;
@@ -115,12 +116,27 @@ export default function WeddingGuests() {
                             </Link>
                             <Link
                                 href={withPanel(url, {
+                                    type: 'person',
+                                    id: null,
+                                })}
+                                preserveScroll
+                                preserveState
+                                aria-label={t('guests.addPerson.label')}
+                                className={buttonVariants()}
+                            >
+                                <Plus aria-hidden="true" />
+                                {t('guests.addPerson')}
+                            </Link>
+                            <Link
+                                href={withPanel(url, {
                                     type: 'household',
                                     id: null,
                                 })}
                                 preserveScroll
                                 preserveState
-                                className={buttonVariants()}
+                                className={buttonVariants({
+                                    variant: 'outline',
+                                })}
                             >
                                 <Plus aria-hidden="true" />
                                 {t('guests.add')}

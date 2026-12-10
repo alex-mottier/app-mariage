@@ -50,6 +50,8 @@ export const shell = {
     'shell.panel.unknownTitle': 'Panneau introuvable',
     'shell.panel.household.new': 'Nouveau foyer',
     'shell.panel.household.title': 'Foyer',
+    'shell.panel.person.new': 'Nouvel invité',
+    'shell.panel.person.title': 'Invité',
     'shell.panel.event.new': 'Nouvel événement',
     'shell.panel.event.title': 'Événement',
     'shell.crumb.organisation': 'Organisation',

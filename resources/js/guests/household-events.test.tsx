@@ -1,6 +1,10 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
-import { HouseholdEventsSection, statusOf } from './household-events';
+import {
+    HouseholdEventsSection,
+    PersonEventsSection,
+    statusOf,
+} from './household-events';
 import { click, lea, mount, setPage, unmount } from '@/shell/test-support';
 
 const router = vi.hoisted(() => ({
@@ -183,5 +187,60 @@ describe('HouseholdEventsSection', () => {
 
         expect(document.body.textContent).toContain('Aucun événement');
         expect(document.querySelector('button')).toBeNull();
+    });
+});
+
+describe('PersonEventsSection', () => {
+    const person: App.Domains.Guests.Public.Data.PersonData = {
+        id: marie,
+        firstName: 'Marie',
+        lastName: 'Martin',
+        kind: 'adult',
+        email: null,
+        phone: null,
+        householdId: household.id,
+        householdName: household.name,
+        groups: [],
+    };
+    const own: typeof data = {
+        events: data.events,
+        eventIdsByPerson: { [marie]: [ceremony, dinner] },
+        exceptions: [{ personId: marie, eventId: dinner, invited: true }],
+    };
+
+    function openPerson(personEvents: typeof data | null) {
+        setPage('/w/lea-marc/guests?panel=person:1', [lea], {
+            person,
+            personEvents,
+        });
+        mount(<PersonEventsSection person={person} />);
+    }
+
+    it('renders nothing without events (null prop)', () => {
+        openPerson(null);
+
+        expect(document.body.textContent).toBe('');
+    });
+
+    it('lists only this person, and goes back to her sheet after a write', () => {
+        openPerson(own);
+
+        expect(
+            document.querySelectorAll('[role="group"][aria-label$="Martin"]'),
+        ).toHaveLength(1);
+
+        click(button('Ne pas inviter Marie à Cérémonie')!);
+        expect(router.put.mock.calls[0][0]).toBe(
+            `/w/lea-marc/events/${ceremony}/people/${marie}`,
+        );
+        expect(router.put.mock.calls[0][1]).toEqual({
+            person_panel: true,
+            invited: false,
+        });
+
+        click(button('Annuler l’exception de Marie pour Dîner : retirer')!);
+        expect(router.delete.mock.calls[0][1].data).toEqual({
+            person_panel: true,
+        });
     });
 });

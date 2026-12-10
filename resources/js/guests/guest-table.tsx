@@ -1,5 +1,5 @@
-import { Link } from '@inertiajs/react';
-import type { ReactNode } from 'react';
+import { Link, router } from '@inertiajs/react';
+import { Fragment, type MouseEvent, type ReactNode } from 'react';
 import { Badge } from '@/components/ui/badge';
 import { Checkbox } from '@/components/ui/checkbox';
 import {
@@ -69,6 +69,51 @@ function HouseholdLink({
     );
 }
 
+/** Lien du nom d'une personne vers sa fiche (`?panel=person:<id>`, tâche 24d) : le clic sur le reste de la ligne y mène aussi. */
+function PersonLink({
+    url,
+    personId,
+    name,
+}: {
+    url: string;
+    personId: string;
+    name: string;
+}) {
+    return (
+        <Link
+            href={withPanel(url, { type: 'person', id: personId })}
+            preserveScroll
+            preserveState
+            aria-label={t('guests.row.openPerson', { name })}
+            className="rounded-sm outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+        >
+            {name}
+        </Link>
+    );
+}
+
+/**
+ * Un clic sur une ligne de la vue Personnes ouvre la fiche de la personne. Les liens, boutons et cases de la ligne gardent leur
+ * propre action (le foyer ouvre sa fiche, la case coche) ; le clavier passe par le lien du nom.
+ */
+function rowOpener(url: string, personId: string) {
+    return (event: MouseEvent<HTMLElement>) => {
+        const target = event.target;
+
+        if (
+            target instanceof Element &&
+            target.closest('a, button, input, label, [role="checkbox"]')
+        ) {
+            return;
+        }
+
+        router.visit(withPanel(url, { type: 'person', id: personId }), {
+            preserveScroll: true,
+            preserveState: true,
+        });
+    };
+}
+
 /** Réponse résumée : « en attente » tant que le RSVP n'existe pas (tâche 35) ; jamais un faux « oui ». */
 function ResponseBadge({
     response,
@@ -107,15 +152,20 @@ function StackedRow({
     badge,
     details,
     status,
+    onOpen,
 }: {
     leading?: ReactNode;
     title: ReactNode;
     badge?: ReactNode;
-    details: string[];
+    details: ReactNode[];
     status: ReactNode;
+    onOpen?: (event: MouseEvent<HTMLElement>) => void;
 }) {
     return (
-        <li className="flex min-h-14 items-center gap-3 py-2">
+        <li
+            className={`flex min-h-14 items-center gap-3 py-2${onOpen ? ' cursor-pointer' : ''}`}
+            onClick={onOpen}
+        >
             {leading}
             <div className="min-w-0 flex-1">
                 <p className="flex flex-wrap items-center gap-x-2 text-sm font-medium">
@@ -124,7 +174,12 @@ function StackedRow({
                 </p>
                 {details.length > 0 && (
                     <p className="text-xs text-muted-foreground">
-                        {details.join(' · ')}
+                        {details.map((detail, index) => (
+                            <Fragment key={index}>
+                                {index > 0 && ' · '}
+                                {detail}
+                            </Fragment>
+                        ))}
                     </p>
                 )}
             </div>
@@ -156,18 +211,13 @@ function PeopleList({
                             />
                         )
                     }
+                    onOpen={rowOpener(url, row.id)}
                     title={
-                        row.householdId === null ? (
-                            row.name
-                        ) : (
-                            <HouseholdLink
-                                url={url}
-                                householdId={row.householdId}
-                                name={row.householdName ?? row.name}
-                            >
-                                {row.name}
-                            </HouseholdLink>
-                        )
+                        <PersonLink
+                            url={url}
+                            personId={row.id}
+                            name={row.name}
+                        />
                     }
                     badge={
                         row.kind === 'child' && (
@@ -177,9 +227,19 @@ function PeopleList({
                         )
                     }
                     details={[
-                        ...(row.householdName === null
+                        ...(row.householdId === null ||
+                        row.householdName === null
                             ? []
-                            : [row.householdName]),
+                            : [
+                                  <HouseholdLink
+                                      key="household"
+                                      url={url}
+                                      householdId={row.householdId}
+                                      name={row.householdName}
+                                  >
+                                      {row.householdName}
+                                  </HouseholdLink>,
+                              ]),
                         ...row.groups,
                     ]}
                     status={<ResponseBadge response={row.response} />}
@@ -279,7 +339,11 @@ export function PeopleTable({
                     </TableHeader>
                     <TableBody>
                         {rows.map((row) => (
-                            <TableRow key={row.id} className="h-11">
+                            <TableRow
+                                key={row.id}
+                                className="h-11 cursor-pointer"
+                                onClick={rowOpener(url, row.id)}
+                            >
                                 {selection && (
                                     <TableCell>
                                         <RowCheckbox
@@ -291,20 +355,11 @@ export function PeopleTable({
                                 )}
                                 <TableCell className="font-medium">
                                     <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
-                                        {row.householdId === null ? (
-                                            row.name
-                                        ) : (
-                                            <HouseholdLink
-                                                url={url}
-                                                householdId={row.householdId}
-                                                name={
-                                                    row.householdName ??
-                                                    row.name
-                                                }
-                                            >
-                                                {row.name}
-                                            </HouseholdLink>
-                                        )}
+                                        <PersonLink
+                                            url={url}
+                                            personId={row.id}
+                                            name={row.name}
+                                        />
                                         {row.kind === 'child' && (
                                             <Badge variant="outline">
                                                 {t('guests.kind.child')}
@@ -318,8 +373,18 @@ export function PeopleTable({
                                     )}
                                 </TableCell>
                                 <TableCell className="hidden text-muted-foreground md:table-cell">
-                                    {row.householdName ??
-                                        t('guests.table.none')}
+                                    {row.householdId === null ||
+                                    row.householdName === null ? (
+                                        t('guests.table.none')
+                                    ) : (
+                                        <HouseholdLink
+                                            url={url}
+                                            householdId={row.householdId}
+                                            name={row.householdName}
+                                        >
+                                            {row.householdName}
+                                        </HouseholdLink>
+                                    )}
                                 </TableCell>
                                 <TableCell className="hidden text-muted-foreground md:table-cell">
                                     {joinNames(row.groups)}

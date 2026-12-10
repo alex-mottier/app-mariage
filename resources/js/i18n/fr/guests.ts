@@ -36,7 +36,21 @@ export const guests = {
     'guests.emptyFiltered.text':
         'Essayez un autre foyer ou un autre groupe, ou effacez les filtres.',
     'guests.add': 'Ajouter un foyer',
+    'guests.addPerson': 'Invité',
+    'guests.addPerson.label': 'Ajouter un invité',
     'guests.row.open': 'Ouvrir la fiche du foyer {name}',
+    'guests.row.openPerson': 'Ouvrir la fiche de {name}',
+    'guests.person.legend': 'Invité',
+    'guests.person.household': 'Foyer',
+    'guests.person.householdNew':
+        'Un foyer est créé avec cet invité, à son nom. Vous pourrez y ajouter d’autres personnes depuis sa fiche.',
+    'guests.person.attach': 'Rattacher à un foyer existant',
+    'guests.person.chooseHousehold': 'Foyer',
+    'guests.person.choosePlaceholder': 'Choisir un foyer',
+    'guests.person.noHousehold': 'Cet invité n’a pas de foyer.',
+    'guests.person.viewHousehold': 'Voir le foyer',
+    'guests.person.viewHouseholdLabel': 'Voir le foyer {name}',
+    'guests.person.add': 'Ajouter l’invité',
     'guests.panel.loading': 'Chargement de la fiche…',
     'guests.panel.contact': 'Contact du foyer',
     'guests.panel.contactHint':

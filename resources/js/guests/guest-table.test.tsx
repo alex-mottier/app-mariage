@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
 import { HouseholdsTable, PeopleTable } from './guest-table';
-import { mount, unmount } from '@/shell/test-support';
+import { mount, unmount, visit } from '@/shell/test-support';
 
 vi.mock('@inertiajs/react', () =>
     import('@/shell/test-support').then((m) => m.inertiaMock),
@@ -26,7 +26,7 @@ const person = (
 });
 
 describe('guest list on a phone (stacked rows)', () => {
-    it('opens the household panel from a person row, with an accessible name', () => {
+    it('opens the person panel from a person row, with an accessible name', () => {
         mount(<PeopleTable rows={[person({})]} url={url} />);
 
         const link = document.querySelector<HTMLAnchorElement>(
@@ -35,12 +35,28 @@ describe('guest list on a phone (stacked rows)', () => {
 
         expect(link.textContent).toBe('Marie Martin');
         expect(link.getAttribute('href')).toBe(
+            '/w/lea-marc/guests?page=2&panel=person%3Ap1',
+        );
+        expect(link.getAttribute('aria-label')).toBe(
+            'Ouvrir la fiche de Marie Martin',
+        );
+    });
+
+    it('opens the household panel from the household name of a person row', () => {
+        mount(<PeopleTable rows={[person({})]} url={url} />);
+
+        const link = document.querySelector<HTMLAnchorElement>(
+            '[data-test="guest-list"] a[href*="household"]',
+        )!;
+
+        expect(link.textContent).toBe('Famille Martin');
+        expect(link.getAttribute('href')).toBe(
             `/w/lea-marc/guests?page=2&panel=household%3A${householdId}`,
         );
         expect(link.getAttribute('aria-label')).toContain('Famille Martin');
     });
 
-    it('leaves a person without household as plain text', () => {
+    it('shows no household link for a person without household, but still opens the person', () => {
         mount(
             <PeopleTable
                 rows={[person({ householdId: null, householdName: null })]}
@@ -50,8 +66,29 @@ describe('guest list on a phone (stacked rows)', () => {
 
         const list = document.querySelector('[data-test="guest-list"]')!;
 
-        expect(list.querySelector('a')).toBeNull();
-        expect(list.textContent).toContain('Marie Martin');
+        expect(list.querySelectorAll('a')).toHaveLength(1);
+        expect(list.querySelector('a')?.getAttribute('href')).toContain(
+            'panel=person%3Ap1',
+        );
+    });
+
+    it('opens the person panel when the row itself is clicked, not when a link inside is', () => {
+        mount(<PeopleTable rows={[person({})]} url={url} />);
+        visit.mockClear();
+
+        const row = document.querySelector<HTMLElement>(
+            '[data-test="guest-list"] li',
+        )!;
+
+        row.querySelector<HTMLElement>('p + p')!.click();
+        expect(visit).toHaveBeenCalledWith(
+            '/w/lea-marc/guests?page=2&panel=person%3Ap1',
+            { preserveScroll: true, preserveState: true },
+        );
+
+        visit.mockClear();
+        row.querySelector<HTMLAnchorElement>('a[href*="household"]')!.click();
+        expect(visit).not.toHaveBeenCalled();
     });
 
     it('opens the household panel from a household row', () => {
