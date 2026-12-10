@@ -34,6 +34,10 @@ final class InvitationLinkIndex extends Model
 {
     protected $table = 'invitation_links';
 
+    protected $keyType = 'string';
+
+    public $incrementing = false;
+
     /**
      * @return array<string, string>
      */

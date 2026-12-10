@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Providers;
 
+use App\Auth\HouseholdGuard;
 use App\Auth\UuidUserProvider;
 use App\Domains\Access\Public\AccessMorphMap;
 use App\Domains\Access\Public\Permission;
@@ -63,6 +64,7 @@ class AppServiceProvider extends ServiceProvider
     {
         // Comptes à clé UUID : un identifiant non UUID (ancien cookie, ancienne session) est « inconnu », jamais un 500.
         Auth::provider('eloquent-uuid', fn ($app, array $config): UuidUserProvider => new UuidUserProvider($app['hash'], $config['model']));
+        Auth::extend('household-session', fn ($app): HouseholdGuard => $app->make(HouseholdGuard::class));
         $this->configureMorphMap();
         $this->configureDefaults();
         $this->configureWeddingRouting();

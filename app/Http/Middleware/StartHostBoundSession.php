@@ -20,6 +20,9 @@ use LogicException;
  *    partagent le même nom de cookie), elle est vidée et son identifiant régénéré. L'ancienne session n'est
  *    pas détruite : elle reste valable sur son hôte d'origine.
  *
+ * 3. l'URL courante n'est jamais gardée (`_previous.url`) sur les routes `guest.invitation*` (A1, S2) : Laravel y
+ *    écrit l'URL complète du GET, jeton compris, dans la session, donc dans la table `sessions` et ses sauvegardes.
+ *
  * Le nom est posé sur le magasin de session À CHAQUE requête (jamais dans un état statique) : en mode worker
  * (Octane), deux requêtes successives sur deux hôtes n'héritent pas l'une de l'autre ; Octane vide en plus le
  * magasin entre deux requêtes (FlushSessionState).
@@ -57,6 +60,18 @@ class StartHostBoundSession extends StartSession
         $session->put(self::HOST_KEY, $host);
 
         return $session;
+    }
+
+    /**
+     * @param  Session  $session
+     */
+    protected function storeCurrentUrl(Request $request, $session)
+    {
+        if (str_starts_with((string) $request->route()?->getName(), 'guest.invitation')) {
+            return;
+        }
+
+        parent::storeCurrentUrl($request, $session);
     }
 
     private function discardForeignSession(Session $session): void
