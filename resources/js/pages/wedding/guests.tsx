@@ -53,6 +53,8 @@ export default function WeddingGuests() {
     );
     // Une ligne que les filtres masquent n'est plus sélectionnée : on n'ajoute jamais à un groupe ce qu'on ne voit pas.
     const [picked, setPicked] = useState(emptySelection);
+    // Téléphone : les cases n'apparaissent qu'après « Sélectionner » (sans mode, la liste reste lisible et sans barre vide).
+    const [selecting, setSelecting] = useState(false);
     const selected = keepVisible(picked, shownIds);
     const selection =
         canEdit && guests.view === 'people'
@@ -135,7 +137,10 @@ export default function WeddingGuests() {
                                     slug={slug}
                                     groups={guests.groupOptions}
                                     personIds={personIds(selected, shownIds)}
-                                    onDone={() => setPicked(emptySelection)}
+                                    onDone={() => {
+                                        setPicked(emptySelection);
+                                        setSelecting(false);
+                                    }}
                                     onClear={() => setPicked(emptySelection)}
                                 />
                             </Suspense>
@@ -145,6 +150,15 @@ export default function WeddingGuests() {
                             households={guests.householdOptions}
                             groups={guests.groupOptions}
                             onChange={change}
+                            selecting={
+                                selection && {
+                                    active: selecting,
+                                    onToggle: () => {
+                                        setPicked(emptySelection);
+                                        setSelecting(!selecting);
+                                    },
+                                }
+                            }
                         />
                         {rows.length === 0 ? (
                             <section
@@ -163,6 +177,7 @@ export default function WeddingGuests() {
                                 rows={guests.people}
                                 url={url}
                                 selection={selection}
+                                selecting={selecting}
                             />
                         ) : (
                             <HouseholdsTable

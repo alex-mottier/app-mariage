@@ -39,7 +39,7 @@ import {
     InvitationLinkSection,
 } from '@/guests/invitation-link';
 import { HouseholdEventsSection } from '@/guests/household-events';
-import { HouseholdGroupsSection } from '@/guests/person-groups';
+import { PersonGroups } from '@/guests/person-groups';
 import { t } from '@/guests/t';
 import { destroy, store, update } from '@/routes/wedding/households';
 import { currentWeddingSlug } from '@/shell/wedding-switcher';
@@ -83,9 +83,6 @@ export function HouseholdPanel({ id }: { id: string | null }) {
     return canEdit ? (
         <div className="space-y-6">
             <HouseholdForm key={id ?? 'new'} household={household} />
-            {household !== null && (
-                <HouseholdGroupsSection household={household} />
-            )}
             {household !== null && (
                 <HouseholdEventsSection household={household} />
             )}
@@ -216,6 +213,9 @@ function HouseholdForm({ household }: { household: Household | null }) {
                         index={index}
                         member={member}
                         errors={errors}
+                        saved={household?.members.find(
+                            (saved) => saved.id === member.id,
+                        )}
                         canRemove={fields.members.length > 1}
                         onChange={(change) => setMember(index, change)}
                         onRemove={() =>
@@ -270,6 +270,8 @@ type MemberProps = {
     index: number;
     member: MemberFields;
     errors: Record<string, string>;
+    /** La personne telle qu'enregistrée : absente pour une personne à créer (pas encore de groupes possibles). */
+    saved?: Household['members'][number];
     canRemove: boolean;
     onChange: (change: Partial<MemberFields>) => void;
     onRemove: () => void;
@@ -279,6 +281,7 @@ function MemberFieldset({
     index,
     member,
     errors,
+    saved,
     canRemove,
     onChange,
     onRemove,
@@ -387,6 +390,7 @@ function MemberFieldset({
                     }
                 />
             </Field>
+            {saved && <PersonGroups member={saved} />}
             {canRemove && (
                 <Button
                     type="button"

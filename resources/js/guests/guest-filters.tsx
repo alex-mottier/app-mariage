@@ -24,13 +24,21 @@ type Props = {
     households: readonly Option[];
     groups: readonly Option[];
     onChange: (query: GuestQuery) => void;
+    /** Téléphone, vue Personnes avec `guests.edit` : bouton qui ouvre ou ferme le mode sélection (absent sinon). */
+    selecting?: { active: boolean; onToggle: () => void };
 };
 
 /**
  * Barre d'outils de la liste : vue Personnes ou Foyers, filtre par foyer (vue Personnes) et par groupe. Chaque changement
  * rejoue la requête (adresse partageable) ; le serveur ignore un identifiant qui n'est pas de ce mariage.
  */
-export function GuestFilters({ query, households, groups, onChange }: Props) {
+export function GuestFilters({
+    query,
+    households,
+    groups,
+    onChange,
+    selecting,
+}: Props) {
     return (
         <div
             role="group"
@@ -73,6 +81,19 @@ export function GuestFilters({ query, households, groups, onChange }: Props) {
                     options={groups}
                     onChange={(group) => onChange({ ...query, group })}
                 />
+            )}
+            {selecting && query.view === 'people' && (
+                <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className="max-md:h-11 md:hidden"
+                    onClick={selecting.onToggle}
+                >
+                    {selecting.active
+                        ? t('guests.selection.stop')
+                        : t('guests.selection.start')}
+                </Button>
             )}
             {hasFilter(query) && (
                 <Button

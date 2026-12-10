@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
 import { HouseholdPanel, HouseholdPanelFooter } from './household-panel';
+import { t } from './t';
 import { householdPanelTitle } from './household-title';
 import { click, lea, mount, setPage, unmount } from '@/shell/test-support';
 
@@ -210,11 +211,27 @@ describe('HouseholdPanelFooter', () => {
     });
 });
 
-describe('groups section (task 26b)', () => {
+describe('groups of each person (task 26b)', () => {
     const labelled = (label: string) =>
         document.querySelector<HTMLElement>(`[aria-label="${label}"]`);
 
-    it('shows the groups of each person with a remove button that calls the existing route', () => {
+    it('shows the groups inside the person block, not in a separate section', () => {
+        open(martin);
+        mount(<HouseholdPanel id={martin.id} />);
+
+        const block = document.querySelector(
+            `#person-groups-${martin.members[0].id}-title`,
+        )!.parentElement!;
+
+        expect(block.closest('fieldset')).not.toBeNull();
+        expect(block.textContent).toContain('Amis Tom');
+        expect(document.querySelector('#household-groups')).toBeNull();
+        expect(document.body.textContent).toContain(
+            t('guests.groups.immediate'),
+        );
+    });
+
+    it('removes through the existing route, without submitting the person form', () => {
         open(martin);
         mount(<HouseholdPanel id={martin.id} />);
 
@@ -224,9 +241,26 @@ describe('groups section (task 26b)', () => {
             `/w/lea-marc/guests/groups/g1/people/${martin.members[0].id}`,
             expect.objectContaining({ preserveScroll: true }),
         );
+        expect(router.put).not.toHaveBeenCalled();
+        expect(router.post).not.toHaveBeenCalled();
     });
 
-    it('offers a named add field for each person', () => {
+    it('uses no nested form and only non-submit buttons inside the group block', () => {
+        open(martin);
+        mount(<HouseholdPanel id={martin.id} />);
+
+        expect(document.querySelectorAll('form form').length).toBe(0);
+
+        const block = document.querySelector(
+            `#person-groups-${martin.members[0].id}-title`,
+        )!.parentElement!;
+
+        for (const button of block.querySelectorAll('button')) {
+            expect(button.getAttribute('type')).toBe('button');
+        }
+    });
+
+    it('offers a named add field for each saved person', () => {
         open({
             ...martin,
             members: [{ ...martin.members[0], groups: [] }],
@@ -239,6 +273,13 @@ describe('groups section (task 26b)', () => {
             ),
         ).not.toBeNull();
         expect(router.post).not.toHaveBeenCalled();
+    });
+
+    it('offers no group control for a person not saved yet', () => {
+        open(null, true, 'household');
+        mount(<HouseholdPanel id={null} />);
+
+        expect(document.querySelector('[id^="person-groups-"]')).toBeNull();
     });
 
     it('hides every group control without guests.edit', () => {

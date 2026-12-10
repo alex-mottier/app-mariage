@@ -101,7 +101,7 @@ describe('selection bar (task 26b)', () => {
             button.textContent?.includes('Ajouter au groupe'),
         )!;
 
-    it('is there without a selection, tells what to do and keeps the add button disabled', async () => {
+    it('is there on a desktop without a selection, tells what to do and keeps the add button disabled', async () => {
         await bar([]);
 
         expect(
@@ -114,19 +114,84 @@ describe('selection bar (task 26b)', () => {
         );
     });
 
-    it('announces the count, enables the add button and offers to clear', async () => {
+    it('is hidden on a phone without a selection (hidden below md, flex from md)', async () => {
+        await bar([]);
+
+        const classes = document.querySelector(
+            '[data-test="selection-bar"]',
+        )!.className;
+
+        expect(classes).toMatch(/(^| )hidden( |$)/);
+        expect(classes).toContain('md:flex');
+    });
+
+    it('announces the count in one status, enables the add button and names the clear button', async () => {
         await bar(['p1', 'p2']);
 
-        const status = document.querySelector(
-            '[data-test="selection-bar"] [role="status"]',
-        );
+        const bar_ = document.querySelector('[data-test="selection-bar"]')!;
+        const status = bar_.querySelector('[role="status"]');
 
-        expect(status?.textContent).toBe(
+        expect(bar_.className).not.toMatch(/(^| )hidden( |$)/);
+        expect(status?.textContent).toContain(
+            t('guests.selection.countShort', { count: 2 }),
+        );
+        expect(status?.textContent).toContain(
             t('guests.selection.count', { count: 2 }),
         );
         expect(addButton().disabled).toBe(false);
-        expect(document.body.textContent).toContain(
-            t('guests.selection.clear'),
+        expect(
+            Array.from(bar_.querySelectorAll('button')).some(
+                (button) => button.textContent === t('guests.selection.clear'),
+            ),
+        ).toBe(true);
+    });
+
+    it('keeps the add button named when it falls back to an icon', async () => {
+        await bar(['p1']);
+
+        expect(addButton().querySelector('svg')).not.toBeNull();
+        expect(addButton().textContent).toBe(t('guests.group.add'));
+    });
+});
+
+describe('phone selection mode (task 26b)', () => {
+    it('shows the checkboxes of the stacked list only while selecting, those of the table always', () => {
+        const handlers = selection([]);
+        const render = (selecting: boolean) =>
+            mount(
+                <PeopleTable
+                    rows={[person({})]}
+                    url={url}
+                    selection={handlers}
+                    selecting={selecting}
+                />,
+            );
+        const inList = () =>
+            document.querySelectorAll(
+                '[data-test="guest-list"] [role="checkbox"]',
+            ).length;
+        const inTable = () =>
+            document.querySelectorAll('table [role="checkbox"]').length;
+
+        render(false);
+        expect(inList()).toBe(0);
+        expect(inTable()).toBeGreaterThan(0);
+    });
+
+    it('shows them in the list once selecting', () => {
+        mount(
+            <PeopleTable
+                rows={[person({})]}
+                url={url}
+                selection={selection([])}
+                selecting
+            />,
         );
+
+        expect(
+            document.querySelectorAll(
+                '[data-test="guest-list"] [role="checkbox"]',
+            ).length,
+        ).toBe(1);
     });
 });

@@ -223,14 +223,21 @@ export function PeopleTable({
     rows,
     url,
     selection,
+    selecting = false,
 }: {
     rows: readonly PersonRow[];
     url: string;
     selection?: RowSelection;
+    /** Téléphone : les cases n'apparaissent que dans ce mode (bouton « Sélectionner »). Le tableau les montre toujours. */
+    selecting?: boolean;
 }) {
     return (
         <>
-            <PeopleList rows={rows} url={url} selection={selection} />
+            <PeopleList
+                rows={rows}
+                url={url}
+                selection={selecting ? selection : undefined}
+            />
             <div className="hidden md:block">
                 <Table>
                     <caption className="sr-only">

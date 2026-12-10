@@ -19,7 +19,6 @@ import { store } from '@/routes/wedding/groups';
 import { add, remove } from '@/routes/wedding/groups/people';
 import { currentWeddingSlug } from '@/shell/wedding-switcher';
 
-type Household = App.Domains.Guests.Public.Data.HouseholdData;
 type Member = App.Domains.Guests.Public.Data.HouseholdMemberData;
 type Option = App.Domains.Guests.Public.Data.GuestFilterOptionData;
 type GroupsProps = {
@@ -30,46 +29,16 @@ const fullName = (member: Member) =>
     [member.firstName, member.lastName].filter(Boolean).join(' ');
 
 /**
- * Section « Groupes » du panneau d'un foyer (tâche 26b) : pour chaque personne, ses groupes avec retrait, et un champ pour
- * l'ajouter à un groupe existant ou à un nouveau. Elle réutilise les routes de la tâche 26 (créer, ajouter, retirer) :
- * mêmes droits (`guests.edit`, et `team.manage` pour un groupe porteur de droits, refusé par le serveur) et même limite de
- * débit. Chaque action recharge la page : l'état affiché vient du serveur. Hors du formulaire du foyer (pas de formulaire imbriqué).
+ * Groupes d'une personne dans sa fiche du panneau foyer (tâche 26b) : ses groupes avec retrait, puis un champ pour
+ * l'ajouter à un groupe existant ou à un nouveau. Réutilise les routes de la tâche 26 (créer, ajouter, retirer) : mêmes
+ * droits (`guests.edit`, et `team.manage` pour un groupe porteur de droits, refusé par le serveur) et même limite de
+ * débit. Contrairement aux champs de la fiche, ces contrôles agissent tout de suite (sans « Enregistrer ») : le bloc le
+ * dit, et confirme chaque changement. Ce sont des boutons `type="button"` : aucun formulaire imbriqué, aucun envoi du
+ * formulaire de la personne. Chaque action recharge la page : l'état affiché vient du serveur.
  */
-export function HouseholdGroupsSection({
-    household,
-}: {
-    household: Household;
-}) {
-    const { guests } = usePage<GroupsProps>().props;
-    const options = guests?.groupOptions ?? [];
-
-    return (
-        <section className="space-y-3" aria-labelledby="household-groups">
-            <h3 id="household-groups" className="text-sm font-semibold">
-                {t('guests.panel.groups')}
-            </h3>
-            <p className="text-xs text-muted-foreground">
-                {t('guests.groups.hint')}
-            </p>
-            {household.members.map((member) => (
-                <PersonGroups
-                    key={member.id}
-                    member={member}
-                    options={options}
-                />
-            ))}
-        </section>
-    );
-}
-
-function PersonGroups({
-    member,
-    options,
-}: {
-    member: Member;
-    options: readonly Option[];
-}) {
-    const { url } = usePage();
+export function PersonGroups({ member }: { member: Member }) {
+    const { url, props } = usePage<GroupsProps>();
+    const options = props.guests?.groupOptions ?? [];
     const slug = currentWeddingSlug(url) ?? '';
     const person = fullName(member);
     const available = options.filter(
@@ -79,15 +48,20 @@ function PersonGroups({
     const [name, setName] = useState('');
     const [errors, setErrors] = useState<Record<string, string>>({});
     const [busy, setBusy] = useState(false);
+    const [done, setDone] = useState(false);
     const creating = choice === NEW_GROUP;
     const canSubmit = creating ? name.trim() !== '' : choice !== '';
 
     const request = {
         preserveScroll: true,
-        onStart: () => setBusy(true),
+        onStart: () => {
+            setBusy(true);
+            setDone(false);
+        },
         onFinish: () => setBusy(false),
         onError: (received: Record<string, string>) => setErrors(received),
         onSuccess: () => {
+            setDone(true);
             setErrors({});
             setChoice('');
             setName('');
@@ -115,8 +89,17 @@ function PersonGroups({
     const id = (field: string) => `person-groups-${member.id}-${field}`;
 
     return (
-        <fieldset className="min-w-0 space-y-2 rounded-lg border border-border p-3">
-            <legend className="px-1 text-sm font-medium">{person}</legend>
+        <div
+            role="group"
+            aria-labelledby={id('title')}
+            className="min-w-0 space-y-2 border-t border-border pt-3"
+        >
+            <p id={id('title')} className="text-sm font-medium">
+                {t('guests.groups.title')}
+            </p>
+            <p className="text-xs text-muted-foreground">
+                {t('guests.groups.immediate')}
+            </p>
             {member.groups.length === 0 ? (
                 <p className="text-sm text-muted-foreground">
                     {t('guests.panel.noGroups')}
@@ -212,6 +195,9 @@ function PersonGroups({
                     role="alert"
                 />
             </div>
-        </fieldset>
+            <p role="status" className="text-xs text-muted-foreground">
+                {done ? t('guests.groups.updated') : ''}
+            </p>
+        </div>
     );
 }
