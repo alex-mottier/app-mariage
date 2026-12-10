@@ -44,4 +44,15 @@ export const events = {
         'L’événement disparaît de la liste et du programme des invités. Vous pouvez demander à le récupérer.',
     'events.delete.cancel': 'Annuler',
     'events.delete.confirm': 'Supprimer l’événement',
+    'events.grid.title': 'Qui est invité à quoi',
+    'events.grid.text':
+        'Cochez les événements auxquels chaque groupe est convié. Une exception pour une personne se règle dans la fiche de son foyer.',
+    'events.grid.caption': 'Groupes invités à chaque événement',
+    'events.grid.group': 'Groupe',
+    'events.grid.cell': '{group} est invité à {event}',
+    'events.grid.noGroups':
+        'Aucun groupe pour l’instant. Créez-en depuis la liste des invités en sélectionnant des personnes, puis revenez cocher leurs événements.',
+    'events.grid.noPeople': 'Aucune personne',
+    'events.grid.onePerson': '1 personne',
+    'events.grid.people': '{count} personnes',
 } as const;

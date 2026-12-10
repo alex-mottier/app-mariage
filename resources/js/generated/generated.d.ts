@@ -85,6 +85,11 @@ kind: number | null,
 email: number | null,
 phone: number | null,
 };
+export type EventInvitationGridData = {
+events: App.Domains.Core.Public.Data.EventData[],
+groups: App.Domains.Guests.Public.Data.InvitedGroupRowData[],
+invited: Record<string, string[]>,
+};
 export type GuestFilterOptionData = {
 id: string,
 name: string,
@@ -158,6 +163,15 @@ lastName: string | null,
 kind: App.Domains.Core.Public.PersonKind,
 email: string | null,
 phone: string | null,
+};
+export type InvitedEventsData = {
+events: App.Domains.Core.Public.Data.EventData[],
+eventIdsByPerson: Record<string, string[]>,
+};
+export type InvitedGroupRowData = {
+id: string,
+name: string,
+peopleCount: number,
 };
 }
 }

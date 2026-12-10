@@ -1,0 +1,53 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Domains\Guests\Public\Actions;
+
+use App\Domains\Core\Internal\Event;
+use App\Domains\Core\Internal\Person;
+use App\Domains\Core\Public\Queries\FindEventId;
+use App\Domains\Guests\Internal\EventPersonException;
+use App\Support\Tenancy\SerializedPerWedding;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
+use Illuminate\Support\Str;
+
+/**
+ * Action : pose l'exception d'une personne pour un événement du mariage du contexte (tâche 27b ; réservée à `events.manage`,
+ * vérifié par la route). `$invited` vrai : invitée en plus de son groupe ; faux : pas invitée malgré son groupe. Remplace
+ * l'exception précédente. L'événement (non supprimé) et la personne sont relus en base dans le mariage du contexte, et ce
+ * sont ces identifiants-là qui sont écrits (m84, S5) ; inconnus ou d'un autre mariage : `ModelNotFoundException` (404).
+ *
+ * @throws ModelNotFoundException
+ */
+final readonly class SetPersonEventException
+{
+    public function __construct(private SerializedPerWedding $serialized, private FindEventId $events) {}
+
+    public function __invoke(string $eventId, string $personId, bool $invited): void
+    {
+        $eventId = ($this->events)($eventId) ?? throw (new ModelNotFoundException)->setModel(Event::class);
+        $personId = self::personId($personId);
+
+        ($this->serialized)('event-invitations', function () use ($eventId, $personId, $invited): void {
+            $exception = EventPersonException::query()->where('event_id', $eventId)->where('person_id', $personId)->first() ?? new EventPersonException;
+            $exception->event_id = $eventId;
+            $exception->person_id = $personId;
+            $exception->invited = $invited;
+            $exception->save();
+        });
+    }
+
+    /**
+     * L'identifiant, relu en base, d'une personne non supprimée du mariage du contexte (partagé avec `ClearPersonEventException`).
+     *
+     * @throws ModelNotFoundException
+     */
+    public static function personId(string $personId): string
+    {
+        $personId = strtolower($personId);
+        $id = Str::isUuid($personId) ? Person::query()->whereKey($personId)->value('id') : null;
+
+        return is_string($id) ? strtolower($id) : throw (new ModelNotFoundException)->setModel(Person::class);
+    }
+}

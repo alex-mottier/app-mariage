@@ -18,6 +18,8 @@ final readonly class ShowEvent
 
     public function __invoke(string $eventId): ?EventData
     {
+        $eventId = strtolower($eventId);
+
         if (! Str::isUuid($eventId)) {
             return null;
         }

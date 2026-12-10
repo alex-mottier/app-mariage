@@ -4,13 +4,17 @@ import { useState } from 'react';
 import { Badge } from '@/components/ui/badge';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { SUGGESTIONS, formatWallTime, toggleName } from '@/events/event-form';
+import { InvitationGrid } from '@/events/invitation-grid';
 import { t } from '@/events/t';
 import { storeMany } from '@/routes/wedding/events';
 import { parsePanel, withPanel } from '@/shell/panel';
 import { currentWeddingSlug } from '@/shell/wedding-switcher';
 
 type EventData = App.Domains.Core.Public.Data.EventData;
-type EventsProps = { events: App.Domains.Core.Public.Data.EventListData };
+type EventsProps = {
+    events: App.Domains.Core.Public.Data.EventListData;
+    invitations: App.Domains.Guests.Public.Data.EventInvitationGridData;
+};
 
 /**
  * Écran « Événements » (tâche 27a), d'après la maquette Carnet : sans événement, « Quels moments composent votre journée ? »
@@ -18,7 +22,7 @@ type EventsProps = { events: App.Domains.Core.Public.Data.EventListData };
  * événement ». Le panneau d'un événement s'ouvre depuis une ligne (`?panel=event:<id>`, enregistré dans `shell/panels.ts`).
  */
 export default function WeddingEvents() {
-    const { events } = usePage<EventsProps>().props;
+    const { events, invitations } = usePage<EventsProps>().props;
 
     return (
         <>
@@ -27,7 +31,10 @@ export default function WeddingEvents() {
                 {events.events.length === 0 ? (
                     <EmptyState />
                 ) : (
-                    <EventList events={events.events} />
+                    <>
+                        <EventList events={events.events} />
+                        <InvitationGrid grid={invitations} />
+                    </>
                 )}
             </div>
         </>

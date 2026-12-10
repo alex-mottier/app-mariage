@@ -41,6 +41,7 @@ function open(event: typeof mariage | null, panel?: string) {
         {
             event,
             events: { events: event === null ? [] : [event] },
+            invitations: { events: [], groups: [], invited: {} },
         },
     );
 }
@@ -165,6 +166,7 @@ describe('events page', () => {
     it('proposes the moments when there is no event, and creates the chosen ones in one request', () => {
         setPage('/w/lea-marc/events', [lea], {
             event: null,
+            invitations: { events: [], groups: [], invited: {} },
             events: { events: [] },
         });
         mount(<WeddingEvents />);
@@ -202,6 +204,7 @@ describe('events page', () => {
     it('lists the events, each opening its panel, with the replies closed flagged', () => {
         setPage('/w/lea-marc/events', [lea], {
             event: null,
+            invitations: { events: [], groups: [], invited: {} },
             events: {
                 events: [
                     mariage,

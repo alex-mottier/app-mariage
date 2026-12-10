@@ -17,6 +17,6 @@ final readonly class DeleteEvent
 {
     public function __invoke(string $eventId): void
     {
-        Event::query()->findOrFail($eventId)->delete();
+        Event::query()->findOrFail(strtolower($eventId))->delete();
     }
 }
