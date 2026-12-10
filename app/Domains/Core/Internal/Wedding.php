@@ -44,6 +44,7 @@ use Illuminate\Support\Str;
  * @property Carbon|null $wedding_date
  * @property string|null $venue
  * @property Carbon|null $published_at null = site du mariage non publié (404, comme un slug inconnu)
+ * @property Carbon|null $rsvp_deadline dernier jour pour répondre (compris), null = pas de date limite (tâche 32a)
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  */
@@ -59,7 +60,7 @@ final class Wedding extends Model
      */
     protected function casts(): array
     {
-        return ['wedding_date' => 'date', 'published_at' => 'datetime'];
+        return ['wedding_date' => 'date', 'published_at' => 'datetime', 'rsvp_deadline' => 'date'];
     }
 
     public function isPublished(): bool
