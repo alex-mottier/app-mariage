@@ -99,7 +99,7 @@ describe('QrPdfSection', () => {
         mount(<QrPdfSection />);
 
         expect(document.querySelector('a')).toBeNull();
-        expect(document.body.textContent).toContain('a expiré');
+        expect(document.body.textContent).toContain('Le fichier a été effacé');
         expect(button('Générer le PDF des QR')!.disabled).toBe(false);
     });
 
