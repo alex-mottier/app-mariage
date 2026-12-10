@@ -24,13 +24,21 @@ type Props = {
     households: readonly Option[];
     groups: readonly Option[];
     onChange: (query: GuestQuery) => void;
+    /** Téléphone, vue Personnes avec `guests.edit` : bouton qui ouvre ou ferme le mode sélection (absent sinon). */
+    selecting?: { active: boolean; onToggle: () => void };
 };
 
 /**
  * Barre d'outils de la liste : vue Personnes ou Foyers, filtre par foyer (vue Personnes) et par groupe. Chaque changement
  * rejoue la requête (adresse partageable) ; le serveur ignore un identifiant qui n'est pas de ce mariage.
  */
-export function GuestFilters({ query, households, groups, onChange }: Props) {
+export function GuestFilters({
+    query,
+    households,
+    groups,
+    onChange,
+    selecting,
+}: Props) {
     return (
         <div
             role="group"
@@ -49,10 +57,10 @@ export function GuestFilters({ query, households, groups, onChange }: Props) {
                     }
                 }}
             >
-                <ToggleGroupItem value="people">
+                <ToggleGroupItem value="people" className="px-3 max-md:h-9">
                     {t('guests.view.people')}
                 </ToggleGroupItem>
-                <ToggleGroupItem value="households">
+                <ToggleGroupItem value="households" className="px-3 max-md:h-9">
                     {t('guests.view.households')}
                 </ToggleGroupItem>
             </ToggleGroup>
@@ -74,11 +82,25 @@ export function GuestFilters({ query, households, groups, onChange }: Props) {
                     onChange={(group) => onChange({ ...query, group })}
                 />
             )}
+            {selecting && query.view === 'people' && (
+                <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className="max-md:h-9 md:hidden"
+                    onClick={selecting.onToggle}
+                >
+                    {selecting.active
+                        ? t('guests.selection.stop')
+                        : t('guests.selection.start')}
+                </Button>
+            )}
             {hasFilter(query) && (
                 <Button
                     type="button"
                     variant="ghost"
                     size="sm"
+                    className="max-md:h-9"
                     onClick={() =>
                         onChange({ ...query, household: null, group: null })
                     }
@@ -108,7 +130,11 @@ function FilterSelect({
             value={toSelectValue(value)}
             onValueChange={(next) => onChange(fromSelectValue(next))}
         >
-            <SelectTrigger size="sm" aria-label={label} className="min-w-40">
+            <SelectTrigger
+                size="sm"
+                aria-label={label}
+                className="min-w-40 max-md:data-[size=sm]:h-9"
+            >
                 <SelectValue />
             </SelectTrigger>
             <SelectContent>

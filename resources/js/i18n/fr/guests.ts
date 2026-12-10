@@ -42,8 +42,15 @@ export const guests = {
     'guests.panel.contactHint':
         'Utilisé pour joindre le foyer, par exemple pour une relance.',
     'guests.panel.members': 'Personnes',
-    'guests.panel.groups': 'Groupes',
     'guests.panel.noGroups': 'Aucun groupe',
+    'guests.groups.title': 'Groupes',
+    'guests.groups.immediate': 'Appliqué tout de suite, sans « Enregistrer ».',
+    'guests.groups.updated': 'Groupes mis à jour.',
+    'guests.groups.remove': 'Retirer {person} du groupe {group}',
+    'guests.groups.addLabel': 'Ajouter {person} à un groupe',
+    'guests.groups.choose': 'Choisir un groupe',
+    'guests.groups.name': 'Nom du nouveau groupe',
+    'guests.groups.submit': 'Ajouter',
     'guests.panel.readOnly':
         'Vous pouvez consulter cette fiche, pas la modifier.',
     'guests.panel.none': 'Non renseigné',
@@ -71,7 +78,14 @@ export const guests = {
     'guests.select.row': 'Sélectionner {name}',
     'guests.selection.count': '{count} invités sélectionnés',
     'guests.selection.one': 'Un invité sélectionné',
+    'guests.selection.countShort': '{count} sélectionnés',
+    'guests.selection.oneShort': '1 sélectionné',
+    'guests.selection.start': 'Sélectionner',
+    'guests.selection.stop': 'Annuler',
     'guests.selection.clear': 'Tout désélectionner',
+    'guests.selection.label': 'Sélection d’invités',
+    'guests.selection.hint':
+        'Cochez des invités pour les ajouter à un groupe ou en créer un.',
     'guests.group.add': 'Ajouter au groupe',
     'guests.group.title': 'Ajouter au groupe',
     'guests.group.description':

@@ -39,6 +39,7 @@ import {
     InvitationLinkSection,
 } from '@/guests/invitation-link';
 import { HouseholdEventsSection } from '@/guests/household-events';
+import { PersonGroups } from '@/guests/person-groups';
 import { t } from '@/guests/t';
 import { destroy, store, update } from '@/routes/wedding/households';
 import { currentWeddingSlug } from '@/shell/wedding-switcher';
@@ -212,6 +213,9 @@ function HouseholdForm({ household }: { household: Household | null }) {
                         index={index}
                         member={member}
                         errors={errors}
+                        saved={household?.members.find(
+                            (saved) => saved.id === member.id,
+                        )}
                         canRemove={fields.members.length > 1}
                         onChange={(change) => setMember(index, change)}
                         onRemove={() =>
@@ -238,32 +242,6 @@ function HouseholdForm({ household }: { household: Household | null }) {
                     </Button>
                 )}
             </section>
-
-            {household !== null && (
-                <section
-                    className="space-y-2"
-                    aria-labelledby="household-groups"
-                >
-                    <h3 id="household-groups" className="text-sm font-semibold">
-                        {t('guests.panel.groups')}
-                    </h3>
-                    {household.groups.length === 0 ? (
-                        <p className="text-sm text-muted-foreground">
-                            {t('guests.panel.noGroups')}
-                        </p>
-                    ) : (
-                        <ul className="flex flex-wrap gap-1.5">
-                            {household.groups.map((group) => (
-                                <li key={group.id}>
-                                    <Badge variant="outline">
-                                        {group.name}
-                                    </Badge>
-                                </li>
-                            ))}
-                        </ul>
-                    )}
-                </section>
-            )}
         </form>
     );
 }
@@ -292,6 +270,8 @@ type MemberProps = {
     index: number;
     member: MemberFields;
     errors: Record<string, string>;
+    /** La personne telle qu'enregistrée : absente pour une personne à créer (pas encore de groupes possibles). */
+    saved?: Household['members'][number];
     canRemove: boolean;
     onChange: (change: Partial<MemberFields>) => void;
     onRemove: () => void;
@@ -301,6 +281,7 @@ function MemberFieldset({
     index,
     member,
     errors,
+    saved,
     canRemove,
     onChange,
     onRemove,
@@ -409,6 +390,7 @@ function MemberFieldset({
                     }
                 />
             </Field>
+            {saved && <PersonGroups member={saved} />}
             {canRemove && (
                 <Button
                     type="button"

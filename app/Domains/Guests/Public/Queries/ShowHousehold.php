@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Domains\Guests\Public\Queries;
 
 use App\Domains\Access\Public\Data\GroupData;
+use App\Domains\Access\Public\Data\GroupMembershipsData;
 use App\Domains\Access\Public\Queries\ListGroupMemberships;
 use App\Domains\Core\Internal\Household;
 use App\Domains\Core\Internal\Person;
@@ -55,8 +56,19 @@ final readonly class ShowHousehold
                 $person->kind,
                 $person->email,
                 $person->phone,
+                $this->groupsOf($person->id, $memberships),
             ))->all()),
             array_values(array_filter($memberships->groups, fn (GroupData $group): bool => isset($groupIds[$group->id]))),
         );
+    }
+
+    /**
+     * @return list<GroupData>
+     */
+    private function groupsOf(string $personId, GroupMembershipsData $memberships): array
+    {
+        $ids = array_flip($memberships->groupIdsByPerson[$personId] ?? []);
+
+        return array_values(array_filter($memberships->groups, fn (GroupData $group): bool => isset($ids[$group->id])));
     }
 }

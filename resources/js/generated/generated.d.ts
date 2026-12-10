@@ -171,6 +171,7 @@ lastName: string | null,
 kind: App.Domains.Core.Public.PersonKind,
 email: string | null,
 phone: string | null,
+groups: App.Domains.Access.Public.Data.GroupData[],
 };
 export type InvitedEventsData = {
 events: App.Domains.Core.Public.Data.EventData[],
