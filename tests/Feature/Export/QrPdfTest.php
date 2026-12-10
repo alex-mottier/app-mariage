@@ -6,6 +6,7 @@ use App\Domains\Access\Internal\InvitationLink;
 use App\Domains\Access\Internal\Membership;
 use App\Domains\Access\Public\Actions\IssueInvitationLink;
 use App\Domains\Access\Public\Actions\RevokeInvitationLink;
+use App\Domains\Access\Public\Queries\ListActiveInvitationUrls;
 use App\Domains\Access\Public\Queries\RevealInvitationLink;
 use App\Domains\Compliance\Internal\AuditEvent;
 use App\Domains\Compliance\Public\AuditAction;
@@ -13,6 +14,7 @@ use App\Domains\Core\Internal\Household;
 use App\Domains\Core\Internal\Wedding;
 use App\Domains\Export\Internal\GenerateQrPdf;
 use App\Domains\Export\Internal\QrPdfExport;
+use App\Domains\Export\Internal\QrPdfRenderer;
 use App\Domains\Export\Public\Actions\DownloadQrPdf;
 use App\Domains\Export\Public\Actions\RequestQrPdf;
 use App\Domains\Export\Public\Data\QrPdfStatus;
@@ -22,6 +24,8 @@ use App\Http\Middleware\HandleInertiaRequests;
 use App\Support\Tenancy\MissingWeddingContext;
 use App\Support\Tenancy\WeddingContext;
 use App\Support\Tenancy\WeddingFiles;
+use BaconQrCode\Common\ErrorCorrectionLevel;
+use BaconQrCode\Encoder\Encoder;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -42,6 +46,23 @@ use Tests\Support\Tenancy\TenantAB;
 function exportUrl(string $slug, string $suffix = ''): string
 {
     return 'https://'.config('hosts.app').'/w/'.$slug.'/guests/qr-pdf'.$suffix;
+}
+
+/**
+ * Les modules d'un QR de l'adresse donnée, tels que n'importe quel téléphone les attend : une chaîne de 0 et 1 par ligne.
+ *
+ * @return list<string>
+ */
+function qrGrid(string $url): array
+{
+    $matrix = Encoder::encode($url, ErrorCorrectionLevel::M(), 'UTF-8')->getMatrix();
+    $rows = [];
+
+    for ($y = 0; $y < $matrix->getHeight(); $y++) {
+        $rows[] = implode('', array_map(fn (int $x): string => (string) $matrix->get($x, $y), range(0, $matrix->getWidth() - 1)));
+    }
+
+    return $rows;
 }
 
 beforeEach(function (): void {
@@ -111,7 +132,7 @@ describe('generation', function (): void {
             ->and($state?->households)->toBe(2)
             ->and($state?->skipped)->toBe(2) // « Sans lien » et le foyer semé par TenantAB
             ->and($pdf)->toStartWith('%PDF-')
-            ->and(PdfQrDecoder::decode((string) $pdf))->toBe([$this->urls['durand'], $this->urls['martin']])
+            ->and(PdfQrDecoder::moduleGrids((string) $pdf))->toBe([qrGrid($this->urls['durand']), qrGrid($this->urls['martin'])])
             ->and($this->urls['martin'])->toStartWith('https://alpha.'.config('hosts.guest_domain').':8443/i/')
             ->and($this->raw->exists("weddings/{$this->ab->a->id}/{$export->relativePath()}"))->toBeTrue();
     });
@@ -124,11 +145,12 @@ describe('generation', function (): void {
 
         app(RequestQrPdf::class)($this->user);
         $export = QrPdfExport::query()->findOrFail(app(ShowQrPdf::class)()?->id);
-        $decoded = PdfQrDecoder::decode((string) app(WeddingFiles::class)->get($export->relativePath()));
+        $grids = PdfQrDecoder::moduleGrids((string) app(WeddingFiles::class)->get($export->relativePath()));
+        $expected = array_map(fn ($link): array => qrGrid($link->url), app(ListActiveInvitationUrls::class)());
 
-        expect($decoded)->toHaveCount(15)
-            ->and(array_filter($decoded, is_null(...)))->toBe([])
-            ->and(count(array_unique($decoded)))->toBe(15);
+        expect($grids)->toHaveCount(15)
+            ->and(count(array_unique(array_map('implode', $grids))))->toBe(15)
+            ->and(array_map('implode', $grids))->toEqualCanonicalizing(array_map('implode', $expected));
     });
 
     it('never creates a link for a household that has none', function (): void {
@@ -144,7 +166,7 @@ describe('generation', function (): void {
         app(RequestQrPdf::class)($this->user);
         $export = QrPdfExport::query()->findOrFail(app(ShowQrPdf::class)()?->id);
 
-        expect(PdfQrDecoder::decode((string) app(WeddingFiles::class)->get($export->relativePath())))->toBe([$this->urls['durand']]);
+        expect(PdfQrDecoder::moduleGrids((string) app(WeddingFiles::class)->get($export->relativePath())))->toBe([qrGrid($this->urls['durand'])]);
     });
 
     it('refuses a request when no household has an active link, and queues nothing', function (): void {
@@ -184,6 +206,19 @@ describe('generation', function (): void {
         $context->clear();
 
         expect(fn () => new GenerateQrPdf('any'))->toThrow(MissingWeddingContext::class);
+    });
+});
+
+describe('scan', function (): void {
+    it('lays out QR codes that a scanner decodes to the exact address', function (): void {
+        $urls = [
+            'https://alpha.invites.localhost:8443/i/AAAAAAAAAAAAAAAAAAAAAA',
+            'https://alpha.invites.localhost:8443/i/QUJDREVGR0hJSktMTU5PUA',
+            'https://alpha.invites.localhost:8443/i/zzzzzzzzzzzzzzzzzzzzzz',
+        ];
+        $pdf = (new QrPdfRenderer)(array_map(fn (string $url): array => ['label' => 'Foyer', 'url' => $url], $urls), 'Scannez');
+
+        expect(PdfQrDecoder::decode($pdf))->toBe($urls);
     });
 });
 
@@ -303,12 +338,15 @@ describe('isolation', function (): void {
             app(RequestQrPdf::class)($this->second);
             $export = QrPdfExport::query()->findOrFail(app(ShowQrPdf::class)()?->id);
 
-            return [$before, PdfQrDecoder::decode((string) app(WeddingFiles::class)->get($export->relativePath())), QrPdfExport::query()->count()];
+            $urls = app(ListActiveInvitationUrls::class)();
+
+            return [$before, PdfQrDecoder::moduleGrids((string) app(WeddingFiles::class)->get($export->relativePath())), QrPdfExport::query()->count(), $urls];
         });
 
         expect($inB[0])->toBeNull()
-            ->and($inB[1])->toHaveCount(1)
-            ->and($inB[1][0])->toStartWith('https://bravo.')
+            ->and($inB[3])->toHaveCount(1)
+            ->and($inB[3][0]->url)->toStartWith('https://bravo.')
+            ->and($inB[1])->toBe([qrGrid($inB[3][0]->url)])
             ->and($inB[2])->toBe(1)
             ->and(QrPdfExport::query()->count())->toBe(1);
     });
