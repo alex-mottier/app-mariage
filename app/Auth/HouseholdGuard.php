@@ -111,6 +111,20 @@ final class HouseholdGuard implements Guard
         $request->attributes->remove(self::MEMO);
     }
 
+    /**
+     * « Ce n'est pas vous ? » (tâche 31c) : session invalidée (vidée, nouvel identifiant, nouveau jeton CSRF), pas seulement
+     * le foyer oublié : un téléphone prêté ne garde rien de la visite.
+     */
+    public function close(Request $request): void
+    {
+        if ($request->hasSession()) {
+            $request->session()->invalidate();
+            $request->session()->regenerateToken();
+        }
+
+        $request->attributes->remove(self::MEMO);
+    }
+
     private function load(Request $request): ?GuestHousehold
     {
         if (! $request->hasSession()) {

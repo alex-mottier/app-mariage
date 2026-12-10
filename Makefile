@@ -13,15 +13,26 @@ SERVICES := app worker ssr ssr-guest postgres mailpit s3
 help: ## Liste les cibles
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  make %-10s %s\n", $$1, $$2}'
 
-env: ## Crée .env.docker (avec une APP_KEY générée) s'il n'existe pas
+env: ## Crée .env.docker (APP_KEY et HEALTH_KEY générées), ou ajoute HEALTH_KEY si elle manque
 	@# Point de montage du masque docker/empty.env : on le crée nous-mêmes (vide) pour qu'il ne soit pas créé par Docker.
 	@[ -e .env ] || touch .env
 	@if [ ! -f .env.docker ]; then \
-		cp .env.docker.example .env.docker; \
 		key="base64:$$(openssl rand -base64 32)"; \
+		[ "$$key" != "base64:" ] || { echo "openssl n'a pas produit de clé : rien n'est écrit." >&2; exit 1; }; \
+		cp .env.docker.example .env.docker; \
 		sed -i.bak "s|^APP_KEY=.*|APP_KEY=$$key|" .env.docker && rm -f .env.docker.bak; \
 		echo "Créé .env.docker (APP_KEY générée)."; \
 	fi
+	@# Clé santé (S13), distincte d'APP_KEY : générée si .env.docker n'en a pas (ancien fichier compris), jamais écrasée.
+	@if ! grep -Eq '^HEALTH_KEY=.+' .env.docker; then \
+		key="base64:$$(openssl rand -base64 32)"; \
+		[ "$$key" != "base64:" ] || { echo "openssl n'a pas produit de clé : HEALTH_KEY non écrite." >&2; exit 1; }; \
+		sed -i.bak "/^HEALTH_KEY=/d" .env.docker && rm -f .env.docker.bak; \
+		if [ -s .env.docker ] && [ -n "$$(tail -c1 .env.docker)" ]; then echo >> .env.docker; fi; \
+		printf 'HEALTH_KEY=%s\n' "$$key" >> .env.docker; \
+		echo "HEALTH_KEY générée dans .env.docker."; \
+	fi
+	@chmod 600 .env.docker
 
 assets: env ## Construit les assets Vite + le bundle SSR s'ils manquent (cible dev)
 	@if [ ! -f public/build/manifest.json ] || [ ! -d bootstrap/ssr ] || [ ! -d bootstrap/ssr-guest ]; then \

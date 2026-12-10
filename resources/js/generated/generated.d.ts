@@ -175,6 +175,9 @@ events: App.Domains.Core.Public.Data.EventData[],
 eventIdsByPerson: Record<string, string[]>,
 exceptions: App.Domains.Guests.Public.Data.PersonEventExceptionData[],
 };
+export type HouseholdGreetingData = {
+firstNames: string[],
+};
 export type HouseholdMemberData = {
 id: string,
 firstName: string,
@@ -182,6 +185,7 @@ lastName: string | null,
 kind: App.Domains.Core.Public.PersonKind,
 email: string | null,
 phone: string | null,
+groups: App.Domains.Access.Public.Data.GroupData[],
 };
 export type InvitedEventsData = {
 events: App.Domains.Core.Public.Data.EventData[],

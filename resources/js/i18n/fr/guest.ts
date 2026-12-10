@@ -15,6 +15,10 @@ export const guest = {
     'guest.home.invitation.title': 'Vous avez une invitation ?',
     'guest.home.invitation.body':
         'Ouvrez le lien ou scannez le QR code reçu avec votre invitation pour voir le programme et répondre.',
+    'guest.greeting.hello': 'Bonjour {names}',
+    'guest.greeting.join': '{head} et {last}',
+    'guest.greeting.separator': ', ',
+    'guest.greeting.notYou': 'Ce n’est pas vous ?',
     'guest.invitation.title': 'Vous avez reçu une invitation',
     'guest.invitation.body':
         'Ouvrez votre invitation pour voir le programme et répondre.',

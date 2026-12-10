@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Domains\Access\Internal\Group;
 use App\Domains\Access\Internal\Membership;
 use App\Domains\Compliance\Internal\AuditEvent;
 use App\Domains\Compliance\Public\AuditAction;
@@ -285,6 +286,27 @@ describe('routes', function (): void {
             ->and($props['household']['members'][0]['firstName'])->toBe('Marie')
             ->and(array_keys($props['household']))->toBe(['id', 'name', 'email', 'phone', 'members', 'groups'])
             ->and($props['canEdit'])->toBeTrue();
+    });
+
+    it('lists the groups of each member, never those of another member or another wedding', function (): void {
+        $paul = $this->ab->inA(fn () => Person::factory()->create(['first_name' => 'Paul', 'household_id' => $this->household->id]));
+        $this->ab->inA(function () use ($paul): void {
+            $family = Group::factory()->create(['name' => 'Famille']);
+            $friends = Group::factory()->create(['name' => 'Amis']);
+            $family->people()->attach($this->marie->id);
+            $friends->people()->attach($paul->id);
+        });
+        $this->ab->inB(fn () => Group::factory()->create(['name' => 'Secret B']));
+
+        $props = $this->actingAs($this->user)
+            ->withHeaders(['X-Inertia' => 'true', 'X-Inertia-Version' => (string) app(HandleInertiaRequests::class)->version(Request::create('/'))])
+            ->get(guestsPageUrl('alpha', '?panel=household:'.$this->household->id))->assertOk()->json('props');
+
+        $groupsOf = collect($props['household']['members'])->mapWithKeys(fn (array $member) => [$member['firstName'] => collect($member['groups'])->pluck('name')->all()]);
+
+        expect($groupsOf->all())->toEqual([$this->marie->first_name => ['Famille'], 'Paul' => ['Amis']])
+            ->and(array_keys($props['household']['members'][0]['groups'][0]))->toBe(['id', 'name'])
+            ->and(json_encode($props))->not->toContain('Secret B');
     });
 
     it('sends no contact when no panel is open', function (): void {

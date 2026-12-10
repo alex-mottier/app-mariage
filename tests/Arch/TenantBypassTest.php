@@ -44,6 +44,7 @@ const BYPASS_ALLOWLIST = [
         'wedding-query' => 'retrouve le mariage du job par son id pour poser le contexte',
         'wedding_id' => 'compare le wedding_id des modèles portés au mariage du job',
     ],
+    'app/Console/Local/DemoInvitationUrl.php' => ['wedding-query' => 'trouve le mariage de démonstration par son slug avant de poser le contexte (commande enregistrée en local seulement)'],
     'database/seeders/DatabaseSeeder.php' => ['wedding-query' => 'sème les mariages de démonstration (local et testing seulement)'],
 
     // Table globale : les utilisateurs n\'appartiennent à aucun mariage.
