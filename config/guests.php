@@ -22,6 +22,10 @@ return [
     // refus de droits écrit une ligne d'audit, m45).
     'write_rate_limit' => 60,
 
+    // Journal des accès (m93, tâche 31b) : une « ouverture » (ou un « aperçu ») du même foyer n'écrit qu'une ligne par
+    // fenêtre de ce nombre de minutes (0 = une ligne par visite). Une réponse envoyée est toujours notée.
+    'access_log_window_minutes' => 30,
+
     // Import d'un tableur (tâche 25, S15) : taille du fichier (2 Mo), lignes (en-tête compris), colonnes ; XLSX = archive zip,
     // bornée avant lecture (entrées, taille décompressée totale, taux de compression par entrée) ; lignes de problèmes gardées.
     'import' => [
