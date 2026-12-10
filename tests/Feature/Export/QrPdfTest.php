@@ -192,6 +192,82 @@ describe('generation', function (): void {
             ->and(app(ShowQrPdf::class)()?->id)->not->toBe($first->id);
     });
 
+    /**
+     * @return list<string> les chemins des PDF porteurs de liens du mariage A encore présents dans le stockage
+     */
+    function qrPdfFilesOfA(): array
+    {
+        return array_values(array_filter(
+            test()->raw->files('weddings/'.test()->ab->a->id.'/exports'),
+            fn (string $path): bool => str_ends_with($path, '.pdf'),
+        ));
+    }
+
+    function readyQrPdfs(): int
+    {
+        return QrPdfExport::query()->get()->filter(fn (QrPdfExport $export): bool => $export->visibleStatus() === QrPdfStatus::Ready)->count();
+    }
+
+    it('fails a request stuck in the queue for over 10 minutes before queuing a new one, and keeps one ready PDF', function (): void {
+        Queue::fake();
+        $stuck = app(RequestQrPdf::class)($this->user);
+
+        $this->travel(11)->minutes();
+        $fresh = app(RequestQrPdf::class)($this->user);
+
+        expect($fresh->id)->not->toBe($stuck->id)
+            ->and(QrPdfExport::query()->findOrFail($stuck->id)->status)->toBe(QrPdfStatus::Failed);
+
+        // Le worker revient : les deux jobs partent, dans l'ordre de la file.
+        app()->call([new GenerateQrPdf($stuck->id), 'handle']);
+        app()->call([new GenerateQrPdf($fresh->id), 'handle']);
+
+        expect(readyQrPdfs())->toBe(1)
+            ->and(app(ShowQrPdf::class)()?->id)->toBe($fresh->id)
+            ->and(qrPdfFilesOfA())->toBe(["weddings/{$this->ab->a->id}/exports/qr-pdf-{$fresh->id}.pdf"]);
+    });
+
+    it('leaves one ready PDF and one file when two requests were created at once', function (): void {
+        Queue::fake();
+        $ids = [];
+
+        foreach ([1, 2] as $_) {
+            $export = new QrPdfExport;
+            $export->forceFill(['requested_by' => $this->user->id, 'status' => QrPdfStatus::Queued, 'households' => 0, 'skipped' => 0])->save();
+            $ids[] = $export->id;
+        }
+
+        foreach ($ids as $id) {
+            app()->call([new GenerateQrPdf($id), 'handle']);
+        }
+
+        expect(readyQrPdfs())->toBe(1)
+            ->and(qrPdfFilesOfA())->toHaveCount(1);
+    });
+
+    it('writes nothing when its request was failed as stale while the job was running', function (): void {
+        Queue::fake();
+        $data = app(RequestQrPdf::class)($this->user);
+        QrPdfExport::query()->whereKey($data->id)->update(['status' => QrPdfStatus::Failed->value]);
+
+        app()->call([new GenerateQrPdf($data->id), 'handle']);
+
+        expect(readyQrPdfs())->toBe(0)
+            ->and(qrPdfFilesOfA())->toBe([]);
+    });
+
+    it('deletes the written file when the job fails', function (): void {
+        Queue::fake();
+        $data = app(RequestQrPdf::class)($this->user);
+        $export = QrPdfExport::query()->findOrFail($data->id);
+        $this->raw->put("weddings/{$this->ab->a->id}/{$export->relativePath()}", '%PDF-leftover');
+
+        (new GenerateQrPdf($data->id))->failed(new RuntimeException('boom'));
+
+        expect(qrPdfFilesOfA())->toBe([])
+            ->and(QrPdfExport::query()->findOrFail($data->id)->status)->toBe(QrPdfStatus::Failed);
+    });
+
     it('marks the request failed when the job fails', function (): void {
         Queue::fake();
         $data = app(RequestQrPdf::class)($this->user);
@@ -267,6 +343,13 @@ describe('download', function (): void {
             ->and($audit[0]->actor_user_id)->toBe((string) $this->user->getKey())
             ->and($audit[0]->subject_id)->toBe($this->export->id)
             ->and($audit[0]->meta)->toBe([]);
+    });
+
+    it('audits a download only for a GET, not for a HEAD', function (): void {
+        $this->actingAs($this->user)->head(exportUrl('alpha', '/'.$this->export->id))->assertOk();
+
+        $this->ab->actAsA();
+        expect(AuditEvent::query()->where('action', AuditAction::QrPdfDownloaded->value)->count())->toBe(0);
     });
 
     it('audits the request with the number of households and no link', function (): void {
@@ -360,6 +443,9 @@ describe('isolation', function (): void {
 
         $this->actingAs($this->user)->get(exportUrl('bravo', '/'.$exportB?->id))->assertNotFound();
         $this->actingAs($this->user)->get(exportUrl('alpha', '/'.$exportB?->id))->assertNotFound();
+
+        $this->ab->assertBIntact();
+        expect($this->raw->exists("weddings/{$this->ab->b->id}/exports/qr-pdf-{$exportB?->id}.pdf"))->toBeTrue();
     });
 });
 
@@ -391,6 +477,30 @@ describe('guest list page', function (): void {
 
         expect($others['canExport'])->toBeFalse()
             ->and($others['qrPdf'])->toBeNull();
+    });
+
+    it('computes only the PDF state on the partial reload used by the polling', function (): void {
+        $this->actingAs($this->user);
+        app(RequestQrPdf::class)($this->user);
+        $this->ab->actAsA();
+
+        $queries = [];
+        DB::listen(function ($query) use (&$queries): void {
+            $queries[] = $query->sql;
+        });
+
+        $props = $this
+            ->withHeaders([
+                'X-Inertia' => 'true',
+                'X-Inertia-Version' => (string) app(HandleInertiaRequests::class)->version(Request::create('/')),
+                'X-Inertia-Partial-Component' => 'wedding/guests',
+                'X-Inertia-Partial-Data' => 'qrPdf',
+            ])
+            ->get('https://'.config('hosts.app').'/w/alpha/guests')->assertOk()->json('props');
+
+        expect($props)->toHaveKey('qrPdf')
+            ->and($props)->not->toHaveKey('guests')
+            ->and(array_filter($queries, fn (string $sql): bool => str_contains($sql, 'households')))->toBe([]);
     });
 
     it('asks for links first when no household has one', function (): void {

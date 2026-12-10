@@ -33,17 +33,17 @@ final class GuestListController extends Controller
         $canExport = $request->user()?->can(Permission::WeddingExport->value) === true;
 
         return Inertia::render('wedding/guests', [
-            'guests' => $guests($request->view(), $request->household(), $request->group()),
-            'household' => $householdId === null ? null : ($household($householdId) ?? abort(404)),
+            'guests' => fn () => $guests($request->view(), $request->household(), $request->group()),
+            'household' => fn () => $householdId === null ? null : ($household($householdId) ?? abort(404)),
             'canEdit' => $canEdit,
             'canExport' => $canExport,
             // PDF des QR (tâche 29) : l'état seulement, jamais un lien ; pour qui a `wedding.export` (S9, S16).
-            'qrPdf' => $canExport ? $qrPdf() : null,
+            'qrPdf' => fn () => $canExport ? $qrPdf() : null,
             // État du lien (jamais le jeton, S2) : seulement pour qui peut le gérer et seulement quand la fiche est ouverte (S8).
-            'invitationLink' => $householdId !== null && $canEdit ? $invitationLink($householdId) : null,
+            'invitationLink' => fn () => $householdId !== null && $canEdit ? $invitationLink($householdId) : null,
             // Événements du foyer et exceptions par personne (tâche 27c) : seulement pour `events.manage` et la fiche ouverte (S8).
             'canManageEvents' => $canManageEvents,
-            'householdEvents' => $householdId !== null && $canManageEvents ? $householdEvents($householdId) : null,
+            'householdEvents' => fn () => $householdId !== null && $canManageEvents ? $householdEvents($householdId) : null,
         ]);
     }
 }

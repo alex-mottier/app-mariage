@@ -8,6 +8,7 @@ use App\Domains\Access\Public\Queries\ListActiveInvitationUrls;
 use App\Domains\Core\Internal\Household;
 use App\Domains\Export\Public\Data\QrPdfStatus;
 use App\Support\Tenancy\CarriesWeddingId;
+use App\Support\Tenancy\SerializedPerWedding;
 use App\Support\Tenancy\WeddingFiles;
 use App\Support\Tenancy\WeddingJob;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -63,22 +64,54 @@ final class GenerateQrPdf implements ShouldQueue, WeddingJob
 
         $files->put($export->relativePath(), $renderer($cards, __('export.qr_pdf.caption')));
 
-        $export->households = count($cards);
-        $export->skipped = Household::query()->count() - count($cards);
-        $export->status = QrPdfStatus::Ready;
-        $export->finished_at = Date::now();
-        $export->expires_at = Date::now()->addHours(QrPdfExport::LIFETIME_HOURS);
-        $export->save();
+        $households = count($cards);
+        $skipped = Household::query()->count() - $households;
+
+        // Sérialisé avec les demandes : une demande jugée périmée entre-temps ne publie rien, et un seul PDF reste prêt.
+        app(SerializedPerWedding::class)('qr-pdf', function () use ($export, $files, $households, $skipped): void {
+            $current = QrPdfExport::query()->lockForUpdate()->find($export->id);
+
+            if (! $current instanceof QrPdfExport || $current->status !== QrPdfStatus::Processing) {
+                $files->delete($export->relativePath());
+
+                return;
+            }
+
+            foreach (QrPdfExport::query()->where('status', QrPdfStatus::Ready->value)->whereKeyNot($export->id)->get() as $other) {
+                $files->delete($other->relativePath());
+
+                if (! $other->isExpired()) {
+                    $other->expires_at = Date::now();
+                    $other->save();
+                }
+            }
+
+            $current->households = $households;
+            $current->skipped = $skipped;
+            $current->status = QrPdfStatus::Ready;
+            $current->finished_at = Date::now();
+            $current->expires_at = Date::now()->addHours(QrPdfExport::LIFETIME_HOURS);
+            $current->save();
+        });
     }
 
     /** Hors middleware : sans contexte de mariage, donc entouré de `inWeddingContext()`. */
     public function failed(Throwable $exception): void
     {
         $this->inWeddingContext(function (): void {
-            QrPdfExport::query()
-                ->whereKey($this->exportId)
-                ->whereIn('status', [QrPdfStatus::Queued->value, QrPdfStatus::Processing->value])
-                ->update(['status' => QrPdfStatus::Failed->value, 'finished_at' => Date::now()]);
+            $export = QrPdfExport::query()->find($this->exportId);
+
+            if (! $export instanceof QrPdfExport) {
+                return;
+            }
+
+            if ($export->status === QrPdfStatus::Queued || $export->status === QrPdfStatus::Processing) {
+                // Un fichier déjà écrit ne survit pas à l'échec (m130, partie simple).
+                app(WeddingFiles::class)->delete($export->relativePath());
+                $export->status = QrPdfStatus::Failed;
+                $export->finished_at = Date::now();
+                $export->save();
+            }
         });
     }
 }

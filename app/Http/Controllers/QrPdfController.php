@@ -38,7 +38,7 @@ final class QrPdfController extends Controller
     public function download(Request $request, Wedding $wedding, string $export, DownloadQrPdf $download): Response
     {
         try {
-            $bytes = $download($this->actor($request), $export);
+            $bytes = $download($this->actor($request), $export, $request->isMethod('GET'));
         } catch (ModelNotFoundException) {
             abort(404);
         } catch (QrPdfRefused $refused) {
