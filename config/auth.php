@@ -44,6 +44,11 @@ return [
             'driver' => 'session',
             'provider' => 'users',
         ],
+
+        // Site du mariage (31a, S3) : le foyer reconnu par son lien, jamais le garde `web`.
+        'guest' => [
+            'driver' => 'household-session',
+        ],
     ],
 
     /*
