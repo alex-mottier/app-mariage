@@ -16,6 +16,7 @@ use App\Domains\Guests\Public\Data\PersonInput;
 use App\Domains\Guests\Public\Exceptions\GuestLimitReached;
 use App\Domains\Guests\Public\Exceptions\HouseholdFull;
 use App\Domains\Guests\Public\Queries\ShowPerson;
+use App\Http\Controllers\PersonController;
 use App\Http\Middleware\HandleInertiaRequests;
 use App\Models\User;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
@@ -361,8 +362,10 @@ describe('routes', function (): void {
     it('carries can:guests.edit and the write throttle on both write routes', function (): void {
         $routes = app('router')->getRoutes();
 
-        foreach (['wedding.people.store', 'wedding.people.update'] as $name) {
-            expect($routes->getByName($name)?->gatherMiddleware())->toContain('can:guests.edit')->toContain('throttle:guests-write');
+        foreach (['store', 'update'] as $method) {
+            $route = $routes->getByAction(PersonController::class.'@'.$method);
+
+            expect($route?->gatherMiddleware())->toContain('can:guests.edit')->toContain('throttle:guests-write');
         }
 
         expect($routes->getByName('wedding.guests')?->gatherMiddleware())->toContain('can:guests.view');

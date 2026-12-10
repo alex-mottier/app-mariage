@@ -23,7 +23,7 @@ import {
 } from '@/guests/person-form';
 import { PersonGroups } from '@/guests/person-groups';
 import { t } from '@/guests/t';
-import { store, update } from '@/routes/wedding/people';
+import { guests as guestsRoute } from '@/routes/wedding';
 import { withPanel } from '@/shell/panel';
 import { currentWeddingSlug } from '@/shell/wedding-switcher';
 
@@ -36,6 +36,14 @@ type PanelProps = {
 };
 
 export const FORM_ID = 'person-form';
+
+/**
+ * Adresse des écritures d'une personne (`POST guests/people`, `PUT guests/people/{id}`). Les deux routes n'ont pas de nom
+ * Wayfinder à dessein : une route nommée entre dans l'objet `wedding` de l'entrée du back-office (budget de poids) ; on part
+ * donc de la route de la liste. Un test PHP épingle ces adresses.
+ */
+const peopleUrl = (slug: string, id?: string) =>
+    `${guestsRoute(slug).url}/people${id === undefined ? '' : `/${id}`}`;
 
 const fullName = (person: Person) =>
     [person.firstName, person.lastName].filter(Boolean).join(' ');
@@ -107,7 +115,7 @@ function PersonForm({ person }: { person: Person | null }) {
 
         if (person === null) {
             router.post(
-                store.url(slug),
+                peopleUrl(slug),
                 personPayloadOf(
                     fields,
                     attach && householdId !== '' ? householdId : null,
@@ -116,7 +124,7 @@ function PersonForm({ person }: { person: Person | null }) {
             );
         } else {
             router.put(
-                update.url({ wedding: slug, person: person.id }),
+                peopleUrl(slug, person.id),
                 personPayloadOf(fields, null) as Record<string, never>,
                 options,
             );
