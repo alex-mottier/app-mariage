@@ -11,6 +11,7 @@ use App\Http\Controllers\GuestImportController;
 use App\Http\Controllers\GuestListController;
 use App\Http\Controllers\HouseholdController;
 use App\Http\Controllers\InvitationLinkController;
+use App\Http\Controllers\PersonEventExceptionController;
 use App\Http\Controllers\QrPdfController;
 use App\Http\Controllers\WeddingHomeController;
 use App\Http\Controllers\WeddingPinController;
@@ -102,6 +103,11 @@ Route::prefix('w/{wedding}')
                 // Grille « qui est invité à quoi » (tâche 27b) : un groupe convié à un événement, ou retiré (idempotent).
                 Route::put('{event}/groups/{group}', [EventInvitationController::class, 'invite'])->whereUuid(['event', 'group'])->name('wedding.events.groups.invite');
                 Route::delete('{event}/groups/{group}', [EventInvitationController::class, 'uninvite'])->whereUuid(['event', 'group'])->name('wedding.events.groups.uninvite');
+
+                // Exceptions par personne (tâche 27c, panneau du foyer) : même permission que la grille, car inviter une personne à un
+                // événement est la même décision que d'y inviter son groupe ; `guests.edit` ne suffit pas à changer qui est invité à quoi.
+                Route::put('{event}/people/{person}', [PersonEventExceptionController::class, 'set'])->whereUuid(['event', 'person'])->name('wedding.events.people.except');
+                Route::delete('{event}/people/{person}', [PersonEventExceptionController::class, 'clear'])->whereUuid(['event', 'person'])->name('wedding.events.people.clear');
             });
         });
 

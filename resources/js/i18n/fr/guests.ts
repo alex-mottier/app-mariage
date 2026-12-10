@@ -81,6 +81,27 @@ export const guests = {
     'guests.group.name': 'Nom du nouveau groupe',
     'guests.group.submit': 'Ajouter',
     'guests.group.cancel': 'Annuler',
+    'guests.events.title': 'Événements',
+    'guests.events.none':
+        'Aucun événement pour l’instant. Créez-en depuis l’écran Événements.',
+    'guests.events.hint':
+        'Chaque personne reçoit les événements de ses groupes. Une exception invite une personne en plus, ou ne l’invite pas, sans toucher à son groupe.',
+    'guests.events.status.invited': 'Invité',
+    'guests.events.status.notInvited': 'Pas invité',
+    'guests.events.status.exceptionInvited': 'Invité en plus',
+    'guests.events.status.exceptionNotInvited': 'Pas invité, par exception',
+    'guests.events.action.add': 'Inviter',
+    'guests.events.action.remove': 'Ne pas inviter',
+    'guests.events.action.clearReinvite': 'Annuler l’exception (réinviter)',
+    'guests.events.action.clearRemove': 'Annuler l’exception (retirer)',
+    'guests.events.group.invited': 'Son groupe : invité',
+    'guests.events.group.notInvited': 'Son groupe : pas invité',
+    'guests.events.label.add': 'Inviter {person} à {event}',
+    'guests.events.label.remove': 'Ne pas inviter {person} à {event}',
+    'guests.events.label.clearReinvite':
+        'Annuler l’exception de {person} pour {event} : réinviter',
+    'guests.events.label.clearRemove':
+        'Annuler l’exception de {person} pour {event} : retirer',
     'guests.link.title': 'Lien d’invitation',
     'guests.link.none':
         'Ce foyer n’a pas encore de lien. Le lien lui donne accès à son invitation, sans compte.',

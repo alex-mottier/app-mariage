@@ -13,8 +13,8 @@ use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Support\Str;
 
 /**
- * Action : pose l'exception d'une personne pour un événement du mariage du contexte (tâche 27b ; réservée à `events.manage`,
- * vérifié par la route). `$invited` vrai : invitée en plus de son groupe ; faux : pas invitée malgré son groupe. Remplace
+ * Action : pose l'exception d'une personne pour un événement du mariage du contexte (tâche 27b ; appelée par la route `wedding.events.people.except`, tâche 27c,
+ * qui exige `events.manage` et `throttle:guests-write` ; l'Action elle-même ne vérifie aucun droit). `$invited` vrai : invitée en plus de son groupe ; faux : pas invitée malgré son groupe. Remplace
  * l'exception précédente. L'événement (non supprimé) et la personne sont relus en base dans le mariage du contexte, et ce
  * sont ces identifiants-là qui sont écrits (m84, S5) ; inconnus ou d'un autre mariage : `ModelNotFoundException` (404).
  *
