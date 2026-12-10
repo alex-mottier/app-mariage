@@ -185,17 +185,44 @@ describe('isolation A/B (S5)', function (): void {
             ->and(fn () => app(SetPersonEventException::class)($this->ceremony->id, fake()->uuid(), true))->toThrow(MissingWeddingContext::class);
     });
 
-    it('refuses an invitation across weddings in the database itself (composite keys)', function (): void {
-        $eventB = $this->ab->inB(fn () => Event::query()->firstOrFail());
+    it('refuses every link across weddings in the database itself (composite keys)', function (): void {
+        [$eventB, $groupB, $personB] = $this->ab->inB(fn () => [
+            Event::query()->firstOrFail(),
+            Group::query()->firstOrFail(),
+            Person::query()->firstOrFail(),
+        ]);
 
-        expect(function () use ($eventB): void {
-            $this->ab->inA(function () use ($eventB): void {
-                $row = new EventGroupInvitation;
-                $row->event_id = $eventB->id;
-                $row->group_id = $this->family->id;
-                $row->save();
-            });
-        })->toThrow(QueryException::class);
+        $this->ab->inA(function () use ($eventB, $groupB, $personB): void {
+            $personA = Person::query()->firstOrFail();
+
+            $invitation = function (string $eventId, string $groupId): callable {
+                return function () use ($eventId, $groupId): void {
+                    $row = new EventGroupInvitation;
+                    $row->event_id = $eventId;
+                    $row->group_id = $groupId;
+                    $row->save();
+                };
+            };
+            $exception = function (string $eventId, string $personId): callable {
+                return function () use ($eventId, $personId): void {
+                    $row = new EventPersonException;
+                    $row->event_id = $eventId;
+                    $row->person_id = $personId;
+                    $row->invited = true;
+                    $row->save();
+                };
+            };
+
+            // Chaque insertion refusée dans son propre point de sauvegarde, sinon Postgres annule toute la transaction.
+            foreach ([
+                'group invitation, event of B' => $invitation($eventB->id, $this->family->id),
+                'group invitation, group of B' => $invitation($this->ceremony->id, $groupB->id),
+                'person exception, event of B' => $exception($eventB->id, $personA->id),
+                'person exception, person of B' => $exception($this->ceremony->id, $personB->id),
+            ] as $attempt) {
+                expect(fn () => DB::transaction($attempt))->toThrow(QueryException::class);
+            }
+        });
     });
 });
 
