@@ -7,6 +7,7 @@ use App\Providers\BlocksServiceProvider;
 use App\Providers\FortifyServiceProvider;
 use App\Providers\GuestSiteRateLimitServiceProvider;
 use App\Providers\GuestWriteRateLimitServiceProvider;
+use App\Providers\TeamWriteRateLimitServiceProvider;
 use App\Providers\TypeScriptTransformerServiceProvider;
 
 return [
@@ -15,5 +16,6 @@ return [
     FortifyServiceProvider::class,
     GuestSiteRateLimitServiceProvider::class,
     GuestWriteRateLimitServiceProvider::class,
+    TeamWriteRateLimitServiceProvider::class,
     TypeScriptTransformerServiceProvider::class,
 ];

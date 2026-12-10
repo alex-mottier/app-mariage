@@ -20,6 +20,7 @@ enum AuditAction: string
     case GroupMemberRefused = 'group.member_refused';
     case GroupMemberRemoved = 'group.member_removed';
     case HouseholdDeleted = 'household.deleted';
+    case HouseholdDeleteRefused = 'household.delete_refused';
     case InvitationLinkCreated = 'invitation_link.created';
     case InvitationLinkRegenerated = 'invitation_link.regenerated';
     case InvitationLinkRevoked = 'invitation_link.revoked';
@@ -45,6 +46,7 @@ enum AuditAction: string
             self::GroupMemberRemoved => ['person_id' => 'uuid'],
             self::GroupMemberRefused => ['rule' => self::REFUSAL_RULES],
             self::HouseholdDeleted => ['members' => 'int'],
+            self::HouseholdDeleteRefused => ['rule' => ['linked_account']],
             // Jamais le jeton ni son empreinte (S2, m47) : le foyer est le sujet, rien d'autre.
             self::InvitationLinkCreated, self::InvitationLinkRegenerated, self::InvitationLinkRevoked, self::InvitationLinkRevealed => [],
             // Le PDF porte les liens de tous les foyers : l'export est le sujet, seul le nombre de foyers est noté, jamais un lien.
@@ -54,5 +56,5 @@ enum AuditAction: string
     }
 
     /** Règles de refus connues des Actions de droits. */
-    private const array REFUSAL_RULES = ['not_held', 'own_rights', 'not_allowed'];
+    private const array REFUSAL_RULES = ['not_held', 'own_rights', 'not_allowed', 'last_couple'];
 }

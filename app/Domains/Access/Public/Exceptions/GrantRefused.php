@@ -9,7 +9,7 @@ use Illuminate\Auth\Access\AuthorizationException;
 /**
  * Octroi de droits refusé (S9) : on n'accorde que ce qu'on a, et jamais à soi-même. Étend `AuthorizationException`
  * (403 en HTTP). Le message ne dit que la règle, jamais l'identité de la cible. `rule` est le code de la règle
- * (`not_held`, `own_rights`, `not_allowed`), le même que dans le journal d'audit.
+ * (`not_held`, `own_rights`, `not_allowed`, `last_couple`), le même que dans le journal d'audit.
  */
 final class GrantRefused extends AuthorizationException
 {
@@ -28,6 +28,11 @@ final class GrantRefused extends AuthorizationException
     public static function ownRights(): self
     {
         return self::because('own_rights', 'You cannot change your own permissions.');
+    }
+
+    public static function lastCouple(): self
+    {
+        return self::because('last_couple', 'The permissions of the last spouse account cannot be changed.');
     }
 
     public function rule(): string

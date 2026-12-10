@@ -22,6 +22,9 @@ return [
     // refus de droits écrit une ligne d'audit, m45).
     'write_rate_limit' => 60,
 
+    // Octroi et retrait de droits (limiteur `team-write`, m45) : requêtes par minute, par compte et par mariage.
+    'team_write_rate_limit' => 20,
+
     // Journal des accès (m93, tâche 31b) : une « ouverture » (ou un « aperçu ») du même foyer n'écrit qu'une ligne par
     // fenêtre de ce nombre de minutes (0 = une ligne par visite). Une réponse envoyée est toujours notée.
     'access_log_window_minutes' => 30,
