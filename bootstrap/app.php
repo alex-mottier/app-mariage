@@ -6,9 +6,11 @@ use App\Http\Middleware\EnsureHostConfiguration;
 use App\Http\Middleware\EnsureLocalEnvironment;
 use App\Http\Middleware\HandleAppearance;
 use App\Http\Middleware\HandleInertiaRequests;
+use App\Http\Middleware\NoReferrer;
 use App\Http\Middleware\NoStoreResponses;
 use App\Http\Middleware\RecordWeddingOpened;
 use App\Http\Middleware\ResolveBackOfficeWedding;
+use App\Http\Middleware\ResolveGuestHousehold;
 use App\Http\Middleware\ResolveGuestWedding;
 use App\Http\Middleware\StartHostBoundSession;
 use App\Http\Middleware\ThrottleGuestSite;
@@ -42,7 +44,7 @@ return Application::configure(basePath: dirname(__DIR__))
             if (is_string($guestDomain = config('hosts.guest_domain'))) {
                 // `wedding.guest` : le sous-domaine fixe le mariage courant de toute route invité (S5).
                 // Jamais mis en cache non plus (S8) : les pages deviennent personnalisées (invité reconnu, tâche 31).
-                Route::middleware([ThrottleGuestSite::class, 'wedding.guest', 'web', NoStoreResponses::class])
+                Route::middleware([ThrottleGuestSite::class, 'wedding.guest', 'web', 'guest.household', NoStoreResponses::class])
                     ->domain('{slug}.'.$guestDomain)
                     ->where(['slug' => config()->string('hosts.slug_pattern')])
                     ->group(base_path('routes/guest.php'));
@@ -62,6 +64,8 @@ return Application::configure(basePath: dirname(__DIR__))
             'wedding.context' => ResolveBackOfficeWedding::class,
             'wedding.opened' => RecordWeddingOpened::class,
             'wedding.guest' => ResolveGuestWedding::class,
+            'guest.household' => ResolveGuestHousehold::class,
+            'no.referrer' => NoReferrer::class,
             'local' => EnsureLocalEnvironment::class,
         ]);
         // Garde d'environnement avant l'authentification : une route de développement répond 404, jamais une redirection.

@@ -172,12 +172,12 @@ describe('generic previews (S1)', function (): void {
             ->assertSee('content="fr"', false);
     });
 
-    it('never consumes anything on a GET: the guest group has no state-changing route yet', function (): void {
+    it('never consumes anything on a GET: the only state-changing route is the POST button of previews (31a)', function (): void {
         $routes = collect(Route::getRoutes()->getRoutes())
             ->filter(fn ($route): bool => str_contains((string) $route->getDomain(), '{slug}'));
 
         foreach ($routes as $route) {
-            expect($route->methods())->each->toBeIn(['GET', 'HEAD']);
+            expect($route->methods())->each->toBeIn($route->getName() === 'guest.invitation.open' ? ['POST'] : ['GET', 'HEAD']);
         }
     });
 });

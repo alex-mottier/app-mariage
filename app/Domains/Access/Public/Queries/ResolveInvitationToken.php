@@ -30,6 +30,6 @@ final readonly class ResolveInvitationToken
             return null;
         }
 
-        return new ResolvedInvitationToken($link->household_id, $link->wedding_id, $link->revoked_at);
+        return new ResolvedInvitationToken($link->household_id, $link->wedding_id, $link->revoked_at, $link->id);
     }
 }
