@@ -10,8 +10,8 @@ use App\Domains\Guests\Internal\EventPersonException;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 
 /**
- * Action : retire l'exception d'une personne pour un événement du mariage du contexte (tâche 27b ; la route exige
- * `events.manage`) : la personne suit de nouveau son groupe. Mêmes relectures que `SetPersonEventException` (m84, S5) ; idempotent.
+ * Action : retire l'exception d'une personne pour un événement du mariage du contexte (tâche 27b ; appelée par la route `wedding.events.people.clear`, tâche 27c,
+ * qui exige `events.manage` et `throttle:guests-write` ; l'Action elle-même ne vérifie aucun droit) : la personne suit de nouveau son groupe. Mêmes relectures que `SetPersonEventException` (m84, S5) ; idempotent.
  *
  * @throws ModelNotFoundException
  */
