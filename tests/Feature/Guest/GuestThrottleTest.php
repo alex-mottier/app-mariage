@@ -159,7 +159,7 @@ describe('invitation links (31b)', function (): void {
         config()->set('hosts.guest_invitation_rate_limit', 100);
         config()->set('hosts.guest_rate_limit', 1);
         Wedding::factory()->published()->create(['slug' => 'lea-marc']);
-        $token = 'k3J9xQ2mZpL8vR4tYw7NaB';
+        $token = 'k3J9xQ2mZpL8vR4tYw7NaB'; // gitleaks:allow (faux jeton de test)
         $lines = [];
         Log::listen(function ($event) use (&$lines): void {
             if ($event->message === 'guest.rate_limited') {
