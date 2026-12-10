@@ -10,13 +10,13 @@ use Illuminate\Support\Facades\Process;
  * Le vrai `php artisan hosts:check` est couvert par HostConfigurationGuardTest.
  */
 
-function runEntrypoint(array $env, int $hostsCheckExit = 0): array
+function runEntrypoint(array $env, int $hostsCheckExit = 0, int $healthCheckExit = 0): array
 {
     $dir = sys_get_temp_dir().'/entrypoint-'.bin2hex(random_bytes(4));
     File::makeDirectory("{$dir}/bin", 0755, true);
     File::makeDirectory("{$dir}/app", 0755, true);
 
-    File::put("{$dir}/bin/php", "#!/bin/sh\necho \"php \$*\" >> \"{$dir}/calls\"\n[ \"\$2\" = \"hosts:check\" ] && exit {$hostsCheckExit}\nexit 0\n");
+    File::put("{$dir}/bin/php", "#!/bin/sh\necho \"php \$*\" >> \"{$dir}/calls\"\n[ \"\$2\" = \"hosts:check\" ] && exit {$hostsCheckExit}\n[ \"\$2\" = \"health:check\" ] && exit {$healthCheckExit}\nexit 0\n");
     chmod("{$dir}/bin/php", 0755);
     File::put("{$dir}/entrypoint.sh", str_replace('cd /app', "cd {$dir}/app", File::get(base_path('docker/entrypoint.sh'))));
 
@@ -59,3 +59,15 @@ it('lets the production image start in production', function (): void {
 
     expect($code)->toBe(0)->and($out)->toContain('started');
 });
+
+it('runs health:check in every environment, local included (S13)', function (string $env): void {
+    [$code, $out, , $calls] = runEntrypoint(['APP_ENV' => $env]);
+
+    expect($code)->toBe(0)->and($out)->toContain('started')->and($calls)->toContain('health:check');
+})->with(['local', 'testing', 'production']);
+
+it('refuses to start without a valid health key', function (string $env): void {
+    [$code, $out] = runEntrypoint(['APP_ENV' => $env], healthCheckExit: 1);
+
+    expect($code)->not->toBe(0)->and($out)->not->toContain('started');
+})->with(['local', 'production']);

@@ -94,7 +94,7 @@ Détail et recettes : [`docs/tenancy.md`](docs/tenancy.md) (à lire avant tout c
 - **S10 « Voir comme… »** : lecture seule (aucun POST), audité.
 - **S11 admin plateforme** : TOTP obligatoire, sous-domaine dédié, `is_platform_admin` non `fillable`, contournements du scope audités, pas d'allergies dans la console.
 - **S12 santé** : jamais en clair dans journaux, `audit_events.meta`, `rsvp_submissions`, suivi d'erreurs ou export ; permission `guests.health.view`.
-- **S13 clés** : chiffreur santé à clé dédiée (distincte d'`APP_KEY`), hors image et hors sauvegardes ; `APP_PREVIOUS_KEYS` pour la rotation.
+- **S13 clés** : chiffreur santé à clé dédiée `HEALTH_KEY` (distincte d'`APP_KEY`, refusée si égale), hors image et hors sauvegardes ; cast `HealthEncrypted` (jamais `encrypted`) ; `APP_PREVIOUS_KEYS` / `HEALTH_PREVIOUS_KEYS` + `health:reencrypt` pour la rotation ; `health:check` dans l'entrypoint. Détail : [`docs/sante-chiffrement.md`](docs/sante-chiffrement.md).
 - **S14 uploads** : rasters seulement (`finfo`), ré-encodage, EXIF supprimé, taille max, bucket privé + URL signées, `nosniff`.
 - **S15 import/export** : import en job avec limites ; préfixer `'` les cellules CSV commençant par `= + - @`.
 - **S16 fichiers sensibles** : PDF des QR et exports privés, route authentifiée, expiration 24-48 h, purge, audit.

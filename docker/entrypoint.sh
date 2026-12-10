@@ -28,6 +28,10 @@ case "${APP_ENV:-}" in
     *) php artisan hosts:check ;;
 esac
 
+# Clé santé (S13) pour tous les rôles et tous les environnements, local compris : absente, invalide ou égale à APP_KEY,
+# le conteneur refuse de démarrer plutôt que de chiffrer avec la mauvaise clé (ou de planter à la première allergie).
+php artisan health:check
+
 if [ "${APP_ENV:-}" = "production" ]; then
     php artisan optimize
 fi
