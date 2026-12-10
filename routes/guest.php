@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Http\Controllers\GuestHomeController;
 use App\Http\Controllers\GuestInvitationController;
+use App\Http\Middleware\ThrottleGuestInvitation;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -16,8 +17,9 @@ use Illuminate\Support\Facades\Route;
 
 Route::get('/', GuestHomeController::class)->name('guest.home');
 
-// Lien personnel d'un foyer (31a, S1-S3) : GET ne consomme rien ; le bouton des aperçus est un POST ; Referrer-Policy: no-referrer.
-Route::middleware('no.referrer')->group(function (): void {
+// Lien personnel d'un foyer (31a, S1-S3) : GET ne consomme rien ; le bouton des aperçus est un POST ; Referrer-Policy: no-referrer. Limite de débit propre
+// aux liens (31b, `guest-invitation`), en plus de `guest-site`.
+Route::middleware([ThrottleGuestInvitation::class, 'no.referrer'])->group(function (): void {
     Route::get('/i/{token}', [GuestInvitationController::class, 'show'])->name('guest.invitation');
     Route::post('/i/{token}', [GuestInvitationController::class, 'open'])->name('guest.invitation.open');
 });
