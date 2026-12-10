@@ -3,3 +3,7 @@
 228a63b0840d8ae2cdd1cec3d3d65d0363fea2c1:docs/adr/001-stack.md:generic-api-key:25
 # 2. Ce fichier lui-même, à sa création (le commentaire citait la ligne ci-dessus).
 c661f9926e4903588ecb5bd88ab56483d4f4a31d:.gitleaksignore:generic-api-key:2
+# 3. Faux jeton d'invitation d'un test (tâche 31b), commit d'origine.
+cd00fab33e67d1472cd2e9d9ac5dd9f0717498c8:tests/Unit/Logging/RedactInvitationLinksTest.php:generic-api-key:13
+# 4. Faux jeton d'invitation d'un test (tâche 31b), commit d'origine.
+0d2b4d3ae6f01ed544608c00888979a3a2b01112:tests/Feature/Guest/GuestThrottleTest.php:generic-api-key:162
