@@ -28,7 +28,7 @@ it('health:check fails when the key equals APP_KEY', function (): void {
 describe('health:reencrypt', function (): void {
     beforeEach(function (): void {
         Schema::create('health_crypto_test_rows', function (Blueprint $table): void {
-            $table->uuid('id')->primary();
+            $table->string('id')->primary();
             $table->text('allergies')->nullable();
         });
         config(['health.sources' => [HealthNoteSource::class]]);

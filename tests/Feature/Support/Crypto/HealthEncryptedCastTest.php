@@ -15,7 +15,7 @@ use Tests\Support\Crypto\HealthNote;
 
 beforeEach(function (): void {
     Schema::create('health_crypto_test_rows', function (Blueprint $table): void {
-        $table->uuid('id')->primary();
+        $table->string('id')->primary();
         $table->text('allergies')->nullable();
     });
 });
