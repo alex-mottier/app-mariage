@@ -26,6 +26,8 @@
              l'autre (cause à chercher). 512 Mo laissent de la marge sans masquer une fuite d'un seul test. -->
         <ini name="memory_limit" value="512M"/>
         <env name="APP_ENV" value="testing"/>
+        <!-- Clé santé fictive (32 octets lisibles : « test-only-health-key-not-secret! »), distincte d'APP_KEY ; jamais une vraie clé. -->
+        <env name="HEALTH_KEY" value="base64:dGVzdC1vbmx5LWhlYWx0aC1rZXktbm90LXNlY3JldCE="/>
         <env name="APP_HOST" value="app.mariage.localhost"/>
         <env name="ADMIN_HOST" value="admin.mariage.localhost"/>
         <env name="GUEST_DOMAIN" value="invites.localhost"/>
