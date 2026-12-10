@@ -10,7 +10,7 @@ Limite de débit du site du mariage (tâche 28c, S2) : `ThrottleGuestSite` (limi
 
 - **Débit** : `ThrottleGuestInvitation` (limiteur `guest-invitation`, `hosts.guest_invitation_rate_limit` / `GUEST_INVITATION_RATE_LIMIT`, 30 par minute et par IP, clé par /64 en IPv6) s'ajoute à `guest-site` sur `GET` et `POST /i/{token}` seulement, avant le contexte et la session. Chaque 429 du site du mariage écrit une ligne `guest.rate_limited` (niveau notice) avec `limiter` et `retry_after`, sans IP, chemin ni jeton : compter ces lignes en recette (`grep -c guest.rate_limited`, par limiteur) pour revoir les seuils (m75). Un Wi-Fi de lieu partagé qui déclenche `guest-invitation` ou `guest-site` se voit là.
 - **Journaux** : `RedactInvitationLinks` (processeur Monolog, posé par l'option `tap` de chaque canal de `config/logging.php`, test de couverture des canaux) remplace `/i/{jeton}` par `/i/[redacted]` dans le message, le contexte et `extra`. Un nouveau canal doit porter le même `tap`.
-- **HEAD** : `HEAD /i/{token}` répond comme un refus (303 vers l'accueil, mêmes en-têtes et cookies), sans résoudre le jeton, sans session ni ligne de journal (m93).
+- **HEAD** : `HEAD /i/{token}` répond comme un refus (303 vers l'accueil, mêmes en-têtes et cookies), sans résoudre le jeton, sans session de foyer ni ligne de journal (m93). Une session anonyme est écrite, comme pour un refus (m92).
 - **Journal des accès** : une « ouverture » (ou un « aperçu ») d'un même foyer n'écrit qu'une ligne par fenêtre de `guests.access_log_window_minutes` (30 min), la session est ouverte à chaque visite.
 
 ## Garde `guest` (tâche 31a)

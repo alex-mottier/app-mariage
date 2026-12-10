@@ -326,7 +326,7 @@ describe('HEAD and repeated opens (m93)', function (): void {
         return [...exSnapshot($response), collect($response->headers->getCookies())->map->getName()->sort()->values()->all()];
     }
 
-    it('answers HEAD like a refusal: no session, no log, same status, headers and cookies', function (): void {
+    it('answers HEAD like a refusal: no household session, no log, same status, headers and cookies', function (): void {
         $refused = exHeadSnapshot($this->get(exHost($this->a).'/i/'.str_repeat('A', 22), ['User-Agent' => EX_SAFARI]));
         resetRequestState();
 
