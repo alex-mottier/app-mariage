@@ -101,6 +101,43 @@ it('refuses with 422 a non-boolean allowance and a plus-one that brings a plus-o
     expect(($this->fresh)($this->paul)->plus_one_allowed)->toBeFalse();
 });
 
+it('accepts 1, 0, "1" and "0" as the allowance, never a 500, on create, update and household update', function (): void {
+    $solo = Person::factory()->create(['first_name' => 'Solo', 'household_id' => Household::factory()->create()->id]);
+    $person = fn (mixed $value) => ['first_name' => 'Solo', 'kind' => 'adult', 'plus_one_allowed' => $value];
+
+    foreach ([1, 0, '1', '0'] as $value) {
+        $expected = $value === 1 || $value === '1';
+
+        $this->actingAs($this->user)->post($this->base.'/people', $person($value))->assertRedirect()->assertSessionHasNoErrors();
+        $this->actingAs($this->user)->put($this->base.'/people/'.$solo->id, $person($value))->assertRedirect()->assertSessionHasNoErrors();
+        expect(($this->fresh)($solo)->plus_one_allowed)->toBe($expected);
+
+        $this->actingAs($this->user)->put($this->base.'/households/'.$solo->household_id, [
+            'name' => 'Solo', 'seen_ids' => [$solo->id],
+            'members' => [['id' => $solo->id, 'first_name' => 'Solo', 'kind' => 'adult', 'plus_one_allowed' => ! $expected]],
+        ])->assertRedirect()->assertSessionHasNoErrors();
+        $this->actingAs($this->user)->put($this->base.'/households/'.$solo->household_id, [
+            'name' => 'Solo', 'seen_ids' => [$solo->id],
+            'members' => [['id' => $solo->id, 'first_name' => 'Solo', 'kind' => 'adult', 'plus_one_allowed' => $value]],
+        ])->assertRedirect()->assertSessionHasNoErrors();
+        expect(($this->fresh)($solo)->plus_one_allowed)->toBe($expected);
+    }
+});
+
+it('leaves the allowance alone when the household form does not send it', function (): void {
+    Person::query()->whereKey($this->marie->id)->update(['plus_one_allowed' => true]);
+
+    $this->actingAs($this->user)->put($this->base.'/households/'.$this->household->id, [
+        'name' => 'Famille Martin', 'seen_ids' => [$this->marie->id, $this->paul->id],
+        'members' => [
+            ['id' => $this->marie->id, 'first_name' => 'Marie', 'kind' => 'adult'],
+            ['id' => $this->paul->id, 'first_name' => 'Paul', 'kind' => 'adult'],
+        ],
+    ])->assertRedirect();
+
+    expect(($this->fresh)($this->marie)->plus_one_allowed)->toBeTrue();
+});
+
 it('grants per member of a new household and reports a refusal on the members', function (): void {
     $member = fn (string $first, bool $allowed) => ['id' => null, 'first_name' => $first, 'kind' => 'adult', 'plus_one_allowed' => $allowed];
 

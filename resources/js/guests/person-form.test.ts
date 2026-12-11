@@ -28,6 +28,7 @@ describe('person form', () => {
             group_ids: [],
             new_groups: [],
             plus_one_allowed: false,
+            initial_plus_one_allowed: false,
             is_plus_one: false,
         });
     });
@@ -43,6 +44,7 @@ describe('person form', () => {
             group_ids: [],
             new_groups: [],
             plus_one_allowed: false,
+            initial_plus_one_allowed: false,
             is_plus_one: false,
         });
     });
@@ -105,7 +107,6 @@ describe('person form', () => {
             'kind',
             'email',
             'phone',
-            'plus_one_allowed',
         ]);
     });
 
@@ -119,6 +120,14 @@ describe('person form', () => {
 
         const plusOne = personFieldsOf({ ...marie, plusOneOfName: 'Léo' });
 
+        const saved = personFieldsOf({ ...marie, plusOneAllowed: true });
+
+        expect(personPayloadOf(saved, null)).not.toHaveProperty(
+            'plus_one_allowed',
+        );
+        expect(
+            personPayloadOf({ ...saved, plus_one_allowed: false }, null),
+        ).toMatchObject({ plus_one_allowed: false });
         expect(plusOne.is_plus_one).toBe(true);
         expect(personPayloadOf(plusOne, null)).not.toHaveProperty(
             'plus_one_allowed',

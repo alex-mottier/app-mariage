@@ -194,7 +194,6 @@ describe('PersonPanel', () => {
             kind: 'adult',
             email: 'marie@example.test',
             phone: null,
-            plus_one_allowed: false,
         });
     });
 

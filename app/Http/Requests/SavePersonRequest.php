@@ -12,7 +12,7 @@ use Illuminate\Validation\Rule;
 /**
  * Création ou modification d'une personne seule (tâche 24d) : nom, type, contact et, à la création seulement, le foyer où la
  * rattacher (`household_id`, absent = foyer créé avec elle) et les groupes (`group_ids`, 24f : lus seulement à la création, identifiants
- * contrôlés par `AddPeopleToGroup` dans le mariage du contexte, 404 sinon ; `plus_one_allowed` (32c2) : booléen strict, absent = ne pas toucher ; `new_groups` : noms de groupes créés avec la personne par `CreateGroup`, mêmes règles que sur la fiche). L'accès est refusé avant, par la route (`can:guests.edit`) et par
+ * contrôlés par `AddPeopleToGroup` dans le mariage du contexte, 404 sinon ; `plus_one_allowed` (32c2) : booléen (`1`, `0`, `"1"`, `"0"` acceptés, convertis), absent = ne pas toucher ; `new_groups` : noms de groupes créés avec la personne par `CreateGroup`, mêmes règles que sur la fiche). L'accès est refusé avant, par la route (`can:guests.edit`) et par
  * l'Action. Seuls les champs listés sont lus : `wedding_id` ou un champ de santé envoyés par le client sont ignorés. Le foyer
  * est seulement validé comme UUID : l'Action le cherche dans le mariage du contexte et répond 404 s'il n'y est pas (un 422
  * confirmerait qu'un identifiant existe ailleurs, S5).
@@ -72,7 +72,7 @@ final class SavePersonRequest extends FormRequest
 
     public function toInput(): PersonInput
     {
-        /** @var array{first_name: string, last_name?: string|null, kind: string, email?: string|null, phone?: string|null, household_id?: string|null, group_ids?: list<string>|null, new_groups?: list<string>|null, plus_one_allowed?: bool} $data */
+        /** @var array{first_name: string, last_name?: string|null, kind: string, email?: string|null, phone?: string|null, household_id?: string|null, group_ids?: list<string>|null, new_groups?: list<string>|null, plus_one_allowed?: bool|int|string} $data */
         $data = $this->validated();
 
         return new PersonInput(
@@ -84,7 +84,7 @@ final class SavePersonRequest extends FormRequest
             isset($data['household_id']) ? strtolower($data['household_id']) : null,
             array_map(strtolower(...), $data['group_ids'] ?? []),
             $data['new_groups'] ?? [],
-            $data['plus_one_allowed'] ?? null,
+            isset($data['plus_one_allowed']) ? filter_var($data['plus_one_allowed'], FILTER_VALIDATE_BOOLEAN) : null,
         );
     }
 }

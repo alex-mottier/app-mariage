@@ -85,7 +85,7 @@ final class SaveHouseholdRequest extends FormRequest
 
     public function toInput(): HouseholdInput
     {
-        /** @var array{name: string, email?: string|null, phone?: string|null, seen_ids?: list<string>|null, members: array<int, array{id?: string|null, first_name: string, last_name?: string|null, kind: string, email?: string|null, phone?: string|null, group_ids?: list<string>|null, new_groups?: list<string>|null, plus_one_allowed?: bool}>} $data */
+        /** @var array{name: string, email?: string|null, phone?: string|null, seen_ids?: list<string>|null, members: array<int, array{id?: string|null, first_name: string, last_name?: string|null, kind: string, email?: string|null, phone?: string|null, group_ids?: list<string>|null, new_groups?: list<string>|null, plus_one_allowed?: bool|int|string}>} $data */
         $data = $this->validated();
 
         return new HouseholdInput(
@@ -101,7 +101,7 @@ final class SaveHouseholdRequest extends FormRequest
                 $member['phone'] ?? null,
                 array_map(strtolower(...), $member['group_ids'] ?? []),
                 $member['new_groups'] ?? [],
-                $member['plus_one_allowed'] ?? null,
+                isset($member['plus_one_allowed']) ? filter_var($member['plus_one_allowed'], FILTER_VALIDATE_BOOLEAN) : null,
             ), array_values($data['members'])),
             $data['seen_ids'] ?? null,
         );

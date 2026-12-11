@@ -77,7 +77,6 @@ describe('household form', () => {
             kind: 'adult',
             email: 'marie@example.test',
             phone: null,
-            plus_one_allowed: false,
         });
     });
 
@@ -110,7 +109,6 @@ describe('household form', () => {
             'kind',
             'email',
             'phone',
-            'plus_one_allowed',
         ]);
     });
 
@@ -122,7 +120,18 @@ describe('household form', () => {
         const sent = payloadOf({ ...fields, members }).members as object[];
 
         expect(sent[0]).not.toHaveProperty('plus_one_allowed');
-        expect(sent[1]).toHaveProperty('plus_one_allowed');
+    });
+
+    it('sends the allowance of a saved member only when it changed', () => {
+        const fields = fieldsOf(sheet);
+        const untouched = payloadOf(fields).members as object[];
+        const members = fields.members.map((member, at) =>
+            at === 1 ? { ...member, plus_one_allowed: true } : member,
+        );
+        const sent = payloadOf({ ...fields, members }).members as object[];
+
+        expect(untouched[1]).not.toHaveProperty('plus_one_allowed');
+        expect(sent[1]).toMatchObject({ plus_one_allowed: true });
     });
 
     it('removes a member but never the last one', () => {
