@@ -35,7 +35,7 @@ final class RsvpSubmissionBuilder extends WeddingBuilder
     /**
      * @param  array<array-key, mixed>  $values
      */
-    public function insertGetId(array $values, $sequence = null): never
+    public function insertGetId(array $values, ?string $sequence = null): never
     {
         throw $this->appendOnly();
     }
@@ -61,7 +61,7 @@ final class RsvpSubmissionBuilder extends WeddingBuilder
     /**
      * @param  array<array-key, string>  $columns
      */
-    public function insertUsing(array $columns, $query): never
+    public function insertUsing(array $columns, mixed $query): never
     {
         throw $this->appendOnly();
     }
@@ -69,7 +69,7 @@ final class RsvpSubmissionBuilder extends WeddingBuilder
     /**
      * @param  array<array-key, string>  $columns
      */
-    public function insertOrIgnoreUsing(array $columns, $query): never
+    public function insertOrIgnoreUsing(array $columns, mixed $query): never
     {
         throw $this->appendOnly();
     }

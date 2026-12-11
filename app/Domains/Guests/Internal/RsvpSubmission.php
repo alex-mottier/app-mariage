@@ -51,7 +51,8 @@ final class RsvpSubmission extends Model
     {
         // Fermeture liée au builder : le drapeau est privé, aucun appelant ne peut le lever autrement.
         $raise = fn (bool $on) => (function () use ($on): void {
-            $this->modelInsert = $on;
+            /** @var RsvpSubmissionBuilder $this */
+            $this->modelInsert = $on; // @phpstan-ignore property.private (fermeture liée au builder)
         })->call($query);
 
         $raise(true);
