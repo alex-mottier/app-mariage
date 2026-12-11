@@ -33,7 +33,7 @@ final readonly class SetPersonEventException
         $personId = self::personId($personId);
 
         ($this->serialized)('event-invitations', function () use ($eventId, $personId, $invited): void {
-            if ($invited === $this->invitedByGroups($eventId, $personId)) {
+            if ($invited === $this->invitedWithoutException($eventId, $personId)) {
                 throw RedundantEventException::sameAsGroups();
             }
 
@@ -43,6 +43,27 @@ final readonly class SetPersonEventException
             $exception->invited = $invited;
             $exception->save();
         });
+    }
+
+    /**
+     * Ce que la personne serait sans exception : par ses groupes, et pour un +1 (32c1) d'abord comme la personne qui l'amène
+     * (exception de celle-ci comprise).
+     */
+    private function invitedWithoutException(string $eventId, string $personId): bool
+    {
+        if ($this->invitedByGroups($eventId, $personId)) {
+            return true;
+        }
+
+        $bringerId = Person::query()->whereKey($personId)->value('plus_one_of');
+
+        if (! is_string($bringerId)) {
+            return false;
+        }
+
+        $bringerException = EventPersonException::query()->where('event_id', $eventId)->where('person_id', $bringerId)->value('invited');
+
+        return is_bool($bringerException) || is_int($bringerException) ? (bool) $bringerException : $this->invitedByGroups($eventId, $bringerId);
     }
 
     /** La personne est-elle invitée à l'événement par l'un de ses groupes ? */

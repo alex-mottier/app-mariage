@@ -12,8 +12,10 @@ use App\Domains\Compliance\Public\AuditAction;
 use App\Domains\Core\Internal\Household;
 use App\Domains\Core\Internal\Person;
 use App\Domains\Guests\Internal\GroupsOnCreate;
+use App\Domains\Guests\Internal\PlusOneOnCreate;
 use App\Domains\Guests\Public\Data\HouseholdInput;
 use App\Domains\Guests\Public\Exceptions\GuestLimitReached;
+use App\Domains\Guests\Public\Exceptions\GuestsEditRefused;
 use App\Domains\Guests\Public\Exceptions\HouseholdChanged;
 use App\Domains\Guests\Public\Exceptions\HouseholdUpdateRefused;
 use App\Domains\Guests\Public\Queries\CountRemainingGuestSlots;
@@ -37,10 +39,11 @@ use Illuminate\Database\Eloquent\ModelNotFoundException;
  * de la transaction (m45).
  *
  * Les groupes demandés pour un **nouveau** membre (`groupIds`, 24f) sont posés dans la même transaction par `AddPeopleToGroup` :
- * un groupe refusé ou inconnu annule toute la modification, de même qu'un nouveau groupe (`newGroups`) dont le nom est pris. Ceux d'un membre existant sont ignorés (ses groupes se gèrent à part).
+ * un groupe refusé ou inconnu annule toute la modification, de même qu'un nouveau groupe (`newGroups`) dont le nom est pris. Ceux d'un membre existant sont ignorés (ses groupes se gèrent à part). Le +1 d'un nouveau membre (`plusOneAllowed`, 32c1) s'accorde dans la même transaction (`GuestsEditRefused` sans `guests.edit`) ; celui d'un membre existant se règle par `SetPlusOneAllowance`.
  *
  * @throws ModelNotFoundException
  * @throws GrantRefused
+ * @throws GuestsEditRefused
  * @throws GroupRefused
  * @throws GuestLimitReached
  * @throws HouseholdUpdateRefused
@@ -54,6 +57,7 @@ final readonly class UpdateHousehold
         private ListAccountLinkedPeople $linked,
         private RecordAuditEvent $audit,
         private GroupsOnCreate $groups,
+        private PlusOneOnCreate $plusOne,
     ) {}
 
     public function __invoke(User $actor, string $householdId, HouseholdInput $input): void
@@ -121,6 +125,7 @@ final readonly class UpdateHousehold
 
         $groupIds = [];
         $newGroups = [];
+        $plusOnes = [];
 
         foreach ($input->members as $member) {
             $person = $member->id === null ? new Person : $current->get($member->id);
@@ -143,6 +148,10 @@ final readonly class UpdateHousehold
                 $groupIds[$person->id] = $member->groupIds;
             }
 
+            if ($member->id === null && $member->plusOneAllowed) {
+                $plusOnes[] = $person->id;
+            }
+
             if ($member->id === null && $member->newGroups !== []) {
                 $newGroups[$person->id] = $member->newGroups;
             }
@@ -151,5 +160,7 @@ final readonly class UpdateHousehold
         if ($groupIds !== [] || $newGroups !== []) {
             ($this->groups)($actor, $groupIds, $newGroups);
         }
+
+        ($this->plusOne)($actor, $plusOnes);
     }
 }

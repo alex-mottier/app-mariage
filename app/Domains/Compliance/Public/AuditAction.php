@@ -29,6 +29,7 @@ enum AuditAction: string
     case QrPdfRequested = 'qr_pdf.requested';
     case QrPdfDownloaded = 'qr_pdf.downloaded';
     case EventDeleted = 'event.deleted';
+    case PlusOneAllowanceSet = 'plus_one.allowance_set';
 
     /**
      * Liste blanche des clés de `meta` de l'action (S12) : clé => type. Type = `'uuid'`, `'int'`, `'bool'`, le nom d'une
@@ -56,6 +57,8 @@ enum AuditAction: string
             self::QrPdfDownloaded => [],
             // Un événement supprimé alors que des invités y avaient répondu (m85) : seul le nombre de réponses perdues est noté.
             self::EventDeleted => ['responses' => 'int'],
+            // Le droit au +1 d'une personne (le sujet) : accordé ou retiré, jamais son nom.
+            self::PlusOneAllowanceSet => ['allowed' => 'bool'],
         };
     }
 

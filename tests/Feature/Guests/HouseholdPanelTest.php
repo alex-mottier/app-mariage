@@ -59,13 +59,14 @@ describe('actions', function (): void {
     beforeEach(function (): void {
         $this->ab = TenantAB::fresh();
         $this->ab->actAsA();
+        $this->user = Membership::factory()->create()->user;
     });
 
     it('creates a household with its members in the current wedding', function (): void {
         $id = app(CreateHousehold::class)(new HouseholdInput('Famille Martin', 'm@example.test', '+41 79 000 00 00', [
             new HouseholdMemberInput(null, 'Marie', 'Martin', PersonKind::Adult, 'marie@example.test', null),
             new HouseholdMemberInput(null, 'Zoé', 'Martin', PersonKind::Child, null, null),
-        ]));
+        ]), $this->user);
 
         $household = Household::query()->findOrFail($id);
 
@@ -75,7 +76,7 @@ describe('actions', function (): void {
     });
 
     it('updates the contact, edits a member, adds one and removes another', function (): void {
-        $id = app(CreateHousehold::class)(inputOf('Famille Martin', 'Marie', 'Paul'));
+        $id = app(CreateHousehold::class)(inputOf('Famille Martin', 'Marie', 'Paul'), $this->user);
         [$marie, $paul] = Household::query()->findOrFail($id)->people()->orderBy('first_name')->get()->all();
 
         app(UpdateHousehold::class)(User::factory()->make(), $id, new HouseholdInput('Famille Martin-Bernard', 'new@example.test', null, [
@@ -94,8 +95,8 @@ describe('actions', function (): void {
     });
 
     it('refuses a member that is not in the household, even from the same wedding', function (): void {
-        $first = app(CreateHousehold::class)(inputOf('Famille Un', 'Marie'));
-        $second = app(CreateHousehold::class)(inputOf('Famille Deux', 'Hugo'));
+        $first = app(CreateHousehold::class)(inputOf('Famille Un', 'Marie'), $this->user);
+        $second = app(CreateHousehold::class)(inputOf('Famille Deux', 'Hugo'), $this->user);
         $hugo = Household::query()->findOrFail($second)->people()->firstOrFail();
 
         expect(fn () => app(UpdateHousehold::class)(User::factory()->make(), $first, new HouseholdInput('Famille Un', null, null, [
@@ -107,7 +108,7 @@ describe('actions', function (): void {
 
     it('deletes the household and its members softly, and audits without any personal data', function (): void {
         $user = Membership::factory()->create()->user;
-        $id = app(CreateHousehold::class)(inputOf('Famille Martin', 'Marie', 'Paul'));
+        $id = app(CreateHousehold::class)(inputOf('Famille Martin', 'Marie', 'Paul'), $this->user);
 
         app(DeleteHousehold::class)($user, $id);
 
@@ -133,11 +134,12 @@ describe('guest limit (m58)', function (): void {
     beforeEach(function (): void {
         $this->ab = TenantAB::fresh();
         $this->ab->actAsA();
+        $this->user = Membership::factory()->create()->user;
         config(['guests.max_people' => 4]);
     });
 
     it('counts the slots left, never below zero', function (): void {
-        app(CreateHousehold::class)(inputOf('Famille Martin', 'Marie', 'Paul', 'Zoé'));
+        app(CreateHousehold::class)(inputOf('Famille Martin', 'Marie', 'Paul', 'Zoé'), $this->user);
 
         expect(app(CountRemainingGuestSlots::class)())->toBe(1);
 
@@ -147,21 +149,21 @@ describe('guest limit (m58)', function (): void {
     });
 
     it('refuses a household that would go over the limit, and writes nothing', function (): void {
-        app(CreateHousehold::class)(inputOf('Famille Martin', 'Marie', 'Paul', 'Zoé'));
+        app(CreateHousehold::class)(inputOf('Famille Martin', 'Marie', 'Paul', 'Zoé'), $this->user);
 
-        expect(fn () => app(CreateHousehold::class)(inputOf('Famille Bernard', 'Hugo', 'Léa')))->toThrow(GuestLimitReached::class)
+        expect(fn () => app(CreateHousehold::class)(inputOf('Famille Bernard', 'Hugo', 'Léa'), $this->user))->toThrow(GuestLimitReached::class)
             ->and(Household::query()->count())->toBe(1)
             ->and(Person::query()->count())->toBe(3);
     });
 
     it('accepts a household that exactly fills the limit', function (): void {
-        app(CreateHousehold::class)(inputOf('Famille Martin', 'Marie', 'Paul', 'Zoé', 'Léa'));
+        app(CreateHousehold::class)(inputOf('Famille Martin', 'Marie', 'Paul', 'Zoé', 'Léa'), $this->user);
 
         expect(Person::query()->count())->toBe(4);
     });
 
     it('applies the limit to the balance of an update: replacing is fine, growing past it is not', function (): void {
-        $id = app(CreateHousehold::class)(inputOf('Famille Martin', 'Marie', 'Paul', 'Zoé', 'Léa'));
+        $id = app(CreateHousehold::class)(inputOf('Famille Martin', 'Marie', 'Paul', 'Zoé', 'Léa'), $this->user);
 
         $before = Household::query()->findOrFail($id)->people()->pluck('id')->all();
         $replacement = inputOf('Famille Martin', 'Un', 'Deux', 'Trois', 'Quatre');
@@ -181,10 +183,10 @@ describe('guest limit (m58)', function (): void {
     });
 
     it('does not count deleted people', function (): void {
-        $id = app(CreateHousehold::class)(inputOf('Famille Martin', 'Marie', 'Paul', 'Zoé', 'Léa'));
+        $id = app(CreateHousehold::class)(inputOf('Famille Martin', 'Marie', 'Paul', 'Zoé', 'Léa'), $this->user);
         app(DeleteHousehold::class)(Membership::factory()->create()->user, $id);
 
-        app(CreateHousehold::class)(inputOf('Famille Bernard', 'Hugo'));
+        app(CreateHousehold::class)(inputOf('Famille Bernard', 'Hugo'), $this->user);
 
         expect(Person::query()->count())->toBe(1);
     });
@@ -199,10 +201,11 @@ describe('isolation A/B on writes (S5)', function (): void {
             'last_name' => $label,
             'household_id' => $label === 'A' ? $this->householdA->id : $this->householdB->id,
         ]));
+        $this->user = $this->ab->inA(fn () => Membership::factory()->create()->user);
     });
 
     it('creates only in A, and B stays intact', function (): void {
-        $this->ab->attackFromA(fn () => Household::query()->findOrFail(app(CreateHousehold::class)(inputOf('Nouveau', 'Marie'))));
+        $this->ab->attackFromA(fn () => Household::query()->findOrFail(app(CreateHousehold::class)(inputOf('Nouveau', 'Marie'), $this->user)));
 
         expect($this->ab->inA(fn () => Household::query()->count()))->toBe(2)
             ->and($this->ab->inB(fn () => Household::query()->count()))->toBe(1);

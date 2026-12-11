@@ -16,7 +16,6 @@ use App\Http\Requests\SavePersonRequest;
 use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Validation\ValidationException;
-use Symfony\Component\HttpKernel\Exception\HttpException;
 
 /**
  * Écriture d'une personne seule (tâche 24d) : ajouter un invité (avec son foyer créé tout seul, ou rattaché à un foyer
@@ -38,10 +37,8 @@ final class PersonController extends Controller
         } catch (GroupRefused $refused) {
             throw ValidationException::withMessages(['new_groups' => GroupController::nameRefusalMessage($refused)]);
         } catch (GrantRefused $refused) {
-            // Un refus de groupe (S9) est une erreur du champ ; sans groupe demandé, c'est le droit `guests.edit` : 403.
-            $input = $request->toInput();
-
-            throw $input->groupIds === [] && $input->newGroups === [] ? new HttpException(403) : ValidationException::withMessages(['group_ids' => GroupController::refusalMessage($refused)]);
+            // Un refus de groupe (S9) est une erreur du champ ; le refus de `guests.edit` est un `GuestsEditRefused` (403), distinct (m166).
+            throw ValidationException::withMessages(['group_ids' => GroupController::refusalMessage($refused)]);
         }
 
         return $this->toPanel($wedding, $id);

@@ -8,7 +8,7 @@ use App\Domains\Core\Public\PersonKind;
 
 /**
  * Un membre dans une demande d'écriture de foyer. `id` est celui d'un membre existant (modification) ou `null` (nouveau).
- * `groupIds` ne sert que pour un nouveau membre (24f). Aucune donnée de santé ici (S12) : le régime a sa propre tâche et sa permission.
+ * `groupIds` et `plusOneAllowed` ne servent que pour un nouveau membre (24f, 32c1). Aucune donnée de santé ici (S12) : le régime a sa propre tâche et sa permission.
  */
 final readonly class HouseholdMemberInput
 {
@@ -25,5 +25,6 @@ final readonly class HouseholdMemberInput
         public ?string $phone,
         public array $groupIds = [],
         public array $newGroups = [],
+        public bool $plusOneAllowed = false,
     ) {}
 }

@@ -14,6 +14,7 @@ use App\Domains\Guests\Public\Actions\CreatePerson;
 use App\Domains\Guests\Public\Actions\UpdatePerson;
 use App\Domains\Guests\Public\Data\PersonInput;
 use App\Domains\Guests\Public\Exceptions\GuestLimitReached;
+use App\Domains\Guests\Public\Exceptions\GuestsEditRefused;
 use App\Domains\Guests\Public\Exceptions\HouseholdFull;
 use App\Domains\Guests\Public\Queries\ShowPerson;
 use App\Http\Controllers\PersonController;
@@ -112,7 +113,7 @@ describe('actions', function (): void {
         $stranger = User::factory()->create();
         $person = Person::factory()->create(['first_name' => 'Marie']);
 
-        expect(fn () => app(CreatePerson::class)($stranger, personInput('Paul')))->toThrow(GrantRefused::class)
+        expect(fn () => app(CreatePerson::class)($stranger, personInput('Paul')))->toThrow(GuestsEditRefused::class)
             ->and(fn () => app(UpdatePerson::class)($stranger, $person->id, personInput('Piraté')))->toThrow(GrantRefused::class)
             ->and(Person::query()->count())->toBe(1)
             ->and(Person::query()->findOrFail($person->id)->first_name)->toBe('Marie');

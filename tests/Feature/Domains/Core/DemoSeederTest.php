@@ -31,6 +31,16 @@ it('seeds the demo weddings, idempotently', function (): void {
     expect(WeddingRows::slugs())->toBe(['autre', 'demo']);
 });
 
+it('gives Camille Rey a plus-one allowance in the demo wedding, once', function (): void {
+    $this->seed(DatabaseSeeder::class);
+    $this->seed(DatabaseSeeder::class);
+
+    $camille = app(WeddingContext::class)->run(Wedding::query()->where('slug', 'demo')->firstOrFail(), fn () => Person::query()->where('first_name', 'Camille')->firstOrFail());
+
+    expect($camille->plus_one_allowed)->toBeTrue()
+        ->and($camille->plus_one_of)->toBeNull();
+});
+
 it('makes test@example.com a member of both demo weddings, so the wedding selector shows, idempotently', function (): void {
     $this->seed(DatabaseSeeder::class);
     $this->seed(DatabaseSeeder::class);
