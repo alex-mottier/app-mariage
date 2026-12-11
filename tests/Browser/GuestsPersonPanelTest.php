@@ -56,3 +56,26 @@ it('adds a guest on its own at 375 px: a household of one is created and its she
     expect($page->script("() => new URL(location.href).searchParams.get('panel')"))->toStartWith('person:')
         ->and($page->script('() => document.documentElement.scrollWidth <= window.innerWidth'))->toBeTrue();
 });
+
+it('keeps the whole selection bar visible and clickable with a sheet open', function (int $width): void {
+    Person::factory()->count(30)->create(['household_id' => null]);
+
+    $page = visit('/w/alpha/guests')->on()->desktop()->resize($width, 800);
+
+    $page->assertSee('Marie Martin')->click('table tbody tr:first-child td:nth-child(4)')->assertSee('Prénom')->wait(0.6);
+    $page->script("() => document.querySelector('table thead [role=checkbox]').click()");
+    $page->wait(0.3);
+
+    $box = $page->script(<<<'JS'
+() => {
+    const bar = document.querySelector('[data-test=selection-bar]');
+    const button = [...bar.querySelectorAll('button')].find((b) => b.textContent.includes('Ajouter au groupe'));
+    const r = button.getBoundingClientRect();
+    const b = bar.getBoundingClientRect();
+    const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+    return { w: r.width, inBar: r.right <= b.right + 0.5 && r.left >= b.left, clickable: button.contains(hit), noOverflow: bar.scrollWidth <= bar.clientWidth };
+}
+JS);
+
+    expect($box)->toBe(['w' => $box['w'], 'inBar' => true, 'clickable' => true, 'noOverflow' => true]);
+})->with([1024, 1100, 1180, 1280, 1440]);

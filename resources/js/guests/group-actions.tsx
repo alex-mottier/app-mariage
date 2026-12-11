@@ -44,7 +44,8 @@ type Props = {
  * avec l'invitation à cocher quand rien n'est choisi, nombre, « Ajouter au groupe » et « Tout désélectionner ». Sur
  * téléphone : absente sans sélection (le bouton « Sélectionner » des filtres ouvre le mode) ; avec une sélection, une
  * seule ligne : ✕ (44 px), le nombre annoncé, puis « Ajouter au groupe » qui passe en icône (nom accessible gardé) quand
- * la barre est trop étroite, sans jamais passer à la ligne. Le dialogue propose les groupes existants et « Nouveau
+ * la barre est trop étroite, sans jamais passer à la ligne. Sur ordinateur avec une fiche ouverte la barre est étroite aussi :
+ * le texte du nombre se coupe en premier (jamais un bouton) et « Tout désélectionner » passe en icône sous 30 rem. Le dialogue propose les groupes existants et « Nouveau
  * groupe… » (création à la volée, avec la sélection). Le serveur refait toutes les vérifications (`guests.edit`, droits
  * du groupe) : un refus revient en message du formulaire.
  */
@@ -69,7 +70,7 @@ export function SelectionBar({
         >
             <p
                 className={cn(
-                    'mr-auto min-w-0 flex-1 truncate text-sm md:flex-none',
+                    'mr-auto min-w-0 flex-1 truncate text-sm',
                     count === 0 ? 'text-muted-foreground' : 'font-medium',
                 )}
                 role="status"
@@ -102,11 +103,11 @@ export function SelectionBar({
                     type="button"
                     variant="ghost"
                     size="sm"
-                    className="shrink-0 max-md:order-first max-md:size-11 max-md:px-0"
+                    className="shrink-0 px-2 max-md:order-first max-md:size-11 max-md:px-0 @min-[30rem]:px-3"
                     onClick={onClear}
                 >
                     <X aria-hidden="true" />
-                    <span className="sr-only md:not-sr-only">
+                    <span className="sr-only @min-[30rem]:not-sr-only">
                         {t('guests.selection.clear')}
                     </span>
                 </Button>
