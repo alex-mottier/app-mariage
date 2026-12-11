@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Providers;
 
+use App\Auth\HouseholdGuard;
 use App\Support\Hosts\ClientKey;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
@@ -13,7 +14,7 @@ use Illuminate\Support\ServiceProvider;
 /**
  * `guest-site` (tâche 28c, m40, S2) : requêtes par minute et par adresse IP sur tout le groupe invité, 404 compris, tous
  * les sites confondus (une IP qui essaie mille slugs n'a qu'un compteur). Réglage : `hosts.guest_rate_limit`
- * (`GUEST_RATE_LIMIT`). `guest-invitation` (tâche 31b, S2) : limite plus stricte sur `/i/*` seul, par IP aussi (`hosts.guest_invitation_rate_limit`, `GUEST_INVITATION_RATE_LIMIT`). `guest-rsvp` (tâche 32a) : envois de réponses (`POST /repondre`), par IP (`hosts.guest_rsvp_rate_limit`, `GUEST_RSVP_RATE_LIMIT`). La clé est un
+ * (`GUEST_RATE_LIMIT`). `guest-invitation` (tâche 31b, S2) : limite plus stricte sur `/i/*` seul, par IP aussi (`hosts.guest_invitation_rate_limit`, `GUEST_INVITATION_RATE_LIMIT`). `guest-rsvp` (tâche 32a) : envois de réponses (`POST /repondre`), par IP (`hosts.guest_rsvp_rate_limit`, `GUEST_RSVP_RATE_LIMIT`), plus une limite par heure et par foyer de la session (tâche 32b, m135 : `hosts.guest_rsvp_household_rate_limit`, `GUEST_RSVP_HOUSEHOLD_RATE_LIMIT`). La clé est un
  * compteur de requêtes, jamais une donnée de mariage, d'où l'entrée de la liste blanche de `TenancyRuntimeTest`.
  * Closure statique, aucun état capturé (Octane).
  */
@@ -27,7 +28,15 @@ final class GuestSiteRateLimitServiceProvider extends ServiceProvider
         RateLimiter::for('guest-invitation', static fn (Request $request): Limit => Limit::perMinute(max(1, config()->integer('hosts.guest_invitation_rate_limit', 30)))
             ->by('guest-invitation|'.ClientKey::of((string) $request->ip())));
 
-        RateLimiter::for('guest-rsvp', static fn (Request $request): Limit => Limit::perMinute(max(1, config()->integer('hosts.guest_rsvp_rate_limit', 20)))
-            ->by('guest-rsvp|'.ClientKey::of((string) $request->ip())));
+        RateLimiter::for('guest-rsvp', static function (Request $request): array {
+            $limits = [Limit::perMinute(max(1, config()->integer('hosts.guest_rsvp_rate_limit', 20)))->by('guest-rsvp|'.ClientKey::of((string) $request->ip()))];
+            $householdId = app(HouseholdGuard::class)->id();
+
+            if ($householdId !== null) {
+                $limits[] = Limit::perHour(max(1, config()->integer('hosts.guest_rsvp_household_rate_limit', 30)))->by('guest-rsvp-household|'.$householdId);
+            }
+
+            return $limits;
+        });
     }
 }

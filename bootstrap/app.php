@@ -24,6 +24,7 @@ use Illuminate\Http\Request;
 use Illuminate\Routing\Middleware\SubstituteBindings;
 use Illuminate\Session\Middleware\StartSession;
 use Illuminate\Support\Facades\Route;
+use Inertia\Middleware\EncryptHistory;
 
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
@@ -44,8 +45,9 @@ return Application::configure(basePath: dirname(__DIR__))
 
             if (is_string($guestDomain = config('hosts.guest_domain'))) {
                 // `wedding.guest` : le sous-domaine fixe le mariage courant de toute route invité (S5).
+                // Historique Inertia chiffré (m121) : un téléphone prêté ne réaffiche pas les prénoms du foyer par le bouton retour.
                 // Jamais mis en cache non plus (S8) : les pages deviennent personnalisées (invité reconnu, tâche 31).
-                Route::middleware([ThrottleGuestSite::class, 'wedding.guest', 'web', 'guest.household', NoStoreResponses::class])
+                Route::middleware([ThrottleGuestSite::class, 'wedding.guest', 'web', 'guest.household', NoStoreResponses::class, EncryptHistory::class])
                     ->domain('{slug}.'.$guestDomain)
                     ->where(['slug' => config()->string('hosts.slug_pattern')])
                     ->group(base_path('routes/guest.php'));

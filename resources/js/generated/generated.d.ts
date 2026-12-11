@@ -253,6 +253,19 @@ props: Record<string, any>,
 data: Record<string, any> | null,
 columns: App.Http.Data.GuestBlockData[][] | null,
 };
+export type GuestHomeRoutesData = {
+forget: string,
+rsvp: string,
+};
+export type GuestRsvpRoutesData = {
+submit: string,
+forget: string,
+home: string,
+};
+export type GuestRsvpStatusData = {
+open: boolean,
+answered: boolean,
+};
 export type GuestWeddingData = {
 partnerOne: string | null,
 partnerTwo: string | null,
