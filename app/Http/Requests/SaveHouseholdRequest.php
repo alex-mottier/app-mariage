@@ -16,7 +16,8 @@ use Illuminate\Validation\Rule;
  * Création ou modification d'un foyer (tâche 24b) : nom, contact et liste complète des membres. L'accès est refusé avant, par
  * la route (`can:guests.edit`). Seuls les champs listés sont lus : `wedding_id`, `household_id` ou un champ de santé envoyés
  * par le client sont ignorés. L'identifiant d'un membre est cherché dans le mariage du contexte (`WeddingRule`) ; l'Action
- * vérifie en plus qu'il appartient bien à ce foyer.
+ * vérifie en plus qu'il appartient bien à ce foyer. `seen_ids` (présent à la modification, vide permis) liste les membres affichés
+ * par le formulaire : l'Action refuse de retirer quelqu'un d'autre (m160).
  */
 final class SaveHouseholdRequest extends FormRequest
 {
@@ -40,6 +41,8 @@ final class SaveHouseholdRequest extends FormRequest
             'email' => ['nullable', 'email:rfc', 'max:254'],
             'phone' => ['nullable', 'string', 'regex:'.self::PHONE_PATTERN],
             'members' => ['required', 'array', 'min:1', 'max:'.(is_int($maxMembers) ? $maxMembers : 20)],
+            'seen_ids' => [$this->isMethod('PUT') ? 'present' : 'nullable', 'array', 'max:'.(is_int($maxMembers) ? $maxMembers : 20)],
+            'seen_ids.*' => ['uuid'],
             'members.*' => ['array'],
             'members.*.id' => ['nullable', 'uuid', 'distinct', WeddingRule::exists(Person::class)],
             'members.*.first_name' => ['required', 'string', 'max:100'],
@@ -71,7 +74,7 @@ final class SaveHouseholdRequest extends FormRequest
 
     public function toInput(): HouseholdInput
     {
-        /** @var array{name: string, email?: string|null, phone?: string|null, members: array<int, array{id?: string|null, first_name: string, last_name?: string|null, kind: string, email?: string|null, phone?: string|null}>} $data */
+        /** @var array{name: string, email?: string|null, phone?: string|null, seen_ids?: list<string>|null, members: array<int, array{id?: string|null, first_name: string, last_name?: string|null, kind: string, email?: string|null, phone?: string|null}>} $data */
         $data = $this->validated();
 
         return new HouseholdInput(
@@ -86,6 +89,7 @@ final class SaveHouseholdRequest extends FormRequest
                 $member['email'] ?? null,
                 $member['phone'] ?? null,
             ), array_values($data['members'])),
+            isset($data['seen_ids']) ? array_values($data['seen_ids']) : null,
         );
     }
 }

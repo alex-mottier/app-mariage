@@ -12,11 +12,14 @@ final readonly class HouseholdInput
 {
     /**
      * @param  list<HouseholdMemberInput>  $members
+     * @param  list<string>|null  $seenIds  Identifiants des membres que le formulaire affichait (m160). Seuls ceux-là peuvent
+     *                                      être retirés ; `null` (non fourni) = aucun retrait possible.
      */
     public function __construct(
         public string $name,
         public ?string $email,
         public ?string $phone,
         public array $members,
+        public ?array $seenIds = null,
     ) {}
 }
