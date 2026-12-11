@@ -23,6 +23,7 @@ use App\Domains\Guests\Public\Data\AttendanceStatus;
 use App\Domains\Guests\Public\Queries\ShowHouseholdRsvp;
 use App\Models\User;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Str;
 use Tests\Support\Tenancy\TenantAB;
 
 /*
@@ -316,6 +317,40 @@ describe('submission log (S12)', function (): void {
         expect(fn () => $this->ab->inA(fn () => $row->forceFill(['household_id' => $this->other->household_id])->save()))->toThrow(LogicException::class)
             ->and(fn () => $this->ab->inA(fn () => $row->delete()))->toThrow(LogicException::class)
             ->and(rsInA(fn () => RsvpSubmission::query()->count()))->toBe(1);
+    });
+
+    it('is append-only for mass writes too (A1)', function (): void {
+        rsSignIn();
+        $this->post($this->url, ['answers' => rsAnswer($this->anna, $this->ceremony)])->assertStatus(303);
+        $before = rsInA(fn () => RsvpSubmission::query()->sole()->getAttributes());
+        $row = ['id' => (string) Str::uuid7(), 'wedding_id' => $this->a->id, 'household_id' => $this->household->id, 'answers' => '[{"allergy":"arachides"}]', 'created_at' => now()];
+
+        foreach ([
+            fn () => RsvpSubmission::query()->update(['answers' => '[]']),
+            fn () => RsvpSubmission::query()->insert($row),
+            fn () => RsvpSubmission::query()->insert([$row]),
+            fn () => RsvpSubmission::query()->insertGetId($row),
+            fn () => RsvpSubmission::query()->insertOrIgnore([$row]),
+            fn () => RsvpSubmission::query()->insertUsing(['id'], 'select 1'),
+            fn () => RsvpSubmission::query()->upsert([$row], ['id']),
+            fn () => RsvpSubmission::query()->updateOrInsert(['id' => $row['id']], $row),
+            fn () => RsvpSubmission::query()->delete(),
+            fn () => RsvpSubmission::query()->forceDelete(),
+            fn () => RsvpSubmission::query()->where('household_id', $this->household->id)->delete(),
+            fn () => RsvpSubmission::query()->truncate(),
+            fn () => RsvpSubmission::query()->increment('id'),
+            fn () => RsvpSubmission::query()->decrement('id'),
+            fn () => RsvpSubmission::query()->incrementEach([], ['answers' => '[]']),
+            fn () => RsvpSubmission::query()->decrementEach([], ['answers' => '[]']),
+            fn () => RsvpSubmission::query()->touch(),
+            fn () => RsvpSubmission::destroy($before['id']),
+        ] as $attack) {
+            expect(fn () => $this->ab->inA($attack))->toThrow(LogicException::class);
+        }
+
+        expect(rsInA(fn () => RsvpSubmission::query()->count()))->toBe(1)
+            ->and(rsInA(fn () => RsvpSubmission::query()->sole()->getAttributes()))->toBe($before)
+            ->and($this->ab->inB(fn () => RsvpSubmission::query()->count()))->toBe(0);
     });
 });
 
