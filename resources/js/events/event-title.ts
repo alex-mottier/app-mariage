@@ -1,20 +1,10 @@
-import { t } from '@/i18n';
+import { panelTitleOf } from '@/shell/panel-title';
 
-type EventData = App.Domains.Core.Public.Data.EventData;
-
-/**
- * Module à part du panneau (comme `household-title.ts`) : le registre des panneaux est chargé avec le back-office entier,
- * alors que le panneau l'est à la demande. Le titre est le seul morceau importé tout de suite.
- */
-export function eventPanelTitle(
-    id: string | null,
-    props: Readonly<Record<string, unknown>> | undefined,
-): string {
-    if (id === null) {
-        return t('shell.panel.event.new');
-    }
-
-    const event = props?.event as EventData | null | undefined;
-
-    return event?.id === id ? event.name : t('shell.panel.event.title');
-}
+/** Titre de la fiche d'un événement : son nom, « Nouvel événement » pour un panneau sans identifiant. Module à part du panneau (voir `household-title.ts`). */
+export const eventPanelTitle =
+    panelTitleOf<App.Domains.Core.Public.Data.EventData>(
+        'event',
+        'shell.panel.event.new',
+        'shell.panel.event.title',
+        (event) => event.name,
+    );

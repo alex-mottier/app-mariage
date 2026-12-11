@@ -95,6 +95,7 @@ it('does not list the people of another wedding as linked', function (): void {
 function householdWithout(string ...$keptIds): array
 {
     return [
+        'seen_ids' => [test()->member->id, test()->friend->id],
         'name' => 'Famille Martin',
         'email' => null,
         'phone' => null,

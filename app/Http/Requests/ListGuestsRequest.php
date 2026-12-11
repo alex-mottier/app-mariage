@@ -59,4 +59,15 @@ final class ListGuestsRequest extends FormRequest
 
         return str_starts_with($panel, 'household:') ? substr($panel, strlen('household:')) : null;
     }
+
+    /**
+     * La personne que `?panel=person:<id>` ouvre (tâche 24d) : l'identifiant brut, que la Query valide et cherche dans le
+     * mariage (un format invalide ou inconnu ne trouve rien, 404). `?panel=person` seul = nouvelle personne, sans donnée à lire.
+     */
+    public function panelPersonId(): ?string
+    {
+        $panel = $this->string('panel')->toString();
+
+        return str_starts_with($panel, 'person:') ? substr($panel, strlen('person:')) : null;
+    }
 }

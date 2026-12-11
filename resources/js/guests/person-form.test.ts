@@ -1,0 +1,69 @@
+import { describe, expect, it } from 'vite-plus/test';
+import { blankPerson, personFieldsOf, personPayloadOf } from './person-form';
+
+const marie: App.Domains.Guests.Public.Data.PersonData = {
+    id: '0190aaaa-0000-7000-8000-000000000002',
+    firstName: 'Marie',
+    lastName: null,
+    kind: 'child',
+    email: 'marie@example.test',
+    phone: null,
+    householdId: '0190aaaa-0000-7000-8000-000000000001',
+    householdName: 'Famille Martin',
+    groups: [],
+};
+
+describe('person form', () => {
+    it('starts empty, as an adult', () => {
+        expect(blankPerson()).toEqual({
+            id: null,
+            first_name: '',
+            last_name: '',
+            kind: 'adult',
+            email: '',
+            phone: '',
+        });
+    });
+
+    it('turns a saved person into text fields, never null', () => {
+        expect(personFieldsOf(marie)).toEqual({
+            id: marie.id,
+            first_name: 'Marie',
+            last_name: '',
+            kind: 'child',
+            email: 'marie@example.test',
+            phone: '',
+        });
+    });
+
+    it('trims, turns empty fields into null and leaves the household out unless asked', () => {
+        const fields = {
+            ...blankPerson(),
+            first_name: '  Léa ',
+            email: ' ',
+        };
+
+        expect(personPayloadOf(fields, null)).toEqual({
+            first_name: 'Léa',
+            last_name: null,
+            kind: 'adult',
+            email: null,
+            phone: null,
+        });
+        expect(personPayloadOf(fields, 'h1')).toMatchObject({
+            household_id: 'h1',
+        });
+    });
+
+    it('never sends the person identifier, the wedding or health data', () => {
+        const keys = Object.keys(personPayloadOf(personFieldsOf(marie), null));
+
+        expect(keys).toEqual([
+            'first_name',
+            'last_name',
+            'kind',
+            'email',
+            'phone',
+        ]);
+    });
+});

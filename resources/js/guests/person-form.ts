@@ -1,0 +1,46 @@
+import type { MemberFields } from '@/guests/household-form';
+
+type Person = App.Domains.Guests.Public.Data.PersonData;
+
+/** Une personne neuve : tous les champs vides, adulte par défaut (le foyer se choisit à part). */
+export const blankPerson = (): MemberFields => ({
+    id: null,
+    first_name: '',
+    last_name: '',
+    kind: 'adult',
+    email: '',
+    phone: '',
+});
+
+export const personFieldsOf = (person: Person): MemberFields => ({
+    id: person.id,
+    first_name: person.firstName,
+    last_name: person.lastName ?? '',
+    kind: person.kind,
+    email: person.email ?? '',
+    phone: person.phone ?? '',
+});
+
+/**
+ * Ce qui part au serveur : un champ vide devient `null`, les espaces autour sont retirés ; `householdId` n'est envoyé qu'à la
+ * création (une personne existante ne change pas de foyer) et `null` laisse le serveur créer un foyer d'une personne.
+ */
+export function personPayloadOf(
+    fields: MemberFields,
+    householdId: string | null,
+): Record<string, unknown> {
+    const clean = (value: string): string | null => {
+        const trimmed = value.trim();
+
+        return trimmed === '' ? null : trimmed;
+    };
+
+    return {
+        first_name: fields.first_name.trim(),
+        last_name: clean(fields.last_name),
+        kind: fields.kind,
+        email: clean(fields.email),
+        phone: clean(fields.phone),
+        ...(householdId === null ? {} : { household_id: householdId }),
+    };
+}

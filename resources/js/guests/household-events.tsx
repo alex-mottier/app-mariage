@@ -8,9 +8,14 @@ import { clear, except } from '@/routes/wedding/events/people';
 import { currentWeddingSlug } from '@/shell/wedding-switcher';
 
 type Household = App.Domains.Guests.Public.Data.HouseholdData;
-type Member = App.Domains.Guests.Public.Data.HouseholdMemberData;
+type Member = Pick<
+    App.Domains.Guests.Public.Data.HouseholdMemberData,
+    'id' | 'firstName' | 'lastName'
+>;
+type Person = App.Domains.Guests.Public.Data.PersonData;
 type HouseholdEvents = App.Domains.Guests.Public.Data.HouseholdEventsData;
 type EventsProps = { householdEvents: HouseholdEvents | null };
+type PersonEventsProps = { personEvents: HouseholdEvents | null };
 
 /** Ce qu'une personne reçoit pour un événement : par son groupe, ou par une exception posée sur elle. */
 export type EventStatus =
@@ -48,6 +53,46 @@ export function HouseholdEventsSection({
     household: Household;
 }) {
     const { householdEvents } = usePage<EventsProps>().props;
+
+    return (
+        <EventsSection
+            id="household-events"
+            events={householdEvents}
+            members={household.members}
+            returnTo={{ household: household.id }}
+        />
+    );
+}
+
+/**
+ * Section « Événements » de la fiche d'une personne (tâche 24d) : les mêmes lignes et les mêmes routes, pour elle seule. L'état
+ * vient de la prop `personEvents` (`null` sans `events.manage`, ou pour une personne sans foyer : rien n'est affiché). Après une
+ * écriture, le serveur rouvre la fiche de la personne (`person_panel`).
+ */
+export function PersonEventsSection({ person }: { person: Person }) {
+    const { personEvents } = usePage<PersonEventsProps>().props;
+
+    return (
+        <EventsSection
+            id="person-events"
+            events={personEvents}
+            members={[person]}
+            returnTo={{ person_panel: true }}
+        />
+    );
+}
+
+function EventsSection({
+    id,
+    events: householdEvents,
+    members,
+    returnTo,
+}: {
+    id: string;
+    events: HouseholdEvents | null | undefined;
+    members: readonly Member[];
+    returnTo: Record<string, string | boolean>;
+}) {
     const { url } = usePage();
     const slug = currentWeddingSlug(url) ?? '';
     const [busy, setBusy] = useState(false);
@@ -66,11 +111,10 @@ export function HouseholdEventsSection({
         event: eventId,
         person: personId,
     });
-    const data = { household: household.id };
 
     return (
-        <section className="space-y-3" aria-labelledby="household-events">
-            <h3 id="household-events" className="text-sm font-semibold">
+        <section className="space-y-3" aria-labelledby={id}>
+            <h3 id={id} className="text-sm font-semibold">
                 {t('guests.events.title')}
             </h3>
             {householdEvents.events.length === 0 ? (
@@ -82,7 +126,7 @@ export function HouseholdEventsSection({
                     <p className="text-xs text-muted-foreground">
                         {t('guests.events.hint')}
                     </p>
-                    {household.members.map((member) => (
+                    {members.map((member) => (
                         <MemberEvents
                             key={member.id}
                             member={member}
@@ -91,14 +135,14 @@ export function HouseholdEventsSection({
                             onSet={(eventId, invited) =>
                                 router.put(
                                     except.url(route(eventId, member.id)),
-                                    { ...data, invited },
+                                    { ...returnTo, invited },
                                     options,
                                 )
                             }
                             onClear={(eventId) =>
                                 router.delete(
                                     clear.url(route(eventId, member.id)),
-                                    { ...options, data },
+                                    { ...options, data: returnTo },
                                 )
                             }
                         />

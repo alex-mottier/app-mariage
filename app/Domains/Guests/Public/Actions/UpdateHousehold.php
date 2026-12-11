@@ -11,6 +11,7 @@ use App\Domains\Core\Internal\Household;
 use App\Domains\Core\Internal\Person;
 use App\Domains\Guests\Public\Data\HouseholdInput;
 use App\Domains\Guests\Public\Exceptions\GuestLimitReached;
+use App\Domains\Guests\Public\Exceptions\HouseholdChanged;
 use App\Domains\Guests\Public\Exceptions\HouseholdUpdateRefused;
 use App\Domains\Guests\Public\Queries\CountRemainingGuestSlots;
 use App\Models\User;
@@ -23,6 +24,9 @@ use Illuminate\Database\Eloquent\ModelNotFoundException;
  * de membre inconnu, d'un autre mariage ou d'un autre foyer lève `ModelNotFoundException` (404) : aucun oracle d'existence (S5).
  * Le plafond de personnes du mariage s'applique au solde (créés moins supprimés, m58), contrôlé sous le verrou du mariage (m60).
  *
+ * Seuls les membres que le formulaire affichait (`seenIds`) peuvent être retirés (m160) : une personne rattachée entre-temps
+ * (fiche d'une personne, « Rattacher à un foyer existant ») n'est jamais supprimée sans trace. Si le foyer a changé depuis,
+ * l'Action lève `HouseholdChanged` sans rien écrire ; le contrôle se fait sous le même verrou que l'écriture.
  *
  * Une personne liée à un compte du mariage n'est jamais retirée du foyer (m72, S9) : le résolveur ignore les personnes
  * supprimées, donc les grants de ses groupes cesseraient de s'appliquer sans `team.manage` ni refus journalisé (même
@@ -32,6 +36,7 @@ use Illuminate\Database\Eloquent\ModelNotFoundException;
  * @throws ModelNotFoundException
  * @throws GuestLimitReached
  * @throws HouseholdUpdateRefused
+ * @throws HouseholdChanged
  */
 final readonly class UpdateHousehold
 {
@@ -65,6 +70,10 @@ final readonly class UpdateHousehold
             }
 
             if (! $current->has($member->id)) {
+                if (in_array($member->id, $input->seenIds ?? [], true)) {
+                    throw HouseholdChanged::sinceOpened();
+                }
+
                 throw (new ModelNotFoundException)->setModel(Person::class, [$member->id]);
             }
 
@@ -79,6 +88,10 @@ final readonly class UpdateHousehold
         }
 
         $dropped = array_values(array_diff($current->keys()->all(), $keptIds));
+
+        if (array_diff($dropped, $input->seenIds ?? []) !== []) {
+            throw HouseholdChanged::sinceOpened();
+        }
 
         if ($dropped !== [] && ($this->linked)($dropped) !== []) {
             throw HouseholdUpdateRefused::linkedAccount();

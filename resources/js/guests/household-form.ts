@@ -16,6 +16,8 @@ export type HouseholdFields = {
     email: string;
     phone: string;
     members: MemberFields[];
+    /** Les personnes que le formulaire a affichées à l'ouverture : seules celles-là peuvent être retirées (m160). */
+    seenIds: string[];
 };
 
 /** Plafond d'une demande : le même que `config('guests.max_household_members')` (le serveur revérifie). */
@@ -36,6 +38,7 @@ export const blankHousehold = (): HouseholdFields => ({
     email: '',
     phone: '',
     members: [blankMember()],
+    seenIds: [],
 });
 
 export const fieldsOf = (household: Household): HouseholdFields => ({
@@ -50,6 +53,7 @@ export const fieldsOf = (household: Household): HouseholdFields => ({
         email: member.email ?? '',
         phone: member.phone ?? '',
     })),
+    seenIds: household.members.map((member) => member.id),
 });
 
 /**
@@ -67,6 +71,7 @@ export function payloadOf(fields: HouseholdFields): Record<string, unknown> {
         name: fields.name.trim(),
         email: clean(fields.email),
         phone: clean(fields.phone),
+        seen_ids: fields.seenIds,
         members: fields.members.map((member) => ({
             id: member.id,
             first_name: member.first_name.trim(),

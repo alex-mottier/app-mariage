@@ -45,9 +45,9 @@ function memberRow(string $first, string $kind = 'adult', ?string $id = null, ?s
 }
 
 /** @param list<array<string, mixed>> $members */
-function householdPayload(array $members, string $name = 'Famille Martin'): array
+function householdPayload(array $members, string $name = 'Famille Martin', array $seen = []): array
 {
-    return ['name' => $name, 'email' => 'martin@example.test', 'phone' => '+41 79 123 45 67', 'members' => $members];
+    return ['name' => $name, 'email' => 'martin@example.test', 'phone' => '+41 79 123 45 67', 'seen_ids' => $seen, 'members' => $members];
 }
 
 function inputOf(string $name, string ...$firsts): HouseholdInput
@@ -81,7 +81,7 @@ describe('actions', function (): void {
         app(UpdateHousehold::class)(User::factory()->make(), $id, new HouseholdInput('Famille Martin-Bernard', 'new@example.test', null, [
             new HouseholdMemberInput($marie->id, 'Marie', 'Bernard', PersonKind::Adult, null, null),
             new HouseholdMemberInput(null, 'Zoé', 'Martin', PersonKind::Child, null, null),
-        ]));
+        ], [$marie->id, $paul->id]));
 
         $household = Household::query()->findOrFail($id);
         $names = $household->people()->orderBy('first_name')->get()->map(fn (Person $p) => $p->first_name.' '.$p->last_name)->all();
@@ -163,7 +163,10 @@ describe('guest limit (m58)', function (): void {
     it('applies the limit to the balance of an update: replacing is fine, growing past it is not', function (): void {
         $id = app(CreateHousehold::class)(inputOf('Famille Martin', 'Marie', 'Paul', 'Zoé', 'Léa'));
 
-        app(UpdateHousehold::class)(User::factory()->make(), $id, inputOf('Famille Martin', 'Un', 'Deux', 'Trois', 'Quatre'));
+        $before = Household::query()->findOrFail($id)->people()->pluck('id')->all();
+        $replacement = inputOf('Famille Martin', 'Un', 'Deux', 'Trois', 'Quatre');
+
+        app(UpdateHousehold::class)(User::factory()->make(), $id, new HouseholdInput($replacement->name, null, null, $replacement->members, $before));
 
         expect(Person::query()->count())->toBe(4);
 

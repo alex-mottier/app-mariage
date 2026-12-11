@@ -29,16 +29,26 @@ final class PersonEventExceptionController extends Controller
             throw ValidationException::withMessages(['invited' => __('events.exception_redundant')]);
         }
 
-        return $this->toPanel($wedding, $request->household());
+        return $request->fromPersonPanel() ? $this->toPersonPanel($wedding, $person) : $this->toPanel($wedding, $request->household());
     }
 
     public function clear(Request $request, Wedding $wedding, string $event, string $person, ClearPersonEventException $clear): RedirectResponse
     {
-        $household = $request->validate(['household' => ['nullable', 'uuid']])['household'] ?? null;
+        $data = $request->validate(['household' => ['nullable', 'uuid'], 'person_panel' => ['nullable', 'boolean']]);
+        $household = $data['household'] ?? null;
 
         $clear($event, $person);
 
+        if ($request->boolean('person_panel')) {
+            return $this->toPersonPanel($wedding, $person);
+        }
+
         return $this->toPanel($wedding, is_string($household) ? strtolower($household) : null);
+    }
+
+    private function toPersonPanel(Wedding $wedding, string $personId): RedirectResponse
+    {
+        return to_route('wedding.guests', ['wedding' => $wedding, 'panel' => 'person:'.strtolower($personId)], 303);
     }
 
     private function toPanel(Wedding $wedding, ?string $householdId): RedirectResponse

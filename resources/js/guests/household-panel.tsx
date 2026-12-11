@@ -1,6 +1,6 @@
 import { router, usePage } from '@inertiajs/react';
 import { Plus, Trash2, X } from 'lucide-react';
-import { useRef, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import InputError from '@/components/input-error';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -15,14 +15,6 @@ import {
     DialogTrigger,
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
-import {
-    Select,
-    SelectContent,
-    SelectItem,
-    SelectTrigger,
-    SelectValue,
-} from '@/components/ui/select';
 import { Spinner } from '@/components/ui/spinner';
 import {
     blankHousehold,
@@ -39,6 +31,7 @@ import {
     InvitationLinkSection,
 } from '@/guests/invitation-link';
 import { HouseholdEventsSection } from '@/guests/household-events';
+import { Field, PersonIdentityFields } from '@/guests/person-fields';
 import { PersonGroups } from '@/guests/person-groups';
 import { t } from '@/guests/t';
 import { destroy, store, update } from '@/routes/wedding/households';
@@ -103,6 +96,15 @@ function HouseholdForm({ household }: { household: Household | null }) {
     );
     const [errors, setErrors] = useState<Record<string, string>>({});
     const [processing, setProcessing] = useState(false);
+    const refusalRef = useRef<HTMLDivElement>(null);
+    const refusal = errors.household ?? errors.members;
+
+    // Un refus global (foyer changé, personne liée à un compte, plafond) peut tomber hors de la zone visible du panneau.
+    useEffect(() => {
+        if (refusal !== undefined) {
+            refusalRef.current?.focus();
+        }
+    }, [refusal]);
 
     const setMember = (index: number, change: Partial<MemberFields>) =>
         setFields((current) => ({
@@ -142,6 +144,29 @@ function HouseholdForm({ household }: { household: Household | null }) {
             className="space-y-6"
             aria-busy={processing}
         >
+            {refusal !== undefined && (
+                <div
+                    ref={refusalRef}
+                    role="alert"
+                    tabIndex={-1}
+                    className="space-y-2 rounded-lg border border-destructive/40 bg-destructive/14 p-3 outline-none"
+                >
+                    <InputError message={refusal} />
+                    {errors.household !== undefined && household !== null && (
+                        <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            onClick={() => {
+                                setFields(fieldsOf(household));
+                                setErrors({});
+                            }}
+                        >
+                            {t('guests.panel.reload')}
+                        </Button>
+                    )}
+                </div>
+            )}
             <fieldset className="space-y-3">
                 <legend className="mb-1 text-sm font-semibold">
                     {t('guests.panel.contact')}
@@ -206,7 +231,6 @@ function HouseholdForm({ household }: { household: Household | null }) {
                 <h3 id="household-members" className="text-sm font-semibold">
                     {t('guests.panel.members')}
                 </h3>
-                <InputError message={errors.members} role="alert" />
                 {fields.members.map((member, index) => (
                     <MemberFieldset
                         key={member.id ?? `new-${index}`}
@@ -246,26 +270,6 @@ function HouseholdForm({ household }: { household: Household | null }) {
     );
 }
 
-function Field({
-    id,
-    label,
-    error,
-    children,
-}: {
-    id: string;
-    label: string;
-    error?: string;
-    children: React.ReactNode;
-}) {
-    return (
-        <div className="space-y-1.5">
-            <Label htmlFor={id}>{label}</Label>
-            {children}
-            <InputError message={error} id={`${id}-error`} role="alert" />
-        </div>
-    );
-}
-
 type MemberProps = {
     index: number;
     member: MemberFields;
@@ -288,108 +292,18 @@ function MemberFieldset({
 }: MemberProps) {
     const error = (field: string) => errors[`members.${index}.${field}`];
     const label = t('guests.member.label', { n: index + 1 });
-    const id = (field: string) => `member-${index}-${field}`;
 
     return (
         <fieldset className="space-y-3 rounded-lg border border-border p-3">
             <legend className="px-1 text-xs font-medium text-muted-foreground">
                 {label}
             </legend>
-            <div className="grid grid-cols-2 gap-3">
-                <Field
-                    id={id('first')}
-                    label={t('guests.field.firstName')}
-                    error={error('first_name')}
-                >
-                    <Input
-                        id={id('first')}
-                        value={member.first_name}
-                        required
-                        maxLength={100}
-                        autoComplete="off"
-                        aria-invalid={error('first_name') !== undefined}
-                        onChange={(event) =>
-                            onChange({ first_name: event.target.value })
-                        }
-                    />
-                </Field>
-                <Field
-                    id={id('last')}
-                    label={t('guests.field.lastName')}
-                    error={error('last_name')}
-                >
-                    <Input
-                        id={id('last')}
-                        value={member.last_name}
-                        maxLength={100}
-                        autoComplete="off"
-                        aria-invalid={error('last_name') !== undefined}
-                        onChange={(event) =>
-                            onChange({ last_name: event.target.value })
-                        }
-                    />
-                </Field>
-            </div>
-            <Field
-                id={id('kind')}
-                label={t('guests.field.kind')}
-                error={error('kind')}
-            >
-                <Select
-                    value={member.kind}
-                    onValueChange={(kind) => {
-                        if (kind === 'adult' || kind === 'child') {
-                            onChange({ kind });
-                        }
-                    }}
-                >
-                    <SelectTrigger id={id('kind')} className="w-full">
-                        <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                        <SelectItem value="adult">
-                            {t('guests.kind.adult')}
-                        </SelectItem>
-                        <SelectItem value="child">
-                            {t('guests.kind.child')}
-                        </SelectItem>
-                    </SelectContent>
-                </Select>
-            </Field>
-            <Field
-                id={id('email')}
-                label={t('guests.field.email')}
-                error={error('email')}
-            >
-                <Input
-                    id={id('email')}
-                    type="email"
-                    value={member.email}
-                    maxLength={254}
-                    autoComplete="off"
-                    aria-invalid={error('email') !== undefined}
-                    onChange={(event) =>
-                        onChange({ email: event.target.value })
-                    }
-                />
-            </Field>
-            <Field
-                id={id('phone')}
-                label={t('guests.field.phone')}
-                error={error('phone')}
-            >
-                <Input
-                    id={id('phone')}
-                    type="tel"
-                    value={member.phone}
-                    maxLength={32}
-                    autoComplete="off"
-                    aria-invalid={error('phone') !== undefined}
-                    onChange={(event) =>
-                        onChange({ phone: event.target.value })
-                    }
-                />
-            </Field>
+            <PersonIdentityFields
+                prefix={`member-${index}`}
+                member={member}
+                error={error}
+                onChange={onChange}
+            />
             {saved && <PersonGroups member={saved} />}
             {canRemove && (
                 <Button
@@ -461,6 +375,7 @@ export function HouseholdPanelFooter({ id }: { id: string | null }) {
     const slug = currentWeddingSlug(url) ?? '';
     const cancelRef = useRef<HTMLButtonElement>(null);
     const [deleting, setDeleting] = useState(false);
+    const [deleteError, setDeleteError] = useState<string | undefined>();
 
     if (!canEdit || (id !== null && household?.id !== id)) {
         return null;
@@ -490,6 +405,7 @@ export function HouseholdPanelFooter({ id }: { id: string | null }) {
                                 {t('guests.delete.text')}
                             </DialogDescription>
                         </DialogHeader>
+                        <InputError message={deleteError} role="alert" />
                         <DialogFooter>
                             <DialogClose asChild>
                                 <Button
@@ -511,8 +427,18 @@ export function HouseholdPanelFooter({ id }: { id: string | null }) {
                                             household: household.id,
                                         }),
                                         {
-                                            onStart: () => setDeleting(true),
+                                            onStart: () => {
+                                                setDeleting(true);
+                                                setDeleteError(undefined);
+                                            },
                                             onFinish: () => setDeleting(false),
+                                            onError: (received) =>
+                                                setDeleteError(
+                                                    received.household ??
+                                                        t(
+                                                            'guests.delete.failed',
+                                                        ),
+                                                ),
                                         },
                                     )
                                 }

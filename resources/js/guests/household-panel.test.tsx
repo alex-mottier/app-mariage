@@ -1,4 +1,5 @@
 // @vitest-environment happy-dom
+import { act } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
 import { HouseholdPanel, HouseholdPanelFooter } from './household-panel';
 import { t } from './t';
@@ -178,6 +179,73 @@ describe('HouseholdPanel', () => {
         mount(<HouseholdPanel id={null} />);
 
         expect(document.querySelector('form')).toBeNull();
+    });
+});
+
+describe('refusals shown on screen (m153)', () => {
+    const alertText = () =>
+        document.querySelector('[role="alert"]')?.textContent ?? '';
+
+    it('shows the household error of a refused save, with a button that reloads the sheet', async () => {
+        open(martin);
+        mount(<HouseholdPanel id={martin.id} />);
+        router.put.mockImplementation((_url, _body, options) =>
+            options.onError({ household: 'Ce foyer a changé.' }),
+        );
+
+        await act(async () => submit());
+
+        expect(alertText()).toContain('Ce foyer a changé.');
+        expect(document.activeElement?.getAttribute('role')).toBe('alert');
+
+        const name =
+            document.querySelector<HTMLInputElement>('#household-name')!;
+        await act(async () => {
+            const reload = Array.from(document.querySelectorAll('button')).find(
+                (button) => button.textContent === t('guests.panel.reload'),
+            )!;
+            reload.click();
+        });
+
+        expect(document.querySelector('[role="alert"]')).toBeNull();
+        expect(name.value).toBe('Famille Martin');
+    });
+
+    it('shows the refusal to drop a person linked to an account', async () => {
+        open(martin);
+        mount(<HouseholdPanel id={martin.id} />);
+        router.put.mockImplementation((_url, _body, options) =>
+            options.onError({
+                members: 'Cette personne est liée à un compte.',
+            }),
+        );
+
+        await act(async () => submit());
+
+        expect(alertText()).toContain('Cette personne est liée à un compte.');
+    });
+
+    it('shows the refusal to delete a household in the confirmation dialog', async () => {
+        open(martin);
+        mount(<HouseholdPanelFooter id={martin.id} />);
+        router.delete.mockImplementation((_url, options) =>
+            options.onError({
+                household: 'Une personne est liée à un compte.',
+            }),
+        );
+
+        await act(async () => {
+            Array.from(document.querySelectorAll('button'))
+                .find((button) => button.textContent?.includes('Supprimer'))!
+                .click();
+        });
+        await act(async () => {
+            Array.from(document.querySelectorAll('button'))
+                .find((button) => button.textContent === 'Supprimer le foyer')!
+                .click();
+        });
+
+        expect(alertText()).toContain('Une personne est liée à un compte.');
     });
 });
 

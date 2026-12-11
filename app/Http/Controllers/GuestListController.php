@@ -7,9 +7,13 @@ namespace App\Http\Controllers;
 use App\Domains\Access\Public\Permission;
 use App\Domains\Access\Public\Queries\ShowInvitationLink;
 use App\Domains\Export\Public\Queries\ShowQrPdf;
+use App\Domains\Guests\Public\Data\HouseholdEventsData;
+use App\Domains\Guests\Public\Data\PersonData;
 use App\Domains\Guests\Public\Queries\ListGuests;
 use App\Domains\Guests\Public\Queries\ShowHousehold;
 use App\Domains\Guests\Public\Queries\ShowHouseholdEvents;
+use App\Domains\Guests\Public\Queries\ShowPerson;
+use App\Domains\Guests\Public\Queries\ShowPersonEvents;
 use App\Http\Requests\ListGuestsRequest;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -21,13 +25,14 @@ use Inertia\Response;
  * mariage répond 404, comme un identifiant mal formé, jamais 403 (S5). La section « Événements » du foyer (`householdEvents`) n'est lue que pour `events.manage`. Sans panneau, la prop `household` est `null` : le
  * contact n'est lu que quand la fiche est demandée. La réponse est `no-store, private` comme tout le back-office
  * (`NoStoreResponses`) : la liste contient des noms de personnes. `qrPdf` (état du PDF des QR, tâche 29) n'est lu que pour
- * `wedding.export`.
+ * `wedding.export`. `?panel=person:<id>` charge la fiche d'une personne (tâche 24d), son foyer en nom seulement.
  */
 final class GuestListController extends Controller
 {
-    public function __invoke(ListGuestsRequest $request, ListGuests $guests, ShowHousehold $household, ShowInvitationLink $invitationLink, ShowHouseholdEvents $householdEvents, ShowQrPdf $qrPdf): Response
+    public function __invoke(ListGuestsRequest $request, ListGuests $guests, ShowHousehold $household, ShowInvitationLink $invitationLink, ShowHouseholdEvents $householdEvents, ShowQrPdf $qrPdf, ShowPerson $person, ShowPersonEvents $personEvents): Response
     {
         $householdId = $request->panelHouseholdId();
+        $personId = $request->panelPersonId();
         $canManageEvents = $request->user()?->can(Permission::EventsManage->value) === true;
         $canEdit = $request->user()?->can(Permission::GuestsEdit->value) === true;
         $canExport = $request->user()?->can(Permission::WeddingExport->value) === true;
@@ -44,6 +49,14 @@ final class GuestListController extends Controller
             // Événements du foyer et exceptions par personne (tâche 27c) : seulement pour `events.manage` et la fiche ouverte (S8).
             'canManageEvents' => $canManageEvents,
             'householdEvents' => fn () => $householdId !== null && $canManageEvents ? $householdEvents($householdId) : null,
+            // Fiche d'une personne (tâche 24d) : `?panel=person:<id>` ; inconnue ou d'un autre mariage = 404. Ses événements seulement pour `events.manage`.
+            'person' => fn () => $personId === null ? null : ($person($personId) ?? abort(404)),
+            'personEvents' => fn () => $personId !== null && $canManageEvents ? $this->eventsOf($person($personId), $personEvents) : null,
         ]);
+    }
+
+    private function eventsOf(?PersonData $person, ShowPersonEvents $events): ?HouseholdEventsData
+    {
+        return $person?->householdId === null ? null : $events($person->householdId, $person->id);
     }
 }

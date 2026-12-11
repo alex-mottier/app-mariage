@@ -9,6 +9,7 @@ use App\Domains\Guests\Public\Actions\CreateHousehold;
 use App\Domains\Guests\Public\Actions\DeleteHousehold;
 use App\Domains\Guests\Public\Actions\UpdateHousehold;
 use App\Domains\Guests\Public\Exceptions\GuestLimitReached;
+use App\Domains\Guests\Public\Exceptions\HouseholdChanged;
 use App\Domains\Guests\Public\Exceptions\HouseholdDeletionRefused;
 use App\Domains\Guests\Public\Exceptions\HouseholdUpdateRefused;
 use App\Domains\Guests\Public\Queries\CountRemainingGuestSlots;
@@ -42,6 +43,8 @@ final class HouseholdController extends Controller
             $update($request->user() ?? abort(401), $household, $request->toInput());
         } catch (GuestLimitReached $limit) {
             throw $this->limitReached($limit);
+        } catch (HouseholdChanged) {
+            throw ValidationException::withMessages(['household' => __('guests.household_changed')]);
         } catch (HouseholdUpdateRefused) {
             throw ValidationException::withMessages(['members' => __('guests.household_linked_account_removal')]);
         }
