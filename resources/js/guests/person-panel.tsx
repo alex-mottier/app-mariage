@@ -153,11 +153,14 @@ function PersonForm({ person }: { person: Person | null }) {
                 />
                 {person === null ? (
                     <NewPersonGroups
-                        prefix="person"
-                        value={fields.group_ids}
-                        error={errors.group_ids}
-                        onChange={(group_ids) =>
-                            setFields((current) => ({ ...current, group_ids }))
+                        idPrefix="person"
+                        value={fields}
+                        error={errors.group_ids ?? errors.new_groups}
+                        onChange={(selection) =>
+                            setFields((current) => ({
+                                ...current,
+                                ...selection,
+                            }))
                         }
                     />
                 ) : (

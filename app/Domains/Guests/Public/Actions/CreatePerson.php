@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Domains\Guests\Public\Actions;
 
 use App\Domains\Access\Public\Exceptions\GrantRefused;
+use App\Domains\Access\Public\Exceptions\GroupRefused;
 use App\Domains\Access\Public\Permission;
 use App\Domains\Access\Public\Queries\ResolvePermissions;
 use App\Domains\Core\Internal\Household;
@@ -26,9 +27,11 @@ use Illuminate\Database\Eloquent\ModelNotFoundException;
  * oracle d'existence, S5) ; `wedding_id` vient du contexte, jamais de la demande. Le plafond de personnes du mariage (m58)
  * et celui du foyer sont contrôlés sous le verrou du mariage (m60), sans rien écrire en cas de refus. Renvoie l'identifiant
  * de la personne. Les groupes demandés (`groupIds`) sont posés dans la même transaction par `AddPeopleToGroup` (24f) : un groupe
- * refusé (`GrantRefused`, S9) ou inconnu (`ModelNotFoundException`) annule aussi la personne et son foyer neuf.
+ * refusé (`GrantRefused`, S9) ou inconnu (`ModelNotFoundException`) annule aussi la personne et son foyer neuf. Les nouveaux groupes
+ * (`newGroups`) sont créés dans cette transaction par `CreateGroup` : un nom déjà pris ou le plafond atteint (`GroupRefused`) annule tout.
  *
  * @throws GrantRefused
+ * @throws GroupRefused
  * @throws ModelNotFoundException
  * @throws GuestLimitReached
  * @throws HouseholdFull
@@ -46,7 +49,7 @@ final readonly class CreatePerson
         try {
             return $this->create($actor, $input);
         } catch (GrantRefused $refused) {
-            if ($input->groupIds !== []) {
+            if ($input->groupIds !== [] || $input->newGroups !== []) {
                 $this->groups->refused($actor, $refused);
             }
 
@@ -84,8 +87,8 @@ final readonly class CreatePerson
             $person->household_id = $household->id;
             $person->save();
 
-            if ($input->groupIds !== []) {
-                ($this->groups)($actor, [$person->id => $input->groupIds]);
+            if ($input->groupIds !== [] || $input->newGroups !== []) {
+                ($this->groups)($actor, [$person->id => $input->groupIds], [$person->id => $input->newGroups]);
             }
 
             return $person->id;

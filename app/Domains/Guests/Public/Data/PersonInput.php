@@ -16,6 +16,7 @@ final readonly class PersonInput
 {
     /**
      * @param  list<string>  $groupIds
+     * @param  list<string>  $newGroups  noms de groupes à créer avec la personne (sans événement ni droit)
      */
     public function __construct(
         public string $firstName,
@@ -25,5 +26,6 @@ final readonly class PersonInput
         public ?string $phone,
         public ?string $householdId = null,
         public array $groupIds = [],
+        public array $newGroups = [],
     ) {}
 }

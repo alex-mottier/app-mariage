@@ -16,7 +16,7 @@ use Tests\Support\Tenancy\TenantAB;
 beforeEach(function (): void {
     pest()->browser()->withHost(config('hosts.app'));
 
-    $ab = TenantAB::fresh();
+    $ab = $this->ab = TenantAB::fresh();
     $ab->actAsA();
     $user = Membership::factory()->create()->user;
     $martin = Household::factory()->create(['name' => 'Famille Martin']);
@@ -83,28 +83,71 @@ JS);
     expect($box)->toBe(['w' => $box['w'], 'inBar' => true, 'clickable' => true, 'noOverflow' => true]);
 })->with([1024, 1100, 1180, 1280, 1440]);
 
-it('picks the groups of a new guest in the form and finds them on the saved sheet, at 375 px and 1280 px', function (int $width, int $height): void {
+/*
+ * Tâche 24f : le même contrôle de groupes que sur la fiche d'une personne enregistrée (liste « Choisir un groupe », « Nouveau
+ * groupe… », « Ajouter », pastilles avec retrait) ; rien n'est appliqué avant « Enregistrer ».
+ */
+$pickGroup = function ($page, string $choice, string $label): void {
+    $page->script("() => document.querySelector('{$choice}').scrollIntoView({ block: 'center' })");
+    $page->click($choice)->wait(0.3);
+    $page->script("() => { const o = [...document.querySelectorAll('[role=option]')].find((e) => e.textContent.trim() === '{$label}'); o.click(); }");
+};
+$addGroup = fn ($page) => $page->script("() => [...document.querySelectorAll('[data-test=side-panel] button')].find((b) => b.textContent.trim() === 'Ajouter' && !b.disabled).click()");
+
+it('picks an existing and a new group for a new guest, creates them with the save and finds them on the sheet, at 375 px and 1280 px', function (int $width, int $height) use ($pickGroup, $addGroup): void {
     $page = visit('/w/alpha/guests')->on()->desktop()->resize($width, $height);
 
     $page->click('[aria-label="Ajouter un invité"]')->assertSee('Nouvel invité')->wait(0.8);
     $page->assertSee('Appliqués avec la personne')->type('#person-first', 'Léa')->type('#person-last', 'Roux');
-    $page->click('li:first-child > label[for^="person-group-"]')->screenshot(false, '24f-ajout-invite-'.$width);
+
+    $pickGroup($page, '#person-groups-choice', 'Amis');
+    $addGroup($page);
+    $page->assertSee('Amis');
+    $pickGroup($page, '#person-groups-choice', 'Nouveau groupe…');
+    $page->type('[aria-label="Nom du nouveau groupe"]', 'Cousins');
+    $addGroup($page);
+    $page->assertSee('Cousins')->screenshot(false, '24f-ajout-invite-'.$width);
+
+    // Rien n'est créé avant « Enregistrer ».
+    expect($this->ab->inA(fn () => Group::query()->where('name', 'Cousins')->exists()))->toBeFalse();
+
     $page->click('[form="person-form"]')->assertSee('Léa Roux')->wait(0.8);
 
     expect($page->script("() => new URL(location.href).searchParams.get('panel')"))->toStartWith('person:')
-        ->and($page->script("() => document.querySelectorAll('[aria-label^=\"Retirer Léa Roux du groupe\"]').length"))->toBe(1)
-        ->and($page->script('() => document.documentElement.scrollWidth <= window.innerWidth'))->toBeTrue();
+        ->and($page->script("() => document.querySelectorAll('[aria-label^=\"Retirer Léa Roux du groupe\"]').length"))->toBe(2)
+        ->and($page->script('() => document.documentElement.scrollWidth <= window.innerWidth'))->toBeTrue()
+        ->and($this->ab->inA(fn () => Group::query()->where('name', 'Cousins')->firstOrFail()->people()->count()))->toBe(1);
     $page->assertNoJavaScriptErrors();
 })->with([[375, 812], [1280, 800]]);
 
-it('picks the groups of each person of a new household in the form', function (int $width, int $height): void {
+it('shows a taken new group name as an error and creates nothing', function () use ($pickGroup, $addGroup): void {
+    $page = visit('/w/alpha/guests')->on()->desktop()->resize(1280, 800);
+
+    $page->click('[aria-label="Ajouter un invité"]')->assertSee('Nouvel invité')->wait(0.8);
+    $page->type('#person-first', 'Léa');
+    $pickGroup($page, '#person-groups-choice', 'Nouveau groupe…');
+    $page->type('[aria-label="Nom du nouveau groupe"]', 'amis');
+    $addGroup($page);
+    $page->click('[form="person-form"]')->wait(0.8)->assertSee(__('guests.group.name_taken'));
+
+    expect($this->ab->inA(fn () => Person::query()->where('first_name', 'Léa')->exists()))->toBeFalse();
+    $page->assertNoJavaScriptErrors();
+});
+
+it('picks the groups of each person of a new household in the form', function (int $width, int $height) use ($pickGroup, $addGroup): void {
     $page = visit('/w/alpha/guests?panel=household')->on()->desktop()->resize($width, $height);
 
     $page->assertSee('Contact du foyer')->wait(0.8);
     $page->type('#household-name', 'Famille Roux')->type('#member-0-first', 'Léa');
-    $page->click('li:first-child > label[for^="member-0-group-"]')->screenshot(false, '24f-creation-foyer-'.$width);
+    $pickGroup($page, '#member-0-groups-choice', 'Famille');
+    $addGroup($page);
+    $pickGroup($page, '#member-0-groups-choice', 'Nouveau groupe…');
+    $page->type('[aria-label="Nom du nouveau groupe"]', 'Cousins');
+    $addGroup($page);
+    $page->assertSee('Cousins')->screenshot(false, '24f-creation-foyer-'.$width);
     $page->click('[form="household-form"]')->assertSee('Famille Roux')->wait(0.8);
 
-    expect($page->script("() => document.querySelectorAll('[aria-label^=\"Retirer Léa du groupe\"]').length"))->toBe(1);
+    expect($page->script("() => document.querySelectorAll('[aria-label^=\"Retirer Léa du groupe\"]').length"))->toBe(2)
+        ->and($this->ab->inA(fn () => Group::query()->where('name', 'Cousins')->firstOrFail()->people()->count()))->toBe(1);
     $page->assertNoJavaScriptErrors();
 })->with([[375, 812], [1280, 800]]);

@@ -23,6 +23,7 @@ describe('person form', () => {
             email: '',
             phone: '',
             group_ids: [],
+            new_groups: [],
         });
     });
 
@@ -35,6 +36,7 @@ describe('person form', () => {
             email: 'marie@example.test',
             phone: '',
             group_ids: [],
+            new_groups: [],
         });
     });
 
@@ -52,6 +54,7 @@ describe('person form', () => {
             email: null,
             phone: null,
             group_ids: [],
+            new_groups: [],
         });
         expect(personPayloadOf(fields, 'h1')).toMatchObject({
             household_id: 'h1',
@@ -64,13 +67,25 @@ describe('person form', () => {
                 { ...blankPerson(), group_ids: ['g1', 'g2'] },
                 null,
             ),
-        ).toMatchObject({ group_ids: ['g1', 'g2'] });
+        ).toMatchObject({ group_ids: ['g1', 'g2'], new_groups: [] });
+        expect(
+            personPayloadOf(
+                { ...blankPerson(), new_groups: ['Cousins'] },
+                null,
+            ),
+        ).toMatchObject({ new_groups: ['Cousins'] });
         expect(
             personPayloadOf(
                 { ...personFieldsOf(marie), group_ids: ['g1'] },
                 null,
             ),
         ).not.toHaveProperty('group_ids');
+        expect(
+            personPayloadOf(
+                { ...personFieldsOf(marie), new_groups: ['Cousins'] },
+                null,
+            ),
+        ).not.toHaveProperty('new_groups');
     });
 
     it('never sends the person identifier, the wedding or health data', () => {

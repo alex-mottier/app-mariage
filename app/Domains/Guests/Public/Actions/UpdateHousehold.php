@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Domains\Guests\Public\Actions;
 
 use App\Domains\Access\Public\Exceptions\GrantRefused;
+use App\Domains\Access\Public\Exceptions\GroupRefused;
 use App\Domains\Access\Public\Queries\ListAccountLinkedPeople;
 use App\Domains\Compliance\Public\Actions\RecordAuditEvent;
 use App\Domains\Compliance\Public\AuditAction;
@@ -36,10 +37,11 @@ use Illuminate\Database\Eloquent\ModelNotFoundException;
  * de la transaction (m45).
  *
  * Les groupes demandés pour un **nouveau** membre (`groupIds`, 24f) sont posés dans la même transaction par `AddPeopleToGroup` :
- * un groupe refusé ou inconnu annule toute la modification. Ceux d'un membre existant sont ignorés (ses groupes se gèrent à part).
+ * un groupe refusé ou inconnu annule toute la modification, de même qu'un nouveau groupe (`newGroups`) dont le nom est pris. Ceux d'un membre existant sont ignorés (ses groupes se gèrent à part).
  *
  * @throws ModelNotFoundException
  * @throws GrantRefused
+ * @throws GroupRefused
  * @throws GuestLimitReached
  * @throws HouseholdUpdateRefused
  * @throws HouseholdChanged
@@ -118,6 +120,7 @@ final readonly class UpdateHousehold
         }
 
         $groupIds = [];
+        $newGroups = [];
 
         foreach ($input->members as $member) {
             $person = $member->id === null ? new Person : $current->get($member->id);
@@ -139,10 +142,14 @@ final readonly class UpdateHousehold
             if ($member->id === null && $member->groupIds !== []) {
                 $groupIds[$person->id] = $member->groupIds;
             }
+
+            if ($member->id === null && $member->newGroups !== []) {
+                $newGroups[$person->id] = $member->newGroups;
+            }
         }
 
-        if ($groupIds !== []) {
-            ($this->groups)($actor, $groupIds);
+        if ($groupIds !== [] || $newGroups !== []) {
+            ($this->groups)($actor, $groupIds, $newGroups);
         }
     }
 }

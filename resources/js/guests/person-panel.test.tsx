@@ -145,25 +145,21 @@ describe('PersonPanel', () => {
         expect(body).not.toHaveProperty('household_id');
     });
 
-    it('sends the groups ticked in the new guest form with the save', async () => {
+    it('offers the same group control as the sheet, applied with the save', async () => {
         open(null, true, 'person');
         mount(<PersonPanel id={null} />);
 
-        const box = await vi.waitFor(() => {
-            const found =
-                document.querySelector<HTMLElement>('#person-group-g1');
-
-            expect(found).not.toBeNull();
-
-            return found!;
+        await vi.waitFor(() => {
+            expect(
+                document.querySelector('#person-groups-choice'),
+            ).not.toBeNull();
         });
 
         expect(document.body.textContent).toContain(
             'Appliqués avec la personne',
         );
-        expect(document.querySelector('[id^="person-groups-"]')).toBeNull();
-
-        click(box);
+        expect(document.body.textContent).toContain('Aucun groupe');
+        expect(router.post).not.toHaveBeenCalled();
 
         const first = input('#person-first');
         const setter = Object.getOwnPropertyDescriptor(
@@ -175,7 +171,8 @@ describe('PersonPanel', () => {
         first.dispatchEvent(new Event('input', { bubbles: true }));
         submit();
 
-        expect(router.post.mock.calls[0][1].group_ids).toEqual(['g1']);
+        expect(router.post.mock.calls[0][1].group_ids).toEqual([]);
+        expect(router.post.mock.calls[0][1].new_groups).toEqual([]);
     });
 
     it('offers to attach the new guest to an existing household of the wedding', () => {

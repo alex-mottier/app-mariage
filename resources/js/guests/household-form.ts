@@ -11,6 +11,8 @@ export type MemberFields = {
     phone: string;
     /** Groupes choisis pour une personne à créer (24f) ; une personne enregistrée gère ses groupes à part. */
     group_ids: string[];
+    /** Noms de groupes à créer avec la personne (24f), sans événement ni droit. */
+    new_groups: string[];
 };
 
 export type HouseholdFields = {
@@ -33,6 +35,7 @@ export const blankMember = (): MemberFields => ({
     email: '',
     phone: '',
     group_ids: [],
+    new_groups: [],
 });
 
 /** Un foyer neuf : une personne vide, prête à saisir. */
@@ -56,6 +59,7 @@ export const fieldsOf = (household: Household): HouseholdFields => ({
         email: member.email ?? '',
         phone: member.phone ?? '',
         group_ids: [],
+        new_groups: [],
     })),
     seenIds: household.members.map((member) => member.id),
 });
@@ -83,7 +87,9 @@ export function payloadOf(fields: HouseholdFields): Record<string, unknown> {
             kind: member.kind,
             email: clean(member.email),
             phone: clean(member.phone),
-            ...(member.id === null ? { group_ids: member.group_ids } : {}),
+            ...(member.id === null
+                ? { group_ids: member.group_ids, new_groups: member.new_groups }
+                : {}),
         })),
     };
 }

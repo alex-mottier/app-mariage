@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Domains\Guests\Public\Actions;
 
 use App\Domains\Access\Public\Exceptions\GrantRefused;
+use App\Domains\Access\Public\Exceptions\GroupRefused;
 use App\Domains\Core\Internal\Household;
 use App\Domains\Core\Internal\Person;
 use App\Domains\Guests\Internal\GroupsOnCreate;
@@ -20,10 +21,11 @@ use InvalidArgumentException;
  * demande). Refuse, sans rien écrire, si le plafond de personnes du mariage serait dépassé (m58). Le contrôle du plafond est sérialisé par mariage (verrou consultatif, m60). Renvoie l'identifiant du foyer.
  *
  * Les groupes demandés pour les membres (`groupIds`, 24f) sont posés dans la même transaction par `AddPeopleToGroup` au nom
- * de `$actor` (obligatoire dès qu'un groupe est demandé) : un groupe refusé ou inconnu annule le foyer entier.
+ * de `$actor` (obligatoire dès qu'un groupe est demandé) : un groupe refusé ou inconnu annule le foyer entier. Les nouveaux groupes (`newGroups`) sont créés dans la même transaction par `CreateGroup` (nom pris ou plafond atteint : `GroupRefused`, tout est annulé).
  *
  * @throws GuestLimitReached
  * @throws GrantRefused
+ * @throws GroupRefused
  * @throws InvalidArgumentException
  */
 final readonly class CreateHousehold
@@ -32,7 +34,7 @@ final readonly class CreateHousehold
 
     public function __invoke(HouseholdInput $input, ?User $actor = null): string
     {
-        $wantsGroups = array_filter($input->members, fn ($member): bool => $member->groupIds !== []) !== [];
+        $wantsGroups = array_filter($input->members, fn ($member): bool => $member->groupIds !== [] || $member->newGroups !== []) !== [];
 
         if ($wantsGroups && ! $actor instanceof User) {
             throw new InvalidArgumentException('Adding people to groups needs an actor.');
@@ -61,6 +63,7 @@ final readonly class CreateHousehold
             $household->save();
 
             $groupIds = [];
+            $newGroups = [];
 
             foreach ($input->members as $member) {
                 $person = new Person;
@@ -77,10 +80,14 @@ final readonly class CreateHousehold
                 if ($member->groupIds !== []) {
                     $groupIds[$person->id] = $member->groupIds;
                 }
+
+                if ($member->newGroups !== []) {
+                    $newGroups[$person->id] = $member->newGroups;
+                }
             }
 
-            if ($groupIds !== [] && $actor instanceof User) {
-                ($this->groups)($actor, $groupIds);
+            if (($groupIds !== [] || $newGroups !== []) && $actor instanceof User) {
+                ($this->groups)($actor, $groupIds, $newGroups);
             }
 
             return $household->id;

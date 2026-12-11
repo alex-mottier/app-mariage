@@ -1,7 +1,6 @@
 import { usePage } from '@inertiajs/react';
-import InputError from '@/components/input-error';
-import { Checkbox } from '@/components/ui/checkbox';
-import { Label } from '@/components/ui/label';
+import { GroupAdder, GroupChips } from '@/guests/group-controls';
+import type { GroupChoice } from '@/guests/group-controls';
 import { t } from '@/guests/t';
 
 type Option = App.Domains.Guests.Public.Data.GuestFilterOptionData;
@@ -9,66 +8,103 @@ type PickerProps = {
     guests?: { groupOptions: readonly Option[] };
 };
 
+export type GroupSelection = {
+    group_ids: string[];
+    new_groups: string[];
+};
+
+const clean = (name: string) => name.replace(/\s+/g, ' ').trim();
+
 /**
- * Groupes d'une personne **pas encore enregistrée** (tâche 24f) : les groupes du mariage en cases à cocher. Le choix reste
- * dans le formulaire et part avec « Enregistrer » : le serveur crée la personne et l'ajoute aux groupes dans la même
- * transaction (un groupe refusé annule tout). Une personne déjà enregistrée garde `PersonGroups`, qui agit tout de suite.
- * Chargé à la demande (`new-person-groups.tsx`) : le formulaire de création n'en a besoin qu'à l'ouverture.
+ * Groupes d'une personne **pas encore enregistrée** (tâche 24f) : le même contrôle que la fiche d'une personne enregistrée
+ * (`PersonGroups`, tâche 26b) : liste « Choisir un groupe » avec « Nouveau groupe… », bouton « Ajouter », groupes choisis
+ * en pastilles avec leur retrait (composants communs de `group-controls.tsx`). Seule différence : rien n'est appliqué avant
+ * « Enregistrer ». Les groupes existants partent en `group_ids`, les noms des nouveaux en `new_groups` : le serveur les
+ * crée (sans événement ni droit) dans la même transaction que la personne, et refuse un nom déjà pris. Fermer le formulaire
+ * sans enregistrer ne crée rien. Chargé à la demande (`new-person-groups.tsx`).
  */
 export default function GroupPicker({
-    prefix,
     value,
     error,
+    idPrefix,
     onChange,
 }: {
-    prefix: string;
-    value: readonly string[];
+    value: GroupSelection;
     error?: string;
-    onChange: (groupIds: string[]) => void;
+    idPrefix: string;
+    onChange: (selection: GroupSelection) => void;
 }) {
     const options = usePage<PickerProps>().props.guests?.groupOptions ?? [];
-    const toggle = (id: string, checked: boolean) =>
+    const available = options.filter(
+        (option) => !value.group_ids.includes(option.id),
+    );
+    const items = [
+        ...value.group_ids.flatMap((id) => {
+            const name = options.find((option) => option.id === id)?.name;
+
+            return name === undefined ? [] : [{ key: `id:${id}`, name }];
+        }),
+        ...value.new_groups.map((name) => ({ key: `new:${name}`, name })),
+    ].map((item) => ({
+        ...item,
+        removeLabel: t('guests.groups.removeFromForm', { group: item.name }),
+    }));
+
+    const add = (choice: GroupChoice, reset: () => void) => {
+        if ('id' in choice) {
+            onChange({ ...value, group_ids: [...value.group_ids, choice.id] });
+        } else {
+            const name = clean(choice.name);
+
+            if (
+                !value.new_groups.some(
+                    (chosen) => chosen.toLowerCase() === name.toLowerCase(),
+                )
+            ) {
+                onChange({ ...value, new_groups: [...value.new_groups, name] });
+            }
+        }
+
+        reset();
+    };
+
+    const remove = (key: string) =>
         onChange(
-            checked ? [...value, id] : value.filter((chosen) => chosen !== id),
+            key.startsWith('id:')
+                ? {
+                      ...value,
+                      group_ids: value.group_ids.filter(
+                          (id) => `id:${id}` !== key,
+                      ),
+                  }
+                : {
+                      ...value,
+                      new_groups: value.new_groups.filter(
+                          (name) => `new:${name}` !== key,
+                      ),
+                  },
         );
 
     return (
-        <fieldset className="min-w-0 space-y-2 border-t border-border pt-3">
-            <legend className="text-sm font-medium">
+        <div
+            role="group"
+            aria-labelledby={`${idPrefix}-groups-title`}
+            className="min-w-0 space-y-2 border-t border-border pt-3"
+        >
+            <p id={`${idPrefix}-groups-title`} className="text-sm font-medium">
                 {t('guests.groups.title')}
-            </legend>
-            {options.length === 0 ? (
-                <p className="text-sm text-muted-foreground">
-                    {t('guests.groups.noneYet')}
-                </p>
-            ) : (
-                <>
-                    <p className="text-xs text-muted-foreground">
-                        {t('guests.groups.onSave')}
-                    </p>
-                    <ul className="flex flex-wrap gap-x-4 gap-y-1">
-                        {options.map((group) => (
-                            <li key={group.id} className="flex items-center">
-                                <Checkbox
-                                    id={`${prefix}-group-${group.id}`}
-                                    checked={value.includes(group.id)}
-                                    onCheckedChange={(checked) =>
-                                        toggle(group.id, checked === true)
-                                    }
-                                    className="size-5"
-                                />
-                                <Label
-                                    htmlFor={`${prefix}-group-${group.id}`}
-                                    className="min-h-11 py-2 pl-2 md:min-h-8"
-                                >
-                                    {group.name}
-                                </Label>
-                            </li>
-                        ))}
-                    </ul>
-                </>
-            )}
-            <InputError message={error} role="alert" />
-        </fieldset>
+            </p>
+            <p className="text-xs text-muted-foreground">
+                {t('guests.groups.onSave')}
+            </p>
+            <GroupChips items={items} onRemove={remove} />
+            <GroupAdder
+                idPrefix={`${idPrefix}-groups`}
+                label={t('guests.groups.addLabelNew')}
+                available={available}
+                error={error}
+                onSubmit={add}
+            />
+        </div>
     );
 }

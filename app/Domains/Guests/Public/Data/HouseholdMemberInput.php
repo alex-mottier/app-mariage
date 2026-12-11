@@ -14,6 +14,7 @@ final readonly class HouseholdMemberInput
 {
     /**
      * @param  list<string>  $groupIds
+     * @param  list<string>  $newGroups  noms de groupes à créer avec le membre (sans événement ni droit)
      */
     public function __construct(
         public ?string $id,
@@ -23,5 +24,6 @@ final readonly class HouseholdMemberInput
         public ?string $email,
         public ?string $phone,
         public array $groupIds = [],
+        public array $newGroups = [],
     ) {}
 }

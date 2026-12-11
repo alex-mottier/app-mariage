@@ -11,6 +11,7 @@ export const blankPerson = (): MemberFields => ({
     email: '',
     phone: '',
     group_ids: [],
+    new_groups: [],
 });
 
 export const personFieldsOf = (person: Person): MemberFields => ({
@@ -21,6 +22,7 @@ export const personFieldsOf = (person: Person): MemberFields => ({
     email: person.email ?? '',
     phone: person.phone ?? '',
     group_ids: [],
+    new_groups: [],
 });
 
 /**
@@ -45,6 +47,8 @@ export function personPayloadOf(
         email: clean(fields.email),
         phone: clean(fields.phone),
         ...(householdId === null ? {} : { household_id: householdId }),
-        ...(fields.id === null ? { group_ids: fields.group_ids } : {}),
+        ...(fields.id === null
+            ? { group_ids: fields.group_ids, new_groups: fields.new_groups }
+            : {}),
     };
 }

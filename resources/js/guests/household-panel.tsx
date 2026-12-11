@@ -309,10 +309,10 @@ function MemberFieldset({
                 <PersonGroups member={saved} />
             ) : (
                 <NewPersonGroups
-                    prefix={`member-${index}`}
-                    value={member.group_ids}
-                    error={error('group_ids')}
-                    onChange={(group_ids) => onChange({ group_ids })}
+                    idPrefix={`member-${index}`}
+                    value={member}
+                    error={error('group_ids') ?? error('new_groups')}
+                    onChange={onChange}
                 />
             )}
             {canRemove && (

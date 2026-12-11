@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Controllers;
 
 use App\Domains\Access\Public\Exceptions\GrantRefused;
+use App\Domains\Access\Public\Exceptions\GroupRefused;
 use App\Domains\Core\Internal\Wedding;
 use App\Domains\Guests\Public\Actions\CreateHousehold;
 use App\Domains\Guests\Public\Actions\DeleteHousehold;
@@ -33,6 +34,8 @@ final class HouseholdController extends Controller
             $id = $create($request->toInput(), $request->user() ?? abort(401));
         } catch (GuestLimitReached $limit) {
             throw $this->limitReached($limit);
+        } catch (GroupRefused $refused) {
+            throw ValidationException::withMessages(['members' => GroupController::nameRefusalMessage($refused)]);
         } catch (GrantRefused $refused) {
             throw ValidationException::withMessages(['members' => GroupController::refusalMessage($refused)]);
         }
@@ -50,6 +53,8 @@ final class HouseholdController extends Controller
             throw ValidationException::withMessages(['household' => __('guests.household_changed')]);
         } catch (HouseholdUpdateRefused) {
             throw ValidationException::withMessages(['members' => __('guests.household_linked_account_removal')]);
+        } catch (GroupRefused $refused) {
+            throw ValidationException::withMessages(['members' => GroupController::nameRefusalMessage($refused)]);
         } catch (GrantRefused $refused) {
             throw ValidationException::withMessages(['members' => GroupController::refusalMessage($refused)]);
         }

@@ -55,8 +55,8 @@ export const guests = {
     'guests.panel.noGroups': 'Aucun groupe',
     'guests.groups.title': 'Groupes',
     'guests.groups.onSave': 'Appliqués avec la personne, à l’enregistrement.',
-    'guests.groups.noneYet':
-        'Aucun groupe dans ce mariage : créez-en un depuis la fiche d’une personne.',
+    'guests.groups.addLabelNew': 'Ajouter la personne à un groupe',
+    'guests.groups.removeFromForm': 'Retirer le groupe {group}',
     'guests.groups.immediate': 'Appliqué tout de suite, sans « Enregistrer ».',
     'guests.groups.updated': 'Groupes mis à jour.',
     'guests.groups.remove': 'Retirer {person} du groupe {group}',

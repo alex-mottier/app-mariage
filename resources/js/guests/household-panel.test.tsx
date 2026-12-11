@@ -146,25 +146,23 @@ describe('HouseholdPanel', () => {
         expect(router.post.mock.calls[0][1].members).toHaveLength(1);
     });
 
-    it('sends the groups ticked for each new person with the household', async () => {
+    it('offers the same group control to each new person, applied with the save', async () => {
         open(null, true, 'household');
         mount(<HouseholdPanel id={null} />);
 
-        click(
-            await vi.waitFor(() => {
-                const found =
-                    document.querySelector<HTMLElement>('#member-0-group-g2');
+        await vi.waitFor(() => {
+            expect(
+                document.querySelector('#member-0-groups-choice'),
+            ).not.toBeNull();
+        });
 
-                expect(found).not.toBeNull();
-
-                return found!;
-            }),
+        expect(document.body.textContent).toContain(
+            'Appliqués avec la personne',
         );
         submit();
 
-        expect(router.post.mock.calls[0][1].members[0].group_ids).toEqual([
-            'g2',
-        ]);
+        expect(router.post.mock.calls[0][1].members[0].group_ids).toEqual([]);
+        expect(router.post.mock.calls[0][1].members[0].new_groups).toEqual([]);
     });
 
     it('sends no groups for a saved person (they act at once)', () => {
@@ -174,6 +172,9 @@ describe('HouseholdPanel', () => {
 
         expect(router.put.mock.calls[0][1].members[0]).not.toHaveProperty(
             'group_ids',
+        );
+        expect(router.put.mock.calls[0][1].members[0]).not.toHaveProperty(
+            'new_groups',
         );
     });
 

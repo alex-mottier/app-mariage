@@ -6,6 +6,7 @@ use App\Domains\Access\Internal\Grant;
 use App\Domains\Access\Internal\Group;
 use App\Domains\Access\Internal\Membership;
 use App\Domains\Access\Public\Exceptions\GrantRefused;
+use App\Domains\Access\Public\Exceptions\GroupRefused;
 use App\Domains\Access\Public\Permission;
 use App\Domains\Compliance\Internal\AuditEvent;
 use App\Domains\Compliance\Public\AuditAction;
@@ -18,6 +19,7 @@ use App\Domains\Guests\Public\Actions\UpdateHousehold;
 use App\Domains\Guests\Public\Data\HouseholdInput;
 use App\Domains\Guests\Public\Data\HouseholdMemberInput;
 use App\Domains\Guests\Public\Data\PersonInput;
+use App\Models\User;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Tests\Support\Tenancy\TenantAB;
 
@@ -40,7 +42,8 @@ beforeEach(function (): void {
     $this->ab->actAsA();
 
     $this->person = fn (array $groupIds, string $first = 'Marie'): PersonInput => new PersonInput($first, 'Martin', PersonKind::Adult, null, null, null, $groupIds);
-    $this->member = fn (string $first, array $groupIds = []): HouseholdMemberInput => new HouseholdMemberInput(null, $first, 'Martin', PersonKind::Adult, null, null, $groupIds);
+    $this->member = fn (string $first, array $groupIds = [], array $newGroups = []): HouseholdMemberInput => new HouseholdMemberInput(null, $first, 'Martin', PersonKind::Adult, null, null, $groupIds, $newGroups);
+    $this->newGroupPerson = fn (array $newGroups, array $groupIds = []): PersonInput => new PersonInput('Marie', 'Martin', PersonKind::Adult, null, null, null, $groupIds, $newGroups);
     $this->grantBearing = function (): Membership {
         $this->ab->inA(fn () => Grant::factory()->forGroup($this->family)->permission(Permission::BudgetView)->create());
 
@@ -203,5 +206,133 @@ describe('over HTTP', function (): void {
             ->assertSessionHasErrors(['members' => __('guests.group.not_allowed')]);
 
         expect($this->ab->inA(fn () => Household::query()->count()))->toBe($before);
+    });
+});
+
+describe('new groups with the creation (the same control as the sheet)', function (): void {
+    it('creates the group with the person, with no right and no event', function (): void {
+        $id = app(CreatePerson::class)($this->user, ($this->newGroupPerson)(['  Cousins   de Lyon '], [$this->family->id]));
+        $created = Group::query()->where('name', 'Cousins de Lyon')->firstOrFail();
+
+        expect($created->people()->pluck('people.id')->all())->toBe([$id])
+            ->and($this->family->people()->pluck('people.id')->all())->toBe([$id])
+            ->and(Grant::query()->where('group_id', $created->id)->count())->toBe(0);
+    });
+
+    it('creates a name chosen for several household members once, whatever its case', function (): void {
+        $id = app(CreateHousehold::class)(new HouseholdInput('Famille Martin', null, null, [
+            ($this->member)('Marie', [], ['Cousins']),
+            ($this->member)('Paul', [], ['cousins ', 'Voisins']),
+        ]), $this->user);
+
+        expect(Group::query()->whereIn('name', ['Cousins', 'cousins', 'Voisins'])->count())->toBe(2)
+            ->and(Group::query()->where('name', 'Cousins')->firstOrFail()->people()->count())->toBe(2)
+            ->and(Household::query()->findOrFail($id)->people()->count())->toBe(2);
+    });
+
+    it('refuses a name already taken, whatever its case, and rolls back the person, the household and the other groups', function (): void {
+        [$people, $households, $groups] = [Person::query()->count(), Household::query()->count(), Group::query()->count()];
+
+        expect(fn () => app(CreatePerson::class)($this->user, ($this->newGroupPerson)(['Nouveaux', 'famille'])))->toThrow(GroupRefused::class)
+            ->and(Person::query()->count())->toBe($people)
+            ->and(Household::query()->count())->toBe($households)
+            ->and(Group::query()->count())->toBe($groups)
+            ->and(fn () => app(CreateHousehold::class)(new HouseholdInput('F', null, null, [($this->member)('Léa', [$this->friends->id], ['Amis'])]), $this->user))->toThrow(GroupRefused::class)
+            ->and(Household::query()->count())->toBe($households)
+            ->and($this->friends->people()->count())->toBe(0);
+    });
+
+    it('refuses a new group beyond the group ceiling, without writing anything', function (): void {
+        config()->set('guests.max_groups', 3);
+        $people = Person::query()->count();
+
+        expect(fn () => app(CreatePerson::class)($this->user, ($this->newGroupPerson)(['Cousins'])))->toThrow(GroupRefused::class)
+            ->and(Person::query()->count())->toBe($people)
+            ->and(Group::query()->count())->toBe(3);
+    });
+
+    it('refuses an actor without guests.edit, creating nothing', function (): void {
+        $stranger = User::factory()->create();
+        $groups = Group::query()->count();
+
+        expect(fn () => app(CreatePerson::class)($stranger, ($this->newGroupPerson)(['Cousins'])))->toThrow(GrantRefused::class)
+            ->and(Group::query()->count())->toBe($groups)
+            ->and(Person::query()->count())->toBe(0);
+    });
+
+    it('lets A reuse a name that exists only in wedding B (S5)', function (): void {
+        $id = app(CreatePerson::class)($this->user, ($this->newGroupPerson)([$this->groupB->name]));
+
+        expect(Group::query()->where('name', $this->groupB->name)->firstOrFail()->people()->pluck('people.id')->all())->toBe([$id])
+            ->and($this->ab->inB(fn () => Group::query()->count()))->toBe(1)
+            ->and($this->ab->inB(fn () => $this->groupB->people()->count()))->toBe(0);
+    });
+
+    it('adds a new group for a member created while updating a household, and rolls back when the name is taken', function (): void {
+        $id = app(CreateHousehold::class)(new HouseholdInput('Famille Martin', null, null, [($this->member)('Marie')]), $this->user);
+        $marie = Household::query()->findOrFail($id)->people()->firstOrFail();
+        $existing = new HouseholdMemberInput($marie->id, 'Marie', 'Martin', PersonKind::Adult, null, null);
+
+        expect(fn () => app(UpdateHousehold::class)($this->user, $id, new HouseholdInput('Famille Martin', null, null, [$existing, ($this->member)('Paul', [], ['AMIS'])], [$marie->id])))->toThrow(GroupRefused::class)
+            ->and(Person::query()->count())->toBe(1);
+
+        app(UpdateHousehold::class)($this->user, $id, new HouseholdInput('Famille Martin', null, null, [$existing, ($this->member)('Paul', [], ['Cousins'])], [$marie->id]));
+
+        expect(Group::query()->where('name', 'Cousins')->firstOrFail()->people()->pluck('first_name')->all())->toBe(['Paul']);
+    });
+
+    describe('over HTTP', function (): void {
+        $url = fn (string $path): string => 'https://'.config('hosts.app').'/w/alpha/guests'.$path;
+        $personBody = fn (array $change = []): array => array_replace(['first_name' => 'Marie', 'last_name' => 'Martin', 'kind' => 'adult'], $change);
+
+        it('creates a guest with a new group from the form', function () use ($url, $personBody): void {
+            $this->actingAs($this->user)
+                ->post($url('/people'), $personBody(['new_groups' => ['Cousins'], 'group_ids' => [$this->family->id]]))
+                ->assertSessionHasNoErrors()
+                ->assertRedirect();
+
+            expect($this->ab->inA(fn () => Group::query()->where('name', 'Cousins')->firstOrFail()->people()->count()))->toBe(1)
+                ->and($this->ab->inB(fn () => Group::query()->where('name', 'Cousins')->exists()))->toBeFalse();
+        });
+
+        it('shows a taken name as an error on the field and writes nothing', function () use ($url, $personBody): void {
+            $this->actingAs($this->user)
+                ->post($url('/people'), $personBody(['new_groups' => ['famille']]))
+                ->assertSessionHasErrors(['new_groups' => __('guests.group.name_taken')]);
+
+            expect($this->ab->inA(fn () => Person::query()->count()))->toBe(0);
+        });
+
+        it('validates the new group names', function () use ($url, $personBody): void {
+            $this->actingAs($this->user)->post($url('/people'), $personBody(['new_groups' => [str_repeat('a', 81)]]))->assertSessionHasErrors('new_groups.0');
+            $this->actingAs($this->user)->post($url('/people'), $personBody(['new_groups' => ['   ']]))->assertSessionHasErrors('new_groups.0');
+
+            expect($this->ab->inA(fn () => Person::query()->count()))->toBe(0);
+        });
+
+        it('answers a non-member with 404 and creates nothing', function () use ($url, $personBody): void {
+            $this->actingAs(User::factory()->create())->post($url('/people'), $personBody(['new_groups' => ['Cousins']]))->assertNotFound();
+
+            expect($this->ab->inA(fn () => Group::query()->where('name', 'Cousins')->exists()))->toBeFalse();
+        });
+
+        it('creates a household with a new group shared by two members, and shows a taken name on the members field', function () use ($url): void {
+            $member = fn (string $first, array $change = []): array => array_replace(['first_name' => $first, 'kind' => 'adult'], $change);
+
+            $this->actingAs($this->user)
+                ->post($url('/households'), ['name' => 'Famille Roux', 'members' => [$member('Léa', ['new_groups' => ['Cousins'], 'group_ids' => [$this->family->id]]), $member('Hugo', ['new_groups' => ['Cousins'], 'group_ids' => [$this->family->id]])]])
+                ->assertSessionHasNoErrors();
+
+            expect($this->ab->inA(fn () => Group::query()->where('name', 'Cousins')->firstOrFail()->people()->count()))->toBe(2)
+                ->and($this->ab->inA(fn () => $this->family->people()->count()))->toBe(2);
+
+            $before = $this->ab->inA(fn () => Household::query()->count());
+
+            $this->actingAs($this->user)
+                ->post($url('/households'), ['name' => 'Autre', 'members' => [$member('Zoé', ['new_groups' => ['cousins']])]])
+                ->assertSessionHasErrors(['members' => __('guests.group.name_taken')]);
+
+            expect($this->ab->inA(fn () => Household::query()->count()))->toBe($before);
+        });
     });
 });
