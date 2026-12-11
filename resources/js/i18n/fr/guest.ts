@@ -41,6 +41,17 @@ export const guest = {
         'Les réponses sont closes : nous ne pouvons plus rien enregistrer.',
     'guest.rsvp.error.refused':
         'Nous n’avons pas pu enregistrer vos réponses. Rechargez la page puis réessayez.',
+    'guest.companion.title': '{name}, venez-vous accompagné(e) ?',
+    'guest.companion.yes': 'Oui, avec un accompagnant',
+    'guest.companion.no': 'Non, je viens seul(e)',
+    'guest.companion.firstName': 'Prénom de l’accompagnant',
+    'guest.companion.lastName': 'Nom de l’accompagnant (facultatif)',
+    'guest.companion.error.full':
+        'Il n’y a plus de place pour un accompagnant. Contactez les mariés.',
+    'guest.companion.error.name':
+        'Indiquez un prénom en texte simple (100 caractères au plus), sans < ni >.',
+    'guest.companion.error.refused':
+        'Nous n’avons pas pu enregistrer votre accompagnant. Rechargez la page puis réessayez.',
     'guest.invitation.title': 'Vous avez reçu une invitation',
     'guest.invitation.body':
         'Ouvrez votre invitation pour voir le programme et répondre.',

@@ -173,7 +173,7 @@ describe('generic previews (S1)', function (): void {
             ->assertSee('content="fr"', false);
     });
 
-    it('never consumes anything on a GET: the only state-changing routes are POSTs (preview button 31a, not you 31c, answers 32a)', function (): void {
+    it('never consumes anything on a GET: the only state-changing routes are POSTs (preview button 31a, not you 31c, answers and companion 32a, 32d)', function (): void {
         $routes = collect(Route::getRoutes()->getRoutes())
             ->filter(fn ($route): bool => str_contains((string) $route->getDomain(), '{slug}'));
 

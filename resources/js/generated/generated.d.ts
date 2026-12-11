@@ -192,6 +192,7 @@ deadline: string | null,
 open: boolean,
 events: App.Domains.Core.Public.Data.EventData[],
 people: App.Domains.Guests.Public.Data.RsvpPersonData[],
+companions: App.Domains.Guests.Public.Data.RsvpCompanionData[],
 };
 export type InvitedEventsData = {
 events: App.Domains.Core.Public.Data.EventData[],
@@ -218,6 +219,13 @@ personId: string,
 eventId: string,
 invited: boolean,
 };
+export type RsvpCompanionData = {
+personId: string,
+bringerFirstName: string,
+firstName: string | null,
+lastName: string | null,
+plusOneId: string | null,
+};
 export type RsvpEventAnswerData = {
 eventId: string,
 status: App.Domains.Guests.Public.Data.AttendanceStatus | null,
@@ -228,7 +236,7 @@ firstName: string,
 isChild: boolean,
 answers: App.Domains.Guests.Public.Data.RsvpEventAnswerData[],
 };
-export type RsvpRefusal = 'closed' | 'refused';
+export type RsvpRefusal = 'closed' | 'refused' | 'full' | 'invalid_name';
 }
 }
 }
