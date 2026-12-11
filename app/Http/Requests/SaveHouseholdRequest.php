@@ -89,7 +89,7 @@ final class SaveHouseholdRequest extends FormRequest
                 $member['email'] ?? null,
                 $member['phone'] ?? null,
             ), array_values($data['members'])),
-            isset($data['seen_ids']) ? array_values($data['seen_ids']) : null,
+            $data['seen_ids'] ?? null,
         );
     }
 }
