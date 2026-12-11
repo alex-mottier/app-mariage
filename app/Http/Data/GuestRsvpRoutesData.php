@@ -15,7 +15,6 @@ final class GuestRsvpRoutesData extends Data
 {
     public function __construct(
         public string $submit,
-        public string $companion,
         public string $forget,
         public string $home,
     ) {}

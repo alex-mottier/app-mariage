@@ -1,6 +1,11 @@
 import { Head, Link, router } from '@inertiajs/react';
-import { useCallback, useState } from 'react';
-import { CompanionForm } from '@/guest/companion-form';
+import { useState } from 'react';
+import {
+    CompanionForm,
+    isDirty,
+    savedDraft,
+    type CompanionDraft,
+} from '@/guest/companion-form';
 import { joinFirstNames } from '@/guest/greeting';
 import { t } from '@/guest/i18n';
 import { NotYouButton } from '@/guest/not-you-button';
@@ -58,55 +63,114 @@ export default function Rsvp({ household, form, sent, routes }: Props) {
     // Les choix touchés par l’invité se superposent à ce qui est enregistré (« Oui » par défaut) : un accompagnant ajouté arrive
     // du serveur avec « Oui » proposé, sans perdre ce qui a été touché entre-temps.
     const [touched, setTouched] = useState<Record<string, boolean>>({});
-    const [pending, setPending] = useState<Record<string, boolean>>({});
+    const [drafts, setDrafts] = useState<Record<string, CompanionDraft>>({});
+    const [companionErrors, setCompanionErrors] = useState<
+        Record<string, string>
+    >({});
     const [processing, setProcessing] = useState(false);
     const [error, setError] = useState<string | null>(null);
     const saved = savedChoices(form);
     const choiceOf = (key: string) => touched[key] ?? saved[key] ?? true;
-    const changed = Object.keys(touched).some(
-        (key) => touched[key] !== (saved[key] ?? true),
+    const draftOf = (companion: Form['companions'][number]) =>
+        drafts[companion.personId] ?? savedDraft(companion);
+    // Seuls les accompagnants touchés partent avec l’envoi ; sans rien changer, il reste deux gestes.
+    const dirtyCompanions = form.companions.filter((companion) =>
+        isDirty(companion, draftOf(companion)),
     );
+    const changed =
+        dirtyCompanions.length > 0 ||
+        Object.keys(touched).some(
+            (key) => touched[key] !== (saved[key] ?? true),
+        );
     const deadline = form.deadline ? formatDay(form.deadline) : null;
-    const companionPending = Object.values(pending).some(Boolean);
 
     const toggle = (key: string) =>
         setTouched((current) => ({
             ...current,
             [key]: !(current[key] ?? saved[key] ?? true),
         }));
-    const setCompanionPending = useCallback(
-        (personId: string, dirty: boolean) =>
-            setPending((current) =>
-                current[personId] === dirty
-                    ? current
-                    : { ...current, [personId]: dirty },
-            ),
-        [],
-    );
-
     const send = () => {
         setError(null);
+        setCompanionErrors({});
+        // Un accompagnant qu’on retire n’a plus de réponse à envoyer.
+        const removed = new Set(
+            dirtyCompanions
+                .filter((companion) => !draftOf(companion).coming)
+                .map((companion) => companion.plusOneId),
+        );
         router.post(
             routes.submit,
             {
-                answers: form.people.flatMap((person) =>
-                    person.answers.map((answer) => ({
-                        personId: person.id,
-                        eventId: answer.eventId,
-                        attending: choiceOf(keyOf(person.id, answer.eventId)),
-                    })),
-                ),
+                answers: form.people
+                    .filter((person) => !removed.has(person.id))
+                    .flatMap((person) =>
+                        person.answers.map((answer) => ({
+                            personId: person.id,
+                            eventId: answer.eventId,
+                            attending: choiceOf(
+                                keyOf(person.id, answer.eventId),
+                            ),
+                        })),
+                    ),
+                ...(dirtyCompanions.length > 0
+                    ? {
+                          companions: dirtyCompanions.map((companion) => {
+                              const draft = draftOf(companion);
+
+                              return {
+                                  personId: companion.personId,
+                                  coming: draft.coming,
+                                  ...(draft.coming
+                                      ? {
+                                            firstName: draft.first,
+                                            lastName: draft.last,
+                                        }
+                                      : {}),
+                              };
+                          }),
+                      }
+                    : {}),
             },
             {
                 preserveScroll: true,
                 onStart: () => setProcessing(true),
                 onFinish: () => setProcessing(false),
-                onError: (errors) =>
-                    setError(
-                        errors.answers === 'closed'
-                            ? t('guest.rsvp.error.closed')
-                            : t('guest.rsvp.error.refused'),
-                    ),
+                onError: (errors) => {
+                    // Un refus d’accompagnant s’affiche sur son champ ; le reste (date limite, refus général), en haut.
+                    const fields: Record<string, string> = {};
+
+                    dirtyCompanions.forEach((companion, index) => {
+                        const reason =
+                            errors[`companions.${companion.personId}`];
+                        const invalid =
+                            errors[`companions.${index}.firstName`] ||
+                            errors[`companions.${index}.lastName`];
+
+                        if (reason === 'full') {
+                            fields[companion.personId] = t(
+                                'guest.companion.error.full',
+                            );
+                        } else if (reason === 'name' || invalid) {
+                            fields[companion.personId] = t(
+                                'guest.companion.error.name',
+                            );
+                        } else if (reason) {
+                            fields[companion.personId] = t(
+                                'guest.companion.error.refused',
+                            );
+                        }
+                    });
+
+                    setCompanionErrors(fields);
+
+                    if (Object.keys(fields).length === 0) {
+                        setError(
+                            errors.answers === 'closed'
+                                ? t('guest.rsvp.error.closed')
+                                : t('guest.rsvp.error.refused'),
+                        );
+                    }
+                },
             },
         );
     };
@@ -158,10 +222,16 @@ export default function Rsvp({ household, form, sent, routes }: Props) {
             {form.open &&
                 form.companions.map((companion) => (
                     <CompanionForm
-                        key={`${companion.personId}|${companion.firstName ?? ''}|${companion.lastName ?? ''}`}
+                        key={companion.personId}
                         companion={companion}
-                        url={routes.companion}
-                        onDirty={setCompanionPending}
+                        draft={draftOf(companion)}
+                        error={companionErrors[companion.personId] ?? null}
+                        onChange={(draft) =>
+                            setDrafts((current) => ({
+                                ...current,
+                                [companion.personId]: draft,
+                            }))
+                        }
                     />
                 ))}
 
@@ -230,7 +300,7 @@ export default function Rsvp({ household, form, sent, routes }: Props) {
             {form.open ? (
                 <button
                     type="button"
-                    disabled={processing || companionPending}
+                    disabled={processing}
                     data-test="rsvp-send"
                     onClick={send}
                     className="mt-10 inline-flex min-h-14 w-full items-center justify-center rounded-md bg-primary px-5 text-lg font-semibold text-primary-foreground disabled:opacity-60"
@@ -240,12 +310,6 @@ export default function Rsvp({ household, form, sent, routes }: Props) {
                         : t('guest.rsvp.sendAll')}
                 </button>
             ) : null}
-            {form.open && companionPending && (
-                <p className="mt-3 text-lg text-muted-foreground" role="status">
-                    {t('guest.companion.pending')}
-                </p>
-            )}
-
             <Link
                 href={routes.home}
                 className="mt-6 inline-flex min-h-12 items-center text-lg underline underline-offset-4"

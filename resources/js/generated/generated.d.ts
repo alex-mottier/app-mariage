@@ -224,6 +224,7 @@ personId: string,
 bringerFirstName: string,
 firstName: string | null,
 lastName: string | null,
+plusOneId: string | null,
 };
 export type RsvpEventAnswerData = {
 eventId: string,
@@ -276,7 +277,6 @@ rsvp: string,
 };
 export type GuestRsvpRoutesData = {
 submit: string,
-companion: string,
 forget: string,
 home: string,
 };

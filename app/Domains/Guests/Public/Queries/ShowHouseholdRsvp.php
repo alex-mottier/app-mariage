@@ -77,7 +77,7 @@ final readonly class ShowHouseholdRsvp
                 if ($person->plus_one_allowed && $person->plus_one_of === null) {
                     $plusOne = $plusOneOf->get($person->id);
                     $lastName = $plusOne instanceof Person ? trim((string) $plusOne->last_name) : '';
-                    $companions[] = new RsvpCompanionData($person->id, trim($person->first_name), $plusOne instanceof Person ? trim($plusOne->first_name) : null, $lastName === '' ? null : $lastName);
+                    $companions[] = new RsvpCompanionData($person->id, trim($person->first_name), $plusOne instanceof Person ? trim($plusOne->first_name) : null, $lastName === '' ? null : $lastName, $plusOne instanceof Person ? $plusOne->id : null);
                 }
             }
         }

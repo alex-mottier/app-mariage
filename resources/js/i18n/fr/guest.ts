@@ -46,12 +46,6 @@ export const guest = {
     'guest.companion.no': 'Non, je viens seul(e)',
     'guest.companion.firstName': 'Prénom de l’accompagnant',
     'guest.companion.lastName': 'Nom de l’accompagnant (facultatif)',
-    'guest.companion.save': 'Enregistrer l’accompagnant',
-    'guest.companion.saveAlone': 'Finalement je viens seul(e)',
-    'guest.companion.pending':
-        'Enregistrez d’abord votre accompagnant, puis envoyez vos réponses.',
-    'guest.companion.error.closed':
-        'Les réponses sont closes : nous ne pouvons plus rien changer.',
     'guest.companion.error.full':
         'Il n’y a plus de place pour un accompagnant. Contactez les mariés.',
     'guest.companion.error.name':

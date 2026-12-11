@@ -1,10 +1,31 @@
-import { router } from '@inertiajs/react';
-import { useEffect, useState } from 'react';
 import { t } from '@/guest/i18n';
 
 type Companion = App.Domains.Guests.Public.Data.RsvpCompanionData;
 
-const squash = (value: string) => value.replace(/\s+/g, ' ').trim();
+/** Ce que l’invité a choisi pour un accompagnant, avant l’envoi : il vient (prénom, nom) ou non. */
+export type CompanionDraft = { coming: boolean; first: string; last: string };
+
+export const squash = (value: string) => value.replace(/\s+/g, ' ').trim();
+
+export const savedDraft = (companion: Companion): CompanionDraft => ({
+    coming: companion.firstName !== null,
+    first: companion.firstName ?? '',
+    last: companion.lastName ?? '',
+});
+
+export const isDirty = (
+    companion: Companion,
+    draft: CompanionDraft,
+): boolean => {
+    const saved = savedDraft(companion);
+
+    return (
+        draft.coming !== saved.coming ||
+        (draft.coming &&
+            (squash(draft.first) !== saved.first ||
+                squash(draft.last) !== saved.last))
+    );
+};
 
 const fieldClass =
     'mt-1 min-h-14 w-full rounded-md border border-input bg-background px-4 text-lg text-foreground';
@@ -18,65 +39,21 @@ const choiceClass = (active: boolean) =>
 
 /**
  * « Venez-vous accompagné(e) ? » sous une personne qui a droit à un accompagnant (32d) : oui ou non, prénom (obligatoire) et nom
- * (facultatif). Enregistre par son propre envoi (l’adresse vient du serveur, m122) ; la personne qui l’amène est un champ
- * du formulaire, le foyer vient de la session. Le parent le remonte (`key`) quand l’enregistré change : l’état repart de ce que le serveur a gardé. Texte brut, borné par `maxLength` (le serveur relit tout).
+ * (facultatif). Il n’envoie rien : le choix remonte à l’écran, qui l’envoie avec les réponses (« Tout est bon, envoyer »). `error`
+ * est le refus du serveur, affiché ici, sur le champ. Texte brut, borné par `maxLength` (le serveur relit tout).
  */
 export function CompanionForm({
     companion,
-    url,
-    onDirty,
+    draft,
+    error,
+    onChange,
 }: {
     companion: Companion;
-    url: string;
-    onDirty: (personId: string, dirty: boolean) => void;
+    draft: CompanionDraft;
+    error: string | null;
+    onChange: (draft: CompanionDraft) => void;
 }) {
-    const saved = companion.firstName !== null;
-    const [coming, setComing] = useState(saved);
-    const [first, setFirst] = useState(companion.firstName ?? '');
-    const [last, setLast] = useState(companion.lastName ?? '');
-    const [processing, setProcessing] = useState(false);
-    const [error, setError] = useState<string | null>(null);
-
-    const dirty =
-        coming !== saved ||
-        (coming &&
-            (squash(first) !== (companion.firstName ?? '') ||
-                squash(last) !== (companion.lastName ?? '')));
-    const canSave = dirty && (!coming || squash(first) !== '');
-
-    useEffect(() => {
-        onDirty(companion.personId, dirty);
-
-        return () => onDirty(companion.personId, false);
-    }, [companion.personId, dirty, onDirty]);
-
-    const save = () => {
-        setError(null);
-        router.post(
-            url,
-            {
-                personId: companion.personId,
-                coming,
-                ...(coming ? { firstName: first, lastName: last } : {}),
-            },
-            {
-                preserveScroll: true,
-                onStart: () => setProcessing(true),
-                onFinish: () => setProcessing(false),
-                onError: (errors) => {
-                    const reason = errors.companion;
-
-                    setError(
-                        reason === 'closed' || reason === 'full'
-                            ? t(`guest.companion.error.${reason}`)
-                            : reason === 'name' || errors.firstName
-                              ? t('guest.companion.error.name')
-                              : t('guest.companion.error.refused'),
-                    );
-                },
-            },
-        );
-    };
+    const { coming } = draft;
 
     return (
         <section
@@ -97,7 +74,7 @@ export function CompanionForm({
                     type="button"
                     aria-pressed={coming}
                     data-test="companion-yes"
-                    onClick={() => setComing(true)}
+                    onClick={() => onChange({ ...draft, coming: true })}
                     className={choiceClass(coming)}
                 >
                     {t('guest.companion.yes')}
@@ -106,7 +83,7 @@ export function CompanionForm({
                     type="button"
                     aria-pressed={!coming}
                     data-test="companion-no"
-                    onClick={() => setComing(false)}
+                    onClick={() => onChange({ ...draft, coming: false })}
                     className={choiceClass(!coming)}
                 >
                     {t('guest.companion.no')}
@@ -122,9 +99,15 @@ export function CompanionForm({
                             required
                             maxLength={100}
                             autoComplete="off"
-                            value={first}
+                            value={draft.first}
+                            aria-invalid={error !== null}
                             data-test="companion-first-name"
-                            onChange={(event) => setFirst(event.target.value)}
+                            onChange={(event) =>
+                                onChange({
+                                    ...draft,
+                                    first: event.target.value,
+                                })
+                            }
                             className={fieldClass}
                         />
                     </label>
@@ -134,9 +117,11 @@ export function CompanionForm({
                             type="text"
                             maxLength={100}
                             autoComplete="off"
-                            value={last}
+                            value={draft.last}
                             data-test="companion-last-name"
-                            onChange={(event) => setLast(event.target.value)}
+                            onChange={(event) =>
+                                onChange({ ...draft, last: event.target.value })
+                            }
                             className={fieldClass}
                         />
                     </label>
@@ -146,24 +131,11 @@ export function CompanionForm({
             {error && (
                 <p
                     role="alert"
+                    data-test="companion-error"
                     className="mt-3 text-lg text-destructive-foreground"
                 >
                     {error}
                 </p>
-            )}
-
-            {dirty && (
-                <button
-                    type="button"
-                    disabled={processing || !canSave}
-                    data-test="companion-save"
-                    onClick={save}
-                    className="mt-4 inline-flex min-h-14 w-full items-center justify-center rounded-md border border-primary px-5 text-lg font-semibold text-primary disabled:opacity-60"
-                >
-                    {coming
-                        ? t('guest.companion.save')
-                        : t('guest.companion.saveAlone')}
-                </button>
             )}
         </section>
     );

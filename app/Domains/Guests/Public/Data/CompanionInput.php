@@ -10,5 +10,7 @@ namespace App\Domains\Guests\Public\Data;
  */
 final readonly class CompanionInput
 {
+    public const int MAX_NAME = 100;
+
     public function __construct(public string $firstName, public ?string $lastName = null) {}
 }

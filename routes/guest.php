@@ -28,7 +28,6 @@ Route::get('/repondre', [GuestRsvpController::class, 'show'])->name('guest.rsvp'
 // Réponses du foyer (32a, S3, m102) : POST (CSRF du groupe `web`), foyer pris dans la session ; limite de débit propre (`guest-rsvp`).
 Route::post('/repondre', [GuestRsvpController::class, 'submit'])->middleware('throttle:guest-rsvp')->name('guest.rsvp.submit');
 // Accompagnant (+1) saisi par l'invité (32d) : même garde, même limite de débit ; foyer pris dans la session.
-Route::post('/repondre/accompagnant', [GuestRsvpController::class, 'companion'])->middleware('throttle:guest-rsvp')->name('guest.rsvp.companion');
 
 // Lien personnel d'un foyer (31a, S1-S3) : GET ne consomme rien ; le bouton des aperçus est un POST ; Referrer-Policy: no-referrer. Limite de débit propre
 // aux liens (31b, `guest-invitation`), en plus de `guest-site`.

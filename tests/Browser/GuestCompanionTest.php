@@ -33,14 +33,19 @@ beforeEach(function (): void {
     $ab->actAsA();
 });
 
-it('adds a companion on a phone, shows them in the recap with yes proposed, then lets the guest come alone', function (): void {
-    $page = visit($this->entry)->on()->mobile()->resize(375, 812);
-    $page->click('a[href="/repondre"]')->assertSee('Anouk, venez-vous accompagné(e) ?')->assertNoJavaScriptErrors();
+it('adds a companion in one send, shows them in the recap with yes proposed, then lets the guest come alone, at 375 px and 1280 px', function (int $width, int $height): void {
+    $page = visit($this->entry)->on()->desktop()->resize($width, $height);
+    $page->click('a[href="/repondre"]')->assertSee('Anouk, venez-vous accompagné(e) ?')->assertNoJavaScriptErrors()->screenshot(true, '32d-repondre-sans-accompagnant-'.$width);
 
     expect($page->script('() => /rsvp|\\+1/i.test(document.body.innerText)'))->toBeFalse()
+        ->and($page->script("() => document.querySelectorAll('[data-test=companion-save]').length"))->toBe(0)
         ->and($page->script("() => Math.min(...[...document.querySelectorAll('[data-test=companion-yes], [data-test=companion-no]')].map((el) => el.getBoundingClientRect().height))"))->toBeGreaterThanOrEqual(48);
 
-    $page->click('[data-test=companion-yes]')->fill('[data-test=companion-first-name]', 'Paul')->click('[data-test=companion-save]')->assertSee('Paul');
+    $page->click('[data-test=companion-yes]')->fill('[data-test=companion-first-name]', 'Paul')->fill('[data-test=companion-last-name]', 'Durand')->screenshot(true, '32d-repondre-saisie-accompagnant-'.$width);
+
+    expect($page->script("() => document.querySelector('[data-test=rsvp-send]').disabled"))->toBeFalse();
+
+    $page->click('[data-test=rsvp-send]')->assertSee('Merci, vos réponses sont enregistrées')->assertSee('Paul')->screenshot(true, '32d-repondre-avec-accompagnant-'.$width);
     $page->assertNoJavaScriptErrors();
 
     expect($page->script("() => [...document.querySelectorAll('[data-test=rsvp-toggle]')].map((el) => el.getAttribute('aria-checked'))"))->toBe(['true', 'true'])
@@ -49,8 +54,16 @@ it('adds a companion on a phone, shows them in the recap with yes proposed, then
     $this->ab->actAsA();
     expect(Person::query()->where('plus_one_of', $this->anna->id)->value('first_name'))->toBe('Paul');
 
-    $page->click('[data-test=companion-no]')->click('[data-test=companion-save]');
+    $page->click('[data-test=companion-no]')->click('[data-test=rsvp-send]');
     $page->assertDontSee('Paul');
+
+    $this->ab->actAsA();
+    expect(Person::query()->where('plus_one_of', $this->anna->id)->exists())->toBeFalse();
+})->with([[375, 812], [1280, 800]]);
+
+it('shows the refusal on the companion field and writes nothing when the first name is missing', function (): void {
+    $page = visit($this->entry)->on()->mobile()->resize(375, 812);
+    $page->click('a[href="/repondre"]')->click('[data-test=companion-yes]')->click('[data-test=rsvp-send]')->assertSee('Indiquez un prénom');
 
     $this->ab->actAsA();
     expect(Person::query()->where('plus_one_of', $this->anna->id)->exists())->toBeFalse();
