@@ -19,6 +19,28 @@ export const guest = {
     'guest.greeting.join': '{head} et {last}',
     'guest.greeting.separator': ', ',
     'guest.greeting.notYou': 'Ce n’est pas vous ?',
+    'guest.home.answer': 'Répondre',
+    'guest.home.edit': 'Modifier mes réponses',
+    'guest.home.answers': 'Voir mes réponses',
+    'guest.rsvp.title': 'Votre réponse',
+    'guest.rsvp.for': 'Vous répondez pour {names}.',
+    'guest.rsvp.intro':
+        'Nous avons déjà mis « Oui » partout. Touchez un nom pour changer sa réponse, puis envoyez.',
+    'guest.rsvp.intro.deadline':
+        'Nous avons déjà mis « Oui » partout. Touchez un nom pour changer sa réponse, puis envoyez avant le {day}.',
+    'guest.rsvp.closed':
+        'Les réponses sont closes. Voici ce que vous nous avez dit.',
+    'guest.rsvp.yes': 'Oui',
+    'guest.rsvp.no': 'Non',
+    'guest.rsvp.sendAll': 'Tout est bon, envoyer',
+    'guest.rsvp.send': 'Envoyer mes réponses',
+    'guest.rsvp.sent':
+        'Merci, vos réponses sont enregistrées. Vous pouvez les changer jusqu’à la date limite.',
+    'guest.rsvp.back': 'Retour à l’accueil',
+    'guest.rsvp.error.closed':
+        'Les réponses sont closes : nous ne pouvons plus rien enregistrer.',
+    'guest.rsvp.error.refused':
+        'Nous n’avons pas pu enregistrer vos réponses. Rechargez la page puis réessayez.',
     'guest.invitation.title': 'Vous avez reçu une invitation',
     'guest.invitation.body':
         'Ouvrez votre invitation pour voir le programme et répondre.',

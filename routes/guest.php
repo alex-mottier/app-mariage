@@ -22,6 +22,9 @@ Route::get('/', GuestHomeController::class)->name('guest.home');
 // « Ce n'est pas vous ? » (31c, S3) : POST (CSRF du groupe `web`), invalide la session du foyer.
 Route::post('/non-merci', [GuestHouseholdController::class, 'forget'])->name('guest.household.forget');
 
+// Écran « Répondre » (32b, S1) : GET sans effet de bord, lit le foyer de la session ; sans foyer reconnu, retour à l'accueil.
+Route::get('/repondre', [GuestRsvpController::class, 'show'])->name('guest.rsvp');
+
 // Réponses du foyer (32a, S3, m102) : POST (CSRF du groupe `web`), foyer pris dans la session ; limite de débit propre (`guest-rsvp`).
 Route::post('/repondre', [GuestRsvpController::class, 'submit'])->middleware('throttle:guest-rsvp')->name('guest.rsvp.submit');
 

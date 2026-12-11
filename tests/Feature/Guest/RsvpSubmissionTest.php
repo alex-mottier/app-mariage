@@ -24,6 +24,7 @@ use App\Domains\Guests\Public\Queries\ShowHouseholdRsvp;
 use App\Models\User;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
+use Inertia\Inertia;
 use Tests\Support\Tenancy\TenantAB;
 
 /*
@@ -103,7 +104,7 @@ describe('submit', function (): void {
             ...rsAnswer($this->anna, $this->ceremony),
             ...rsAnswer($this->anna, $this->dinner, false),
             ...rsAnswer($this->leo, $this->ceremony),
-        ]])->assertStatus(303)->assertRedirect(rsHost($this->a));
+        ]])->assertStatus(303)->assertRedirect($this->url);
 
         expect(rsInA(fn () => rsStatuses()))->toBe([
             $this->anna->id.'|'.$this->ceremony->id => 'yes',
@@ -382,5 +383,112 @@ describe('event deletion (m85)', function (): void {
         $this->actingAs($user)->delete(rsDeleteUrl($this->party))->assertRedirect();
 
         expect(rsInA(fn () => AuditEvent::query()->where('action', AuditAction::EventDeleted->value)->count()))->toBe(0);
+    });
+});
+
+/*
+ * Tâche 32b : écran « Répondre » (S1, S3, S8, m94, m121, m122, m135).
+ */
+describe('screen (32b)', function (): void {
+    /** @return array<string, mixed> */
+    function rsScreen(string $url): array
+    {
+        return test()
+            ->withHeaders(['X-Inertia' => 'true', 'X-Inertia-Version' => (string) Inertia::getVersion()])
+            ->get($url)
+            ->assertOk()
+            ->json();
+    }
+
+    it('shows the household its people and events, with the action paths given by the server', function (): void {
+        rsSignIn();
+
+        $page = rsScreen($this->url);
+
+        expect($page['component'])->toBe('rsvp')
+            ->and($page['props']['household']['firstNames'])->toBe(['Anna', 'Ben', 'Léo'])
+            ->and(array_column($page['props']['form']['people'], 'firstName'))->toBe(['Anna', 'Ben', 'Léo'])
+            ->and(array_column($page['props']['form']['events'], 'name'))->toBe(['Cérémonie', 'Repas'])
+            ->and($page['props']['sent'])->toBeFalse()
+            ->and($page['props']['routes'])->toBe(['submit' => '/repondre', 'forget' => '/non-merci', 'home' => '/'])
+            ->and(json_encode($page['props']))->not->toContain('Zoé')->not->toContain('Soirée')->not->toContain('Brunch');
+    });
+
+    it('keeps the Open Graph tags generic on the answer screen (S1, m94)', function (): void {
+        rsSignIn();
+
+        preg_match_all('/<meta property="og:[^>]*>/', (string) $this->get($this->url)->assertOk()->getContent(), $matches);
+
+        expect($matches[0])->not->toBeEmpty()
+            ->and(implode('', $matches[0]))->not->toContain('Anna')->not->toContain('Martin');
+    });
+
+    it('encrypts the Inertia history of the guest site (m121)', function (): void {
+        rsSignIn();
+
+        expect(rsScreen($this->url)['encryptHistory'] ?? false)->toBeTrue();
+    });
+
+    it('clears the history when the household is forgotten (m121)', function (): void {
+        rsSignIn();
+
+        $this->withHeaders(['X-Inertia' => 'true', 'X-Inertia-Version' => (string) Inertia::getVersion()])
+            ->post(rsHost($this->a).'/non-merci')
+            ->assertStatus(303);
+
+        expect(rsScreen(rsHost($this->a))['clearHistory'] ?? false)->toBeTrue();
+    });
+
+    it('gives the home page the paths of its actions instead of hard-coded ones (m122)', function (): void {
+        rsSignIn();
+
+        $routes = rsScreen(rsHost($this->a))['props']['routes'];
+
+        expect($routes)->toBe(['forget' => route('guest.household.forget', ['slug' => $this->a->slug], false), 'rsvp' => route('guest.rsvp', ['slug' => $this->a->slug], false)]);
+    });
+
+    it('tells the home page whether the household has answered yet', function (): void {
+        rsSignIn();
+
+        expect(rsScreen(rsHost($this->a))['props']['rsvp'])->toBe(['open' => true, 'answered' => false]);
+
+        $this->post($this->url, ['answers' => rsAnswer($this->anna, $this->dinner)])->assertStatus(303);
+
+        expect(rsScreen(rsHost($this->a))['props']['rsvp'])->toBe(['open' => true, 'answered' => true]);
+    });
+
+    it('sends a visitor without household back to the home page', function (): void {
+        $this->get($this->url)->assertStatus(303)->assertRedirect(rsHost($this->a));
+    });
+
+    it('answers 404 on the other hosts and on a wedding it does not belong to', function (): void {
+        rsSignIn();
+
+        $this->get('https://'.config('hosts.app').'/repondre')->assertNotFound();
+        $this->get(rsHost($this->b).'/repondre')->assertRedirect(rsHost($this->b));
+    });
+
+    it('shows the confirmation once after a send, with the saved answers', function (): void {
+        rsSignIn();
+        $this->post($this->url, ['answers' => rsAnswer($this->anna, $this->dinner, false)])->assertRedirect($this->url);
+
+        $first = rsScreen($this->url);
+        $second = rsScreen($this->url);
+
+        expect($first['props']['sent'])->toBeTrue()
+            ->and($first['props']['form']['people'][0]['answers'][1]['status'])->toBe('no')
+            ->and($second['props']['sent'])->toBeFalse();
+    });
+
+    it('limits the sends of one household whatever the IP address (m135)', function (): void {
+        config(['hosts.guest_rsvp_rate_limit' => 100, 'hosts.guest_rsvp_household_rate_limit' => 3, 'hosts.guest_rate_limit' => 1000]);
+        rsSignIn();
+
+        foreach (['10.0.0.1', '10.0.0.2', '10.0.0.3'] as $ip) {
+            $this->withServerVariables(['REMOTE_ADDR' => $ip])->post($this->url, ['answers' => rsAnswer($this->anna, $this->dinner)])->assertStatus(303);
+        }
+
+        $this->withServerVariables(['REMOTE_ADDR' => '10.0.0.4'])->post($this->url, ['answers' => rsAnswer($this->anna, $this->dinner)])->assertStatus(429);
+        expect(rsInA(fn () => RsvpSubmission::query()->count()))->toBe(3);
     });
 });
