@@ -1,5 +1,6 @@
 import { Head, Link, router } from '@inertiajs/react';
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
+import { CompanionForm } from '@/guest/companion-form';
 import { joinFirstNames } from '@/guest/greeting';
 import { t } from '@/guest/i18n';
 import { NotYouButton } from '@/guest/not-you-button';
@@ -18,7 +19,7 @@ type Props = {
 const keyOf = (personId: string, eventId: string) => `${personId}|${eventId}`;
 
 /** « Oui » est proposé d’avance : seule une réponse enregistrée « non » commence à « non ». */
-function initialChoices(form: Form): Record<string, boolean> {
+function savedChoices(form: Form): Record<string, boolean> {
     const choices: Record<string, boolean> = {};
 
     for (const person of form.people) {
@@ -54,17 +55,34 @@ function eventWhen(event: Event): string | null {
 }
 
 export default function Rsvp({ household, form, sent, routes }: Props) {
-    const [initial] = useState(() => initialChoices(form));
-    const [choices, setChoices] = useState(initial);
+    // Les choix touchés par l’invité se superposent à ce qui est enregistré (« Oui » par défaut) : un accompagnant ajouté arrive
+    // du serveur avec « Oui » proposé, sans perdre ce qui a été touché entre-temps.
+    const [touched, setTouched] = useState<Record<string, boolean>>({});
+    const [pending, setPending] = useState<Record<string, boolean>>({});
     const [processing, setProcessing] = useState(false);
     const [error, setError] = useState<string | null>(null);
-    const changed = Object.keys(initial).some(
-        (key) => choices[key] !== initial[key],
+    const saved = savedChoices(form);
+    const choiceOf = (key: string) => touched[key] ?? saved[key] ?? true;
+    const changed = Object.keys(touched).some(
+        (key) => touched[key] !== (saved[key] ?? true),
     );
     const deadline = form.deadline ? formatDay(form.deadline) : null;
+    const companionPending = Object.values(pending).some(Boolean);
 
     const toggle = (key: string) =>
-        setChoices((current) => ({ ...current, [key]: !current[key] }));
+        setTouched((current) => ({
+            ...current,
+            [key]: !(current[key] ?? saved[key] ?? true),
+        }));
+    const setCompanionPending = useCallback(
+        (personId: string, dirty: boolean) =>
+            setPending((current) =>
+                current[personId] === dirty
+                    ? current
+                    : { ...current, [personId]: dirty },
+            ),
+        [],
+    );
 
     const send = () => {
         setError(null);
@@ -75,7 +93,7 @@ export default function Rsvp({ household, form, sent, routes }: Props) {
                     person.answers.map((answer) => ({
                         personId: person.id,
                         eventId: answer.eventId,
-                        attending: choices[keyOf(person.id, answer.eventId)],
+                        attending: choiceOf(keyOf(person.id, answer.eventId)),
                     })),
                 ),
             },
@@ -137,6 +155,16 @@ export default function Rsvp({ household, form, sent, routes }: Props) {
                 </p>
             )}
 
+            {form.open &&
+                form.companions.map((companion) => (
+                    <CompanionForm
+                        key={`${companion.personId}|${companion.firstName ?? ''}|${companion.lastName ?? ''}`}
+                        companion={companion}
+                        url={routes.companion}
+                        onDirty={setCompanionPending}
+                    />
+                ))}
+
             {form.events.map((event) => (
                 <section
                     key={event.id}
@@ -162,8 +190,9 @@ export default function Rsvp({ household, form, sent, routes }: Props) {
                                 ),
                             )
                             .map((person) => {
-                                const attending =
-                                    choices[keyOf(person.id, event.id)];
+                                const attending = choiceOf(
+                                    keyOf(person.id, event.id),
+                                );
 
                                 return (
                                     <li key={person.id}>
@@ -201,7 +230,7 @@ export default function Rsvp({ household, form, sent, routes }: Props) {
             {form.open ? (
                 <button
                     type="button"
-                    disabled={processing}
+                    disabled={processing || companionPending}
                     data-test="rsvp-send"
                     onClick={send}
                     className="mt-10 inline-flex min-h-14 w-full items-center justify-center rounded-md bg-primary px-5 text-lg font-semibold text-primary-foreground disabled:opacity-60"
@@ -211,6 +240,11 @@ export default function Rsvp({ household, form, sent, routes }: Props) {
                         : t('guest.rsvp.sendAll')}
                 </button>
             ) : null}
+            {form.open && companionPending && (
+                <p className="mt-3 text-lg text-muted-foreground" role="status">
+                    {t('guest.companion.pending')}
+                </p>
+            )}
 
             <Link
                 href={routes.home}
