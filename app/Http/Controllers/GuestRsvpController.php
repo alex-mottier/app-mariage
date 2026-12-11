@@ -21,7 +21,7 @@ use Inertia\Inertia;
 use Inertia\Response;
 
 /**
- * Envoi des réponses d'un foyer (tâche 32a, S3, S5, S12, m102) : POST `/repondre`. Le foyer est celui de la session invité
+ * Envoi des réponses d'un foyer, accompagnants compris (tâches 32a et 32d, S3, S5, S12, m102) : POST `/repondre`. Le foyer est celui de la session invité
  * (`HouseholdGuard`), jamais un champ de la requête. Sans session de foyer : 403, rien n'est écrit. Réponse refusée par les règles
  * du serveur : 422 avec l'erreur `answers` (`closed` : date limite passée ; `refused` : tout le reste, sans détail). Succès : 303
  * vers l'écran (`show`, tâche 32b) qui affiche la confirmation. `show` : GET sans effet de bord (S1), lit le foyer de la session ;
@@ -70,8 +70,17 @@ final readonly class GuestRsvpController
         abort_if($householdId === null, 403);
 
         try {
-            ($this->submit)($householdId, $request->answers());
+            ($this->submit)($householdId, $request->answers(), $request->companions());
         } catch (RsvpRefused $refused) {
+            // Un refus d'accompagnant (32d) s'affiche sur le champ de la personne qui l'amène ; la date limite, sur tout l'envoi.
+            if ($refused->personId !== null && $refused->reason !== RsvpRefusal::Closed) {
+                throw ValidationException::withMessages(['companions.'.$refused->personId => match ($refused->reason) {
+                    RsvpRefusal::Full => 'full',
+                    RsvpRefusal::InvalidName => 'name',
+                    default => 'refused',
+                }]);
+            }
+
             throw ValidationException::withMessages(['answers' => $refused->reason === RsvpRefusal::Closed ? 'closed' : 'refused']);
         }
 

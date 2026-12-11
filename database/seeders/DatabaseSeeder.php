@@ -102,6 +102,7 @@ class DatabaseSeeder extends Seeder
         $this->guestWithGroupOnCreate($demo, $user);
         $this->plusOneAllowanceForCamille($demo, $user);
         $this->rsvp($demo, '2027-05-01', 'Famille Rochat');
+        $this->plusOneAllowanceForHugo($demo, $user);
     }
 
     /**
@@ -260,6 +261,21 @@ class DatabaseSeeder extends Seeder
 
             if ($camille instanceof Person) {
                 app(SetPlusOneAllowance::class)($user, $camille->id, true);
+            }
+        });
+    }
+
+    /**
+     * Hugo Bernard a droit à un +1 que son foyer n'a pas encore saisi (tâche 32d) : `demo:invitation demo --household="Hugo Bernard"` puis
+     * `/repondre` montre « Venez-vous accompagné(e) ? ». Par l'Action publique `SetPlusOneAllowance`, idempotent ; un Hugo absent est ignoré.
+     */
+    private function plusOneAllowanceForHugo(Wedding $wedding, User $user): void
+    {
+        app(WeddingContext::class)->run($wedding, function () use ($user): void {
+            $hugo = Person::query()->where('first_name', 'Hugo')->where('last_name', 'Bernard')->first();
+
+            if ($hugo instanceof Person) {
+                app(SetPlusOneAllowance::class)($user, $hugo->id, true);
             }
         });
     }
