@@ -14,8 +14,11 @@ use App\Support\Database\Atomically;
  * règle que `CreatePerson`). Rattrapage des données d'avant la règle « tout invité a un foyer » (24e1), lancé mariage par
  * mariage par la migration de rattachement, dans `WeddingContext::run` : aucune requête ne traverse les mariages.
  *
- * Les personnes supprimées en douceur sont rattachées aussi, et leur foyer est supprimé avec elles : une restauration
- * rend la personne avec son foyer, et aucun foyer vide n'apparaît dans la liste. Idempotent : une personne qui a déjà un
+ * Les personnes supprimées en douceur sont rattachées aussi, et leur foyer porte la même date de suppression
+ * (`deleted_at`) que la personne : aucun foyer vide n'apparaît dans la liste, et la copie du nom ne survit pas à la
+ * personne. Attention : `$person->restore()` seul ne restaure PAS ce foyer, la personne restaurée reste alors rattachée à
+ * un foyer supprimé ; la restauration (et la purge) de ces foyers avec la personne sera faite par la tâche 46c (m164).
+ * Idempotent : une personne qui a déjà un
  * foyer n'est jamais touchée. Renvoie le nombre de personnes rattachées.
  */
 final readonly class AttachPeopleToOwnHousehold
@@ -30,11 +33,8 @@ final readonly class AttachPeopleToOwnHousehold
             foreach (Person::withTrashed()->whereNull('household_id')->orderBy('id')->cursor() as $person) {
                 $household = new Household;
                 $household->fill(['name' => HouseholdName::forPerson($person->first_name, $person->last_name)]);
+                $household->deleted_at = $person->deleted_at;
                 $household->save();
-
-                if ($person->trashed()) {
-                    $household->delete();
-                }
 
                 $person->household_id = $household->id;
                 $person->save();

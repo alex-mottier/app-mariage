@@ -63,6 +63,18 @@ describe('data migration', function (): void {
             ->and(Person::query()->onlyTrashed()->firstOrFail()->household_id)->toBe(Household::query()->onlyTrashed()->firstOrFail()->id);
     });
 
+    it('gives the household of a deleted person the very same deletion date as the person', function (): void {
+        $this->ab->actAsA();
+        $gone = Person::factory()->create(['household_id' => null]);
+        $gone->deleted_at = now()->subDays(12)->startOfSecond();
+        $gone->save();
+
+        app(AttachPeopleToOwnHousehold::class)();
+
+        $household = Household::query()->onlyTrashed()->findOrFail($gone->fresh()->household_id);
+        expect($household->deleted_at->toIso8601String())->toBe($gone->fresh()->deleted_at->toIso8601String());
+    });
+
     it('is idempotent', function (): void {
         $this->ab->actAsA();
         Person::factory()->count(2)->create(['household_id' => null]);
