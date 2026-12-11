@@ -20,6 +20,7 @@ use App\Domains\Core\Public\Queries\ListEvents;
 use App\Domains\Guests\Public\Actions\CreatePerson;
 use App\Domains\Guests\Public\Actions\InviteGroupToEvent;
 use App\Domains\Guests\Public\Actions\SetPersonEventException;
+use App\Domains\Guests\Public\Actions\SetPlusOneAllowance;
 use App\Domains\Guests\Public\Actions\SetRsvpDeadline;
 use App\Domains\Guests\Public\Actions\SubmitRsvp;
 use App\Domains\Guests\Public\Data\PersonInput;
@@ -99,6 +100,7 @@ class DatabaseSeeder extends Seeder
         ], ['Famille Dubois']);
 
         $this->guestWithGroupOnCreate($demo, $user);
+        $this->plusOneAllowanceForCamille($demo, $user);
         $this->rsvp($demo, '2027-05-01', 'Famille Rochat');
     }
 
@@ -244,6 +246,21 @@ class DatabaseSeeder extends Seeder
             }
 
             app(CreatePerson::class)($user, new PersonInput(firstName: 'Camille', lastName: 'Rey', kind: PersonKind::Adult, email: null, phone: null, groupIds: $groupIds));
+        });
+    }
+
+    /**
+     * Camille Rey, invitée seule, a droit à un +1 (non saisi), pour voir le +1 dans le mariage `demo` (tâche 32c1) : par
+     * l'Action publique `SetPlusOneAllowance`. Idempotent (un accord déjà donné ne change rien) ; une Camille absente est ignorée.
+     */
+    private function plusOneAllowanceForCamille(Wedding $wedding, User $user): void
+    {
+        app(WeddingContext::class)->run($wedding, function () use ($user): void {
+            $camille = Person::query()->where('first_name', 'Camille')->where('last_name', 'Rey')->first();
+
+            if ($camille instanceof Person) {
+                app(SetPlusOneAllowance::class)($user, $camille->id, true);
+            }
         });
     }
 
