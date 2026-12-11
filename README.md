@@ -50,6 +50,10 @@ php artisan octane:start --server=frankenphp   # http://127.0.0.1:8000
 
 Prérequis : PHP 8.4+, Composer 2, Node 24+ (l'image Docker utilise Node 26 LTS), pnpm 12 (version imposée par `packageManager` ; `corepack` ou `npm i -g pnpm@12.25.1`). Le premier `octane:start` télécharge le binaire FrankenPHP dans le dépôt (ignoré par git). `.env.example` met sessions et cache en `database` : il faut un Postgres 19 local (base et utilisateur de `DB_*`) puis `php artisan migrate`. Sans base, mettre `SESSION_DRIVER=file` et `CACHE_STORE=file` pour servir la page d'accueil. Sur l'hôte, lancer `pnpm build` avant `composer test` : les tests Feature rendent les pages Inertia et ont besoin de `public/build/manifest.json` (`make test` et la CI le font déjà).
 
+## Laravel Boost
+
+Laravel Boost (dev) : serveur MCP `php artisan boost:mcp` (config locale `.mcp.json`, sans secret), skills dans `.claude/skills/`. `.mcp.json`, `.claude/` et `boost.json` sont ignorés par git ; **le tri des consignes est versionné** : `config/boost.php` (exclut `deployments`, `boost`, `laravel/core` et la skill `deploying-to-cloud`, désactive les règles `.ai/rules`) et `.ai/guidelines/` (consignes du projet, en français). Après un clone, relancer `php artisan boost:install --guidelines --skills --mcp`, ne garder que Claude Code, et ne pas cocher Laravel Cloud ni `deploying-to-cloud` ; `php artisan boost:update` régénère ensuite la section générée en fin de ce fichier (entre les balises Boost). Ne jamais écrire ces balises littéralement dans le texte du projet : Boost remplacerait tout ce qui est entre la première et la dernière. Ne pas éditer la section à la main ; en cas de conflit, les règles du projet ci-dessus priment.
+
 ## À faire par Alex : GitHub (tâche 3, dernier critère)
 
 Rien n'a été créé sur GitHub par l'agent.
