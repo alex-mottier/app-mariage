@@ -141,18 +141,26 @@ describe('RevokePermission', function (): void {
         });
     });
 
-    it('never touches the rights of the last spouse, directly or through a group, and logs the refusal', function (): void {
+    it('never touches the direct grants of the last spouse, and logs the refusal', function (): void {
         $this->ab->inA(function (): void {
             Grant::factory()->forPerson($this->couplePerson)->permission(Permission::MediaManage)->create();
-            $this->group->people()->attach($this->couplePerson->id);
-            Grant::factory()->forGroup($this->group)->permission(Permission::MediaManage)->create();
 
             expect(fn () => app(RevokePermission::class)($this->manager, Permission::MediaManage, personId: $this->couplePerson->id))
                 ->toThrow(GrantRefused::class, 'last spouse')
-                ->and(fn () => app(RevokePermission::class)($this->manager, Permission::MediaManage, groupId: $this->group->id))
-                ->toThrow(GrantRefused::class, 'last spouse')
-                ->and(Grant::query()->count())->toBe(3)
-                ->and(AuditEvent::query()->pluck('meta')->unique()->all())->toBe([['rule' => 'last_couple', 'permission' => 'media.manage']]);
+                ->and(Grant::query()->where('person_id', $this->couplePerson->id)->count())->toBe(1)
+                ->and(AuditEvent::query()->sole()->meta)->toBe(['rule' => 'last_couple', 'permission' => 'media.manage']);
+        });
+    });
+
+    it('lets a manager remove a grant from a group that contains the last spouse (the Couple preset carries everything anyway)', function (): void {
+        $this->ab->inA(function (): void {
+            $this->group->people()->attach($this->couplePerson->id);
+            Grant::factory()->forGroup($this->group)->permission(Permission::MediaManage)->create();
+
+            app(RevokePermission::class)($this->manager, Permission::MediaManage, groupId: $this->group->id);
+
+            expect(Grant::query()->where('group_id', $this->group->id)->count())->toBe(0)
+                ->and(AuditEvent::query()->sole()->action)->toBe(AuditAction::GrantRemoved);
         });
     });
 

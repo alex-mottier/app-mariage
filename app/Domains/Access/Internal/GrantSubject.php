@@ -58,7 +58,11 @@ final readonly class GrantSubject
         return $this->personId !== null ? ['person_id' => $this->personId] : ['group_id' => (string) $this->groupId];
     }
 
-    /** La personne qui est le dernier des mariés du mariage, ou un groupe qui la contient (S9 : ne jamais l'ôter). */
+    /**
+     * La personne qui est le dernier des mariés du mariage (S9). Jamais un groupe, même s'il la contient : le préréglage
+     * `Couple` porte déjà tout le catalogue, un grant de groupe n'ajoute rien à ses droits et le retirer ne lui en ôte aucun.
+     * La vraie règle « jamais le dernier marié » porte sur l'appartenance et le préréglage (tâche 55b).
+     */
     public function isLastCouple(): bool
     {
         $couples = Membership::query()->where('preset', 'couple')->get(['person_id']);
@@ -73,8 +77,6 @@ final readonly class GrantSubject
             return false;
         }
 
-        return $this->personId !== null
-            ? $this->personId === $personId
-            : $this->target instanceof Group && $this->target->people()->whereKey($personId)->exists();
+        return $this->personId === $personId;
     }
 }

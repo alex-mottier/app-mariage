@@ -22,7 +22,8 @@ use Illuminate\Database\Eloquent\ModelNotFoundException;
  * - il faut `team.manage` (vérifié ici, défense en profondeur, m34) ;
  * - on ne retire que ce qu'on a soi-même ;
  * - on ne modifie jamais ses propres droits : ni sa personne, ni un groupe dont on fait partie ;
- * - on ne touche jamais aux droits du dernier des mariés (la personne liée au seul compte `Couple`, ou un groupe qui la contient).
+ * - on ne retire jamais un grant direct du dernier des mariés (la personne liée au seul compte `Couple`). Un grant de groupe se
+ *   retire même si le groupe contient le marié : son préréglage porte déjà tout, le retrait ne lui ôte rien.
  *
  * Seul un grant est retiré : le préréglage de l'appartenance reste. Retirer un grant absent est sans effet (idempotent). La
  * personne ou le groupe inconnu, ou d'un autre mariage : `ModelNotFoundException` (404, S5). Le groupe est verrouillé et les
