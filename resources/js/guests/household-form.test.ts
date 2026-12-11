@@ -15,6 +15,9 @@ const sheet: App.Domains.Guests.Public.Data.HouseholdData = {
     phone: '+41 79 000 00 00',
     members: [
         {
+            plusOneAllowed: false,
+            plusOneName: null,
+            plusOneOfName: null,
             id: 'p1',
             firstName: 'Marie',
             lastName: null,
@@ -24,6 +27,9 @@ const sheet: App.Domains.Guests.Public.Data.HouseholdData = {
             groups: [],
         },
         {
+            plusOneAllowed: false,
+            plusOneName: null,
+            plusOneOfName: null,
             id: 'p2',
             firstName: 'Zoé',
             lastName: 'Martin',
@@ -104,6 +110,28 @@ describe('household form', () => {
             'email',
             'phone',
         ]);
+    });
+
+    it('sends no allowance for a plus-one, who cannot bring one', () => {
+        const fields = fieldsOf(sheet);
+        const members = fields.members.map((member, at) =>
+            at === 0 ? { ...member, is_plus_one: true } : member,
+        );
+        const sent = payloadOf({ ...fields, members }).members as object[];
+
+        expect(sent[0]).not.toHaveProperty('plus_one_allowed');
+    });
+
+    it('sends the allowance of a saved member only when it changed', () => {
+        const fields = fieldsOf(sheet);
+        const untouched = payloadOf(fields).members as object[];
+        const members = fields.members.map((member, at) =>
+            at === 1 ? { ...member, plus_one_allowed: true } : member,
+        );
+        const sent = payloadOf({ ...fields, members }).members as object[];
+
+        expect(untouched[1]).not.toHaveProperty('plus_one_allowed');
+        expect(sent[1]).toMatchObject({ plus_one_allowed: true });
     });
 
     it('removes a member but never the last one', () => {

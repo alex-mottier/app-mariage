@@ -1,4 +1,4 @@
-import type { MemberFields } from '@/guests/household-form';
+import { plusOneChanged, type MemberFields } from '@/guests/household-form';
 
 type Person = App.Domains.Guests.Public.Data.PersonData;
 
@@ -12,6 +12,9 @@ export const blankPerson = (): MemberFields => ({
     phone: '',
     group_ids: [],
     new_groups: [],
+    plus_one_allowed: false,
+    initial_plus_one_allowed: false,
+    is_plus_one: false,
 });
 
 export const personFieldsOf = (person: Person): MemberFields => ({
@@ -23,12 +26,15 @@ export const personFieldsOf = (person: Person): MemberFields => ({
     phone: person.phone ?? '',
     group_ids: [],
     new_groups: [],
+    plus_one_allowed: person.plusOneAllowed,
+    initial_plus_one_allowed: person.plusOneAllowed,
+    is_plus_one: person.plusOneOfName !== null,
 });
 
 /**
  * Ce qui part au serveur : un champ vide devient `null`, les espaces autour sont retirés ; `householdId` n'est envoyé qu'à la
  * création (une personne existante ne change pas de foyer) et `null` laisse le serveur créer un foyer d'une personne ;
- * `group_ids` suit la même règle (création seulement, 24f).
+ * `group_ids` suit la même règle (création seulement, 24f) ; `plus_one_allowed` part à la création, et à la modification seulement si la case a changé, jamais pour un +1 (32c2).
  */
 export function personPayloadOf(
     fields: MemberFields,
@@ -49,6 +55,9 @@ export function personPayloadOf(
         ...(householdId === null ? {} : { household_id: householdId }),
         ...(fields.id === null
             ? { group_ids: fields.group_ids, new_groups: fields.new_groups }
+            : {}),
+        ...(plusOneChanged(fields)
+            ? { plus_one_allowed: fields.plus_one_allowed }
             : {}),
     };
 }

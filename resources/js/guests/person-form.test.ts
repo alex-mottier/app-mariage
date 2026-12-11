@@ -2,6 +2,9 @@ import { describe, expect, it } from 'vite-plus/test';
 import { blankPerson, personFieldsOf, personPayloadOf } from './person-form';
 
 const marie: App.Domains.Guests.Public.Data.PersonData = {
+    plusOneAllowed: false,
+    plusOneName: null,
+    plusOneOfName: null,
     id: '0190aaaa-0000-7000-8000-000000000002',
     firstName: 'Marie',
     lastName: null,
@@ -24,6 +27,9 @@ describe('person form', () => {
             phone: '',
             group_ids: [],
             new_groups: [],
+            plus_one_allowed: false,
+            initial_plus_one_allowed: false,
+            is_plus_one: false,
         });
     });
 
@@ -37,6 +43,9 @@ describe('person form', () => {
             phone: '',
             group_ids: [],
             new_groups: [],
+            plus_one_allowed: false,
+            initial_plus_one_allowed: false,
+            is_plus_one: false,
         });
     });
 
@@ -55,6 +64,7 @@ describe('person form', () => {
             phone: null,
             group_ids: [],
             new_groups: [],
+            plus_one_allowed: false,
         });
         expect(personPayloadOf(fields, 'h1')).toMatchObject({
             household_id: 'h1',
@@ -98,5 +108,29 @@ describe('person form', () => {
             'email',
             'phone',
         ]);
+    });
+
+    it('sends the allowance, and nothing for a plus-one who cannot bring one', () => {
+        expect(
+            personPayloadOf({ ...blankPerson(), plus_one_allowed: true }, null),
+        ).toMatchObject({ plus_one_allowed: true });
+        expect(
+            personFieldsOf({ ...marie, plusOneAllowed: true }),
+        ).toMatchObject({ plus_one_allowed: true, is_plus_one: false });
+
+        const plusOne = personFieldsOf({ ...marie, plusOneOfName: 'Léo' });
+
+        const saved = personFieldsOf({ ...marie, plusOneAllowed: true });
+
+        expect(personPayloadOf(saved, null)).not.toHaveProperty(
+            'plus_one_allowed',
+        );
+        expect(
+            personPayloadOf({ ...saved, plus_one_allowed: false }, null),
+        ).toMatchObject({ plus_one_allowed: false });
+        expect(plusOne.is_plus_one).toBe(true);
+        expect(personPayloadOf(plusOne, null)).not.toHaveProperty(
+            'plus_one_allowed',
+        );
     });
 });

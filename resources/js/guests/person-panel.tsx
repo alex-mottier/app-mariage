@@ -22,6 +22,7 @@ import {
     personPayloadOf,
 } from '@/guests/person-form';
 import { NewPersonGroups } from '@/guests/new-person-groups';
+import { PlusOneBadge, PlusOneField } from '@/guests/plus-one';
 import { PersonGroups } from '@/guests/person-groups';
 import { t } from '@/guests/t';
 import { guests as guestsRoute } from '@/routes/wedding';
@@ -166,6 +167,20 @@ function PersonForm({ person }: { person: Person | null }) {
                 ) : (
                     <PersonGroups member={person} />
                 )}
+                <PlusOneField
+                    id="person-plus-one"
+                    member={fields}
+                    saved={person ?? undefined}
+                    error={errors.plus_one_allowed}
+                    onChange={(change) =>
+                        setFields((current) => ({ ...current, ...change }))
+                    }
+                />
+                {person?.plusOneOfName != null && (
+                    <p className="text-sm">
+                        <PlusOneBadge info={person} />
+                    </p>
+                )}
             </fieldset>
 
             <section className="space-y-3" aria-labelledby="person-household">
@@ -308,6 +323,11 @@ function PersonReadOnly({ person }: { person: Person }) {
                 <p className="text-sm">{value(person.email)}</p>
                 <p className="text-sm">{value(person.phone)}</p>
             </section>
+            {(person.plusOneAllowed || person.plusOneOfName !== null) && (
+                <p className="text-sm">
+                    <PlusOneBadge info={person} />
+                </p>
+            )}
             <section className="space-y-2" aria-labelledby="ro-person-groups">
                 <h3 id="ro-person-groups" className="text-sm font-semibold">
                     {t('guests.groups.title')}

@@ -7,6 +7,7 @@ namespace App\Domains\Guests\Public\Queries;
 use App\Domains\Access\Public\Data\GroupData;
 use App\Domains\Access\Public\Queries\ListGroupMemberships;
 use App\Domains\Core\Internal\Person;
+use App\Domains\Guests\Internal\PlusOneLinks;
 use App\Domains\Guests\Public\Data\PersonData;
 use Illuminate\Support\Str;
 
@@ -17,7 +18,7 @@ use Illuminate\Support\Str;
  */
 final readonly class ShowPerson
 {
-    public function __construct(private ListGroupMemberships $groups) {}
+    public function __construct(private ListGroupMemberships $groups, private PlusOneLinks $plusOnes) {}
 
     public function __invoke(string $personId): ?PersonData
     {
@@ -35,6 +36,7 @@ final readonly class ShowPerson
 
         $memberships = ($this->groups)();
         $ids = array_flip($memberships->groupIdsByPerson[$person->id] ?? []);
+        $links = ($this->plusOnes)();
 
         return new PersonData(
             $person->id,
@@ -46,6 +48,9 @@ final readonly class ShowPerson
             $person->household_id,
             $person->household->name ?? '',
             array_values(array_filter($memberships->groups, fn (GroupData $group): bool => isset($ids[$group->id]))),
+            $person->plus_one_allowed,
+            $links['plusOneNameOf'][$person->id] ?? null,
+            $links['bringerFirstNameOf'][$person->id] ?? null,
         );
     }
 }

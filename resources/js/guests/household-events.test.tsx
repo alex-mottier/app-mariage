@@ -36,6 +36,9 @@ const household: App.Domains.Guests.Public.Data.HouseholdData = {
     phone: null,
     members: [
         {
+            plusOneAllowed: false,
+            plusOneName: null,
+            plusOneOfName: null,
             id: marie,
             firstName: 'Marie',
             lastName: 'Martin',
@@ -45,6 +48,9 @@ const household: App.Domains.Guests.Public.Data.HouseholdData = {
             groups: [],
         },
         {
+            plusOneAllowed: false,
+            plusOneName: null,
+            plusOneOfName: null,
             id: leo,
             firstName: 'Léo',
             lastName: 'Martin',
@@ -192,6 +198,9 @@ describe('HouseholdEventsSection', () => {
 
 describe('PersonEventsSection', () => {
     const person: App.Domains.Guests.Public.Data.PersonData = {
+        plusOneAllowed: false,
+        plusOneName: null,
+        plusOneOfName: null,
         id: marie,
         firstName: 'Marie',
         lastName: 'Martin',

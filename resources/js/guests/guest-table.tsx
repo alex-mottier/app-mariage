@@ -10,6 +10,7 @@ import {
     TableHeader,
     TableRow,
 } from '@/components/ui/table';
+import { PlusOneBadge } from '@/guests/plus-one';
 import { joinNames } from '@/guests/labels';
 import { allSelected, type Selection } from '@/guests/selection';
 import { t } from '@/guests/t';
@@ -220,11 +221,14 @@ function PeopleList({
                         />
                     }
                     badge={
-                        row.kind === 'child' && (
-                            <Badge variant="outline">
-                                {t('guests.kind.child')}
-                            </Badge>
-                        )
+                        <>
+                            {row.kind === 'child' && (
+                                <Badge variant="outline">
+                                    {t('guests.kind.child')}
+                                </Badge>
+                            )}
+                            <PlusOneBadge info={row} />
+                        </>
                     }
                     details={[
                         <HouseholdLink
@@ -360,6 +364,7 @@ export function PeopleTable({
                                                 {t('guests.kind.child')}
                                             </Badge>
                                         )}
+                                        <PlusOneBadge info={row} />
                                     </span>
                                     <span className="block text-xs font-normal text-muted-foreground md:hidden">
                                         {row.householdName}

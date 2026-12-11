@@ -13,6 +13,12 @@ export type MemberFields = {
     group_ids: string[];
     /** Noms de groupes à créer avec la personne (24f), sans événement ni droit. */
     new_groups: string[];
+    /** Peut venir accompagné(e) (32c2) : envoyé avec « Enregistrer », sauf pour un +1 (il n'en a pas). */
+    plus_one_allowed: boolean;
+    /** Valeur de la case à l'ouverture : une personne enregistrée ne l'envoie que si elle a changé, pour ne pas écraser un accord modifié entre-temps. */
+    initial_plus_one_allowed: boolean;
+    /** Cette personne est le +1 de quelqu'un (32c2) : pas de case, rien n'est envoyé. */
+    is_plus_one: boolean;
 };
 
 export type HouseholdFields = {
@@ -36,6 +42,9 @@ export const blankMember = (): MemberFields => ({
     phone: '',
     group_ids: [],
     new_groups: [],
+    plus_one_allowed: false,
+    initial_plus_one_allowed: false,
+    is_plus_one: false,
 });
 
 /** Un foyer neuf : une personne vide, prête à saisir. */
@@ -60,9 +69,18 @@ export const fieldsOf = (household: Household): HouseholdFields => ({
         phone: member.phone ?? '',
         group_ids: [],
         new_groups: [],
+        plus_one_allowed: member.plusOneAllowed,
+        initial_plus_one_allowed: member.plusOneAllowed,
+        is_plus_one: member.plusOneOfName !== null,
     })),
     seenIds: household.members.map((member) => member.id),
 });
+
+/** La case part pour une personne à créer, ou si elle a changé ; jamais pour un +1 (il n'en a pas). */
+export const plusOneChanged = (member: MemberFields): boolean =>
+    !member.is_plus_one &&
+    (member.id === null ||
+        member.plus_one_allowed !== member.initial_plus_one_allowed);
 
 /**
  * Ce qui part au serveur : un champ vide devient `null` (le serveur le range comme « pas de valeur »), les espaces
@@ -89,6 +107,9 @@ export function payloadOf(fields: HouseholdFields): Record<string, unknown> {
             phone: clean(member.phone),
             ...(member.id === null
                 ? { group_ids: member.group_ids, new_groups: member.new_groups }
+                : {}),
+            ...(plusOneChanged(member)
+                ? { plus_one_allowed: member.plus_one_allowed }
                 : {}),
         })),
     };

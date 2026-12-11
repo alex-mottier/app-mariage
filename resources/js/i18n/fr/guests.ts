@@ -25,6 +25,14 @@ export const guests = {
     'guests.table.response': 'Réponse',
     'guests.table.none': '—',
     'guests.kind.child': 'Enfant',
+    'guests.plusOne.allow': 'Peut venir accompagné(e)',
+    'guests.plusOne.hint':
+        'Un +1, invité aux mêmes événements que cette personne, pourra être saisi.',
+    'guests.plusOne.locked':
+        'Son +1 ({name}) existe : retirez-le d’abord pour retirer ce droit.',
+    'guests.plusOne.granted': '+1 accordé',
+    'guests.plusOne.named': '+1 : {name}',
+    'guests.plusOne.of': '+1 de {name}',
     'guests.response.pending': 'En attente',
     'guests.empty.title': 'Aucun invité pour l’instant.',
     'guests.empty.text':

@@ -25,6 +25,6 @@ final readonly class HouseholdMemberInput
         public ?string $phone,
         public array $groupIds = [],
         public array $newGroups = [],
-        public bool $plusOneAllowed = false,
+        public ?bool $plusOneAllowed = null,
     ) {}
 }

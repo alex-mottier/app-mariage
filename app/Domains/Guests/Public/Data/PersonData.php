@@ -28,6 +28,9 @@ final class PersonData extends Data
         public ?string $phone,
         public string $householdId,
         public string $householdName,
-        public array $groups = [],
+        public array $groups,
+        public bool $plusOneAllowed,
+        public ?string $plusOneName,
+        public ?string $plusOneOfName,
     ) {}
 }

@@ -15,6 +15,9 @@ const url = '/w/lea-marc/guests';
 const person = (
     overrides: Partial<App.Domains.Guests.Public.Data.GuestPersonRowData>,
 ): App.Domains.Guests.Public.Data.GuestPersonRowData => ({
+    plusOneAllowed: false,
+    plusOneName: null,
+    plusOneOfName: null,
     id: 'p1',
     name: 'Marie Martin',
     kind: 'adult',

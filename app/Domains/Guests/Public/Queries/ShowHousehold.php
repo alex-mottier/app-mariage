@@ -9,6 +9,7 @@ use App\Domains\Access\Public\Data\GroupMembershipsData;
 use App\Domains\Access\Public\Queries\ListGroupMemberships;
 use App\Domains\Core\Internal\Household;
 use App\Domains\Core\Internal\Person;
+use App\Domains\Guests\Internal\PlusOneLinks;
 use App\Domains\Guests\Public\Data\HouseholdData;
 use App\Domains\Guests\Public\Data\HouseholdMemberData;
 use Illuminate\Support\Str;
@@ -20,7 +21,7 @@ use Illuminate\Support\Str;
  */
 final readonly class ShowHousehold
 {
-    public function __construct(private ListGroupMemberships $groups) {}
+    public function __construct(private ListGroupMemberships $groups, private PlusOneLinks $plusOnes) {}
 
     public function __invoke(string $householdId): ?HouseholdData
     {
@@ -36,6 +37,7 @@ final readonly class ShowHousehold
 
         $people = $household->people()->orderBy('last_name')->orderBy('first_name')->get();
         $memberships = ($this->groups)();
+        $links = ($this->plusOnes)();
         $groupIds = [];
 
         foreach ($people as $person) {
@@ -57,6 +59,9 @@ final readonly class ShowHousehold
                 $person->email,
                 $person->phone,
                 $this->groupsOf($person->id, $memberships),
+                $person->plus_one_allowed,
+                $links['plusOneNameOf'][$person->id] ?? null,
+                $links['bringerFirstNameOf'][$person->id] ?? null,
             ))->all()),
             array_values(array_filter($memberships->groups, fn (GroupData $group): bool => isset($groupIds[$group->id]))),
         );
