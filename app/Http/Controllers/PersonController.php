@@ -11,6 +11,7 @@ use App\Domains\Guests\Public\Actions\CreatePerson;
 use App\Domains\Guests\Public\Actions\UpdatePerson;
 use App\Domains\Guests\Public\Exceptions\GuestLimitReached;
 use App\Domains\Guests\Public\Exceptions\HouseholdFull;
+use App\Domains\Guests\Public\Exceptions\PlusOneRefused;
 use App\Domains\Guests\Public\Queries\CountRemainingGuestSlots;
 use App\Http\Requests\SavePersonRequest;
 use App\Models\User;
@@ -34,6 +35,8 @@ final class PersonController extends Controller
             throw ValidationException::withMessages(['first_name' => __('guests.limit_reached', ['max' => (string) CountRemainingGuestSlots::maxPeople()])]);
         } catch (HouseholdFull) {
             throw ValidationException::withMessages(['household_id' => __('guests.household_full', ['max' => (string) config()->integer('guests.max_household_members', 20)])]);
+        } catch (PlusOneRefused $refused) {
+            throw ValidationException::withMessages(['plus_one_allowed' => self::plusOneMessage($refused)]);
         } catch (GroupRefused $refused) {
             throw ValidationException::withMessages(['new_groups' => GroupController::nameRefusalMessage($refused)]);
         } catch (GrantRefused $refused) {
@@ -48,11 +51,17 @@ final class PersonController extends Controller
     {
         try {
             $update($this->actor($request), $person, $request->toInput());
-        } catch (GrantRefused) {
-            abort(403);
+        } catch (PlusOneRefused $refused) {
+            throw ValidationException::withMessages(['plus_one_allowed' => self::plusOneMessage($refused)]);
         }
 
         return $this->toPanel($wedding, $person);
+    }
+
+    /** Texte français d'un refus de +1 (une raison par message ; la raison vient de l'exception, jamais du client). */
+    public static function plusOneMessage(PlusOneRefused $refused): string
+    {
+        return __('guests.plus_one_'.$refused->reason());
     }
 
     private function toPanel(Wedding $wedding, string $personId): RedirectResponse

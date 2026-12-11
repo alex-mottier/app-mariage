@@ -8,7 +8,7 @@ use RuntimeException;
 
 /**
  * Accord d'un +1 refusé, rien n'a été écrit. `reason` : `has_plus_one` (on ne retire pas l'accord d'une personne dont le +1
- * existe : il faut d'abord retirer le +1) ou `is_plus_one` (un +1 ne peut pas amener un autre +1).
+ * existe : il faut d'abord retirer le +1) `is_plus_one` (un +1 ne peut pas amener un autre +1) ou `brings_plus_one` (on ne retire pas du foyer une personne dont le +1 reste : m169).
  */
 final class PlusOneRefused extends RuntimeException
 {
@@ -25,6 +25,11 @@ final class PlusOneRefused extends RuntimeException
     public static function isPlusOne(): self
     {
         return new self('is_plus_one', 'A plus-one cannot bring a plus-one.');
+    }
+
+    public static function bringsPlusOne(): self
+    {
+        return new self('brings_plus_one', 'A person who brings a plus-one cannot be removed from the household while the plus-one stays.');
     }
 
     public function reason(): string

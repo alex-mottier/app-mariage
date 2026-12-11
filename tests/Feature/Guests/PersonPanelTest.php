@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 use App\Domains\Access\Internal\Group;
 use App\Domains\Access\Internal\Membership;
-use App\Domains\Access\Public\Exceptions\GrantRefused;
 use App\Domains\Core\Internal\Event;
 use App\Domains\Core\Internal\Household;
 use App\Domains\Core\Internal\Person;
@@ -114,7 +113,7 @@ describe('actions', function (): void {
         $person = Person::factory()->create(['first_name' => 'Marie']);
 
         expect(fn () => app(CreatePerson::class)($stranger, personInput('Paul')))->toThrow(GuestsEditRefused::class)
-            ->and(fn () => app(UpdatePerson::class)($stranger, $person->id, personInput('Piraté')))->toThrow(GrantRefused::class)
+            ->and(fn () => app(UpdatePerson::class)($stranger, $person->id, personInput('Piraté')))->toThrow(GuestsEditRefused::class)
             ->and(Person::query()->count())->toBe(1)
             ->and(Person::query()->findOrFail($person->id)->first_name)->toBe('Marie');
     });
@@ -228,7 +227,7 @@ describe('routes', function (): void {
         $response = ($this->page)('person:'.$this->marie->id)->assertOk()->assertHeader('Cache-Control', 'no-store, private');
         $props = $response->json('props');
 
-        expect(array_keys($props['person']))->toBe(['id', 'firstName', 'lastName', 'kind', 'email', 'phone', 'householdId', 'householdName', 'groups'])
+        expect(array_keys($props['person']))->toBe(['id', 'firstName', 'lastName', 'kind', 'email', 'phone', 'householdId', 'householdName', 'groups', 'plusOneAllowed', 'plusOneName', 'plusOneOfName'])
             ->and($props['person']['email'])->toBe('marie@example.test')
             ->and($props['person']['householdName'])->toBe('Famille Martin')
             ->and(collect($props['person']['groups'])->pluck('name')->all())->toBe(['Famille'])

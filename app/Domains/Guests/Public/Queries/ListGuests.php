@@ -8,6 +8,7 @@ use App\Domains\Access\Public\Data\GroupMembershipsData;
 use App\Domains\Access\Public\Queries\ListGroupMemberships;
 use App\Domains\Core\Internal\Household;
 use App\Domains\Core\Internal\Person;
+use App\Domains\Guests\Internal\PlusOneLinks;
 use App\Domains\Guests\Public\Data\GuestFilterOptionData;
 use App\Domains\Guests\Public\Data\GuestHouseholdRowData;
 use App\Domains\Guests\Public\Data\GuestListData;
@@ -25,7 +26,7 @@ use Illuminate\Support\Collection;
  */
 final readonly class ListGuests
 {
-    public function __construct(private ListGroupMemberships $groups) {}
+    public function __construct(private ListGroupMemberships $groups, private PlusOneLinks $plusOnes) {}
 
     public function __invoke(
         GuestListView $view = GuestListView::People,
@@ -83,6 +84,8 @@ final readonly class ListGuests
      */
     private function personRows(Collection $people, GroupMembershipsData $memberships): array
     {
+        $links = ($this->plusOnes)();
+
         return array_values($people->map(fn (Person $person): GuestPersonRowData => new GuestPersonRowData(
             $person->id,
             $this->fullName($person),
@@ -91,6 +94,9 @@ final readonly class ListGuests
             $person->household->name ?? '',
             $this->groupNames([$person], $memberships),
             GuestResponseStatus::Pending,
+            $person->plus_one_allowed,
+            $links['plusOneNameOf'][$person->id] ?? null,
+            $links['bringerFirstNameOf'][$person->id] ?? null,
         ))->all());
     }
 

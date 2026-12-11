@@ -218,8 +218,8 @@ describe('allowance at creation', function (): void {
         expect(Household::query()->findOrFail($id)->people()->orderBy('first_name')->pluck('plus_one_allowed', 'first_name')->all())->toBe(['Ana' => false, 'Hugo' => true]);
     });
 
-    it('grants it to a member added while updating a household, and ignores it for an existing member', function (): void {
-        $existing = new HouseholdMemberInput($this->marie->id, 'Marie', null, PersonKind::Adult, null, null, [], [], true);
+    it('grants it to a member added while updating a household, and leaves an existing member alone when it is not sent', function (): void {
+        $existing = new HouseholdMemberInput($this->marie->id, 'Marie', null, PersonKind::Adult, null, null);
         $added = new HouseholdMemberInput(null, 'Paul', null, PersonKind::Adult, null, null, [], [], true);
 
         app(UpdateHousehold::class)($this->user, $this->household->id, new HouseholdInput('Martin', null, null, [$existing, $added], [$this->marie->id]));

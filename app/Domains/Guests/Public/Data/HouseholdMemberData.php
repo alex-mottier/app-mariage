@@ -23,6 +23,9 @@ final class HouseholdMemberData extends Data
         public PersonKind $kind,
         public ?string $email,
         public ?string $phone,
-        public array $groups = [],
+        public array $groups,
+        public bool $plusOneAllowed,
+        public ?string $plusOneName,
+        public ?string $plusOneOfName,
     ) {}
 }

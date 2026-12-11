@@ -14,6 +14,7 @@ use App\Domains\Guests\Public\Exceptions\GuestLimitReached;
 use App\Domains\Guests\Public\Exceptions\HouseholdChanged;
 use App\Domains\Guests\Public\Exceptions\HouseholdDeletionRefused;
 use App\Domains\Guests\Public\Exceptions\HouseholdUpdateRefused;
+use App\Domains\Guests\Public\Exceptions\PlusOneRefused;
 use App\Domains\Guests\Public\Queries\CountRemainingGuestSlots;
 use App\Http\Requests\SaveHouseholdRequest;
 use Illuminate\Http\RedirectResponse;
@@ -34,6 +35,8 @@ final class HouseholdController extends Controller
             $id = $create($request->toInput(), $request->user() ?? abort(401));
         } catch (GuestLimitReached $limit) {
             throw $this->limitReached($limit);
+        } catch (PlusOneRefused $refused) {
+            throw ValidationException::withMessages(['members' => PersonController::plusOneMessage($refused)]);
         } catch (GroupRefused $refused) {
             throw ValidationException::withMessages(['members' => GroupController::nameRefusalMessage($refused)]);
         } catch (GrantRefused $refused) {
@@ -53,6 +56,8 @@ final class HouseholdController extends Controller
             throw ValidationException::withMessages(['household' => __('guests.household_changed')]);
         } catch (HouseholdUpdateRefused) {
             throw ValidationException::withMessages(['members' => __('guests.household_linked_account_removal')]);
+        } catch (PlusOneRefused $refused) {
+            throw ValidationException::withMessages(['members' => PersonController::plusOneMessage($refused)]);
         } catch (GroupRefused $refused) {
             throw ValidationException::withMessages(['members' => GroupController::nameRefusalMessage($refused)]);
         } catch (GrantRefused $refused) {

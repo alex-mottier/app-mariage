@@ -18,6 +18,7 @@ use App\Domains\Guests\Public\Exceptions\GuestLimitReached;
 use App\Domains\Guests\Public\Exceptions\GuestsEditRefused;
 use App\Domains\Guests\Public\Exceptions\HouseholdChanged;
 use App\Domains\Guests\Public\Exceptions\HouseholdUpdateRefused;
+use App\Domains\Guests\Public\Exceptions\PlusOneRefused;
 use App\Domains\Guests\Public\Queries\CountRemainingGuestSlots;
 use App\Models\User;
 use App\Support\Tenancy\SerializedPerWedding;
@@ -39,7 +40,7 @@ use Illuminate\Database\Eloquent\ModelNotFoundException;
  * de la transaction (m45).
  *
  * Les groupes demandés pour un **nouveau** membre (`groupIds`, 24f) sont posés dans la même transaction par `AddPeopleToGroup` :
- * un groupe refusé ou inconnu annule toute la modification, de même qu'un nouveau groupe (`newGroups`) dont le nom est pris. Ceux d'un membre existant sont ignorés (ses groupes se gèrent à part). Le +1 d'un nouveau membre (`plusOneAllowed`, 32c1) s'accorde dans la même transaction (`GuestsEditRefused` sans `guests.edit`) ; celui d'un membre existant se règle par `SetPlusOneAllowance`.
+ * un groupe refusé ou inconnu annule toute la modification, de même qu'un nouveau groupe (`newGroups`) dont le nom est pris. Ceux d'un membre existant sont ignorés (ses groupes se gèrent à part). Le +1 d'un nouveau membre (`plusOneAllowed`, 32c1) s'accorde dans la même transaction (`GuestsEditRefused` sans `guests.edit`) ; celui d'un membre existant se règle dans la même transaction si `plusOneAllowed` n'est pas nul (32c2). Retirer du foyer une personne dont le +1 reste est refusé (`PlusOneRefused`, m169) : le +1 ne devient jamais orphelin ; le retirer avec elle est permis.
  *
  * @throws ModelNotFoundException
  * @throws GrantRefused
@@ -48,6 +49,7 @@ use Illuminate\Database\Eloquent\ModelNotFoundException;
  * @throws GuestLimitReached
  * @throws HouseholdUpdateRefused
  * @throws HouseholdChanged
+ * @throws PlusOneRefused
  */
 final readonly class UpdateHousehold
 {
@@ -58,6 +60,7 @@ final readonly class UpdateHousehold
         private RecordAuditEvent $audit,
         private GroupsOnCreate $groups,
         private PlusOneOnCreate $plusOne,
+        private SetPlusOneAllowance $setPlusOne,
     ) {}
 
     public function __invoke(User $actor, string $householdId, HouseholdInput $input): void
@@ -114,6 +117,10 @@ final readonly class UpdateHousehold
             throw HouseholdUpdateRefused::linkedAccount();
         }
 
+        if ($dropped !== [] && Person::query()->whereIn('plus_one_of', $dropped)->whereNotIn('id', $dropped)->exists()) {
+            throw PlusOneRefused::bringsPlusOne();
+        }
+
         $household->fill(['name' => $input->name, 'email' => $input->email, 'phone' => $input->phone]);
         $household->save();
 
@@ -126,6 +133,7 @@ final readonly class UpdateHousehold
         $groupIds = [];
         $newGroups = [];
         $plusOnes = [];
+        $existingPlusOnes = [];
 
         foreach ($input->members as $member) {
             $person = $member->id === null ? new Person : $current->get($member->id);
@@ -148,8 +156,12 @@ final readonly class UpdateHousehold
                 $groupIds[$person->id] = $member->groupIds;
             }
 
-            if ($member->id === null && $member->plusOneAllowed) {
+            if ($member->id === null && $member->plusOneAllowed === true) {
                 $plusOnes[] = $person->id;
+            }
+
+            if ($member->id !== null && $member->plusOneAllowed !== null) {
+                $existingPlusOnes[$person->id] = $member->plusOneAllowed;
             }
 
             if ($member->id === null && $member->newGroups !== []) {
@@ -162,5 +174,9 @@ final readonly class UpdateHousehold
         }
 
         ($this->plusOne)($actor, $plusOnes);
+
+        foreach ($existingPlusOnes as $personId => $allowed) {
+            ($this->setPlusOne)($actor, $personId, $allowed);
+        }
     }
 }

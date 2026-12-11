@@ -284,7 +284,7 @@ describe('route', function (): void {
         $props = guestsProps($this->user, 'alpha');
 
         expect(array_keys($props))->toBe(['view', 'householdFilter', 'groupFilter', 'people', 'households', 'total', 'householdOptions', 'groupOptions'])
-            ->and(array_keys($props['people'][0]))->toBe(['id', 'name', 'kind', 'householdId', 'householdName', 'groups', 'response']);
+            ->and(array_keys($props['people'][0]))->toBe(['id', 'name', 'kind', 'householdId', 'householdName', 'groups', 'response', 'plusOneAllowed', 'plusOneName', 'plusOneOfName']);
     });
 
     it('refuses an invalid filter without a server error', function (string $query): void {
