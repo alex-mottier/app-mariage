@@ -11,7 +11,7 @@ use Spatie\TypeScriptTransformer\Attributes\TypeScript;
 
 /**
  * La fiche d'une personne (tâche 24d ; S8 : liste blanche, aucun régime ni donnée de santé, S12). Le foyer est donné par
- * son identifiant et son nom seulement : sa fiche est un autre panneau. Un invité sans foyer a `householdId` à `null`.
+ * son identifiant et son nom seulement : sa fiche est un autre panneau. Tout invité a un foyer (24e1).
  */
 #[TypeScript]
 final class PersonData extends Data
@@ -26,8 +26,8 @@ final class PersonData extends Data
         public PersonKind $kind,
         public ?string $email,
         public ?string $phone,
-        public ?string $householdId,
-        public ?string $householdName,
+        public string $householdId,
+        public string $householdName,
         public array $groups = [],
     ) {}
 }

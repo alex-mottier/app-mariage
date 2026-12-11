@@ -87,8 +87,8 @@ final readonly class ListGuests
             $person->id,
             $this->fullName($person),
             $person->kind,
-            $person->household?->id,
-            $person->household?->name,
+            $person->household_id,
+            $person->household->name ?? '',
             $this->groupNames([$person], $memberships),
             GuestResponseStatus::Pending,
         ))->all());

@@ -56,23 +56,6 @@ describe('guest list on a phone (stacked rows)', () => {
         expect(link.getAttribute('aria-label')).toContain('Famille Martin');
     });
 
-    it('shows no household link for a person without household, but still opens the person', () => {
-        mount(
-            <PeopleTable
-                rows={[person({ householdId: null, householdName: null })]}
-                url={url}
-            />,
-        );
-
-        const list = document.querySelector('[data-test="guest-list"]')!;
-
-        expect(list.textContent).not.toContain('—');
-        expect(list.querySelectorAll('a')).toHaveLength(1);
-        expect(list.querySelector('a')?.getAttribute('href')).toContain(
-            'panel=person%3Ap1',
-        );
-    });
-
     it('opens the person panel when the row itself is clicked, not when a link inside is', () => {
         mount(<PeopleTable rows={[person({})]} url={url} />);
         visit.mockClear();

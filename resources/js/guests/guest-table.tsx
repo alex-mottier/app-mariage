@@ -227,19 +227,14 @@ function PeopleList({
                         )
                     }
                     details={[
-                        ...(row.householdId === null ||
-                        row.householdName === null
-                            ? []
-                            : [
-                                  <HouseholdLink
-                                      key="household"
-                                      url={url}
-                                      householdId={row.householdId}
-                                      name={row.householdName}
-                                  >
-                                      {row.householdName}
-                                  </HouseholdLink>,
-                              ]),
+                        <HouseholdLink
+                            key="household"
+                            url={url}
+                            householdId={row.householdId}
+                            name={row.householdName}
+                        >
+                            {row.householdName}
+                        </HouseholdLink>,
                         ...row.groups,
                     ]}
                     status={<ResponseBadge response={row.response} />}
@@ -366,23 +361,18 @@ export function PeopleTable({
                                             </Badge>
                                         )}
                                     </span>
-                                    {row.householdName !== null && (
-                                        <span className="block text-xs font-normal text-muted-foreground md:hidden">
-                                            {row.householdName}
-                                        </span>
-                                    )}
+                                    <span className="block text-xs font-normal text-muted-foreground md:hidden">
+                                        {row.householdName}
+                                    </span>
                                 </TableCell>
                                 <TableCell className="hidden text-muted-foreground md:table-cell">
-                                    {row.householdId !== null &&
-                                        row.householdName !== null && (
-                                            <HouseholdLink
-                                                url={url}
-                                                householdId={row.householdId}
-                                                name={row.householdName}
-                                            >
-                                                {row.householdName}
-                                            </HouseholdLink>
-                                        )}
+                                    <HouseholdLink
+                                        url={url}
+                                        householdId={row.householdId}
+                                        name={row.householdName}
+                                    >
+                                        {row.householdName}
+                                    </HouseholdLink>
                                 </TableCell>
                                 <TableCell className="hidden text-muted-foreground md:table-cell">
                                     {joinNames(row.groups)}
