@@ -65,6 +65,15 @@ it('seeds a co-organizer in the demo wedding only, who cannot manage the team, i
         ->and($permissions->has(Permission::TeamManage))->toBeFalse();
 });
 
+it('seeds one removable member in the demo wedding, idempotently (55b1)', function (): void {
+    $this->seed(DatabaseSeeder::class);
+    $this->seed(DatabaseSeeder::class);
+
+    $user = User::query()->where('email', 'membre-retirable@example.com')->firstOrFail();
+
+    expect(array_map(fn ($wedding) => $wedding->slug, app(ListUserWeddings::class)($user)))->toBe(['demo']);
+});
+
 it('gives the demo weddings couple names, a date and a venue, and fills them on an already seeded database', function (): void {
     $this->seed(DatabaseSeeder::class);
     $user = User::query()->where('email', 'test@example.com')->firstOrFail();
