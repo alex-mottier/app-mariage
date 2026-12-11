@@ -10,6 +10,7 @@ use App\Support\Tenancy\WeddingContext;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Contracts\Auth\Guard;
 use Illuminate\Http\Request;
+use Inertia\Inertia;
 
 /**
  * Garde `guest` du site du mariage (tâche 31a, S3) : le foyer vient de la session de l'hôte invité, jamais du garde `web`
@@ -144,6 +145,9 @@ final class HouseholdGuard implements Guard
 
         if (! $context->has() || $context->id() !== $wedding || ! app(IsInvitationLinkActive::class)($link, $household)) {
             $this->forget($request);
+            // m162 : l'identité vient d'être retirée (lien révoqué ou remplacé, foyer supprimé) ; sur un téléphone partagé,
+            // le bouton retour ne doit pas réafficher les prénoms déjà vus.
+            Inertia::clearHistory();
 
             return null;
         }

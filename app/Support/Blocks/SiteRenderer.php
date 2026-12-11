@@ -14,8 +14,6 @@ use stdClass;
  */
 final readonly class SiteRenderer
 {
-    public const DEFAULT_LOCALE = 'fr';
-
     public function __construct(
         private BlockValidator $validator,
         private BlockSchema $schema,
@@ -28,26 +26,27 @@ final readonly class SiteRenderer
      *
      * @throws InvalidSiteDocument
      */
-    public function render(stdClass $document, ?GuestViewer $viewer, string $locale = self::DEFAULT_LOCALE): array
+    public function render(stdClass $document, ?GuestViewer $viewer, SiteLocale $locale = SiteLocale::DEFAULT): array
     {
         $this->validator->assertValid($document);
 
-        $puckData = $document->{$locale} ?? $document->{self::DEFAULT_LOCALE};
+        $puckData = $document->{$locale->value} ?? $document->{SiteLocale::DEFAULT->value};
 
-        return $this->renderList($puckData->content, $viewer, $this->schema->blocks(), 0);
+        return $this->renderList($puckData->content, $viewer, $this->schema->blocks(), $this->schema->publicProps(), 0);
     }
 
     /**
      * @param  array<mixed>  $items
      * @param  array<string, array{version: int, dataProvider: ?string}>  $known
+     * @param  array<string, list<string>>  $public
      * @return list<GuestBlockData>
      */
-    private function renderList(array $items, ?GuestViewer $viewer, array $known, int $depth): array
+    private function renderList(array $items, ?GuestViewer $viewer, array $known, array $public, int $depth): array
     {
         $blocks = [];
 
         foreach ($items as $block) {
-            $rendered = $block instanceof stdClass ? $this->renderBlock($block, $viewer, $known, $depth) : null;
+            $rendered = $block instanceof stdClass ? $this->renderBlock($block, $viewer, $known, $public, $depth) : null;
 
             if ($rendered !== null) {
                 $blocks[] = $rendered;
@@ -62,8 +61,9 @@ final readonly class SiteRenderer
      * n'est ni décodé ni parcouru, donc ses enfants ne sont jamais calculés ni sérialisés.
      *
      * @param  array<string, array{version: int, dataProvider: ?string}>  $known
+     * @param  array<string, list<string>>  $public
      */
-    private function renderBlock(stdClass $block, ?GuestViewer $viewer, array $known, int $depth): ?GuestBlockData
+    private function renderBlock(stdClass $block, ?GuestViewer $viewer, array $known, array $public, int $depth): ?GuestBlockData
     {
         /** @var stdClass $raw */
         $raw = $block->props;
@@ -93,8 +93,12 @@ final readonly class SiteRenderer
             unset($shell->name);
         }
 
-        /** @var array<string, mixed> $props */
-        $props = json_decode((string) json_encode($shell), true, 64, JSON_THROW_ON_ERROR);
+        // Liste blanche (S8) : seuls les réglages publics de la définition du bloc partent au navigateur, jamais « tout ce qui est stocké ».
+        $allowed = $public[$block->type] ?? throw new InvalidSiteDocument(['/content/type: no public props for "'.$block->type.'"']);
+
+        /** @var array<string, mixed> $stored */
+        $stored = json_decode((string) json_encode($shell), true, 64, JSON_THROW_ON_ERROR);
+        $props = array_intersect_key($stored, array_flip($allowed));
 
         $id = $props['id'] ?? null;
 
@@ -109,7 +113,7 @@ final readonly class SiteRenderer
 
             for ($position = 0; $position < SiteLayout::usedColumns($raw); $position++) {
                 $column = $raw->{SiteLayout::COLUMN_KEYS[$position]} ?? [];
-                $columns[] = $this->renderList(is_array($column) ? $column : [], $viewer, $known, $depth + 1);
+                $columns[] = $this->renderList(is_array($column) ? $column : [], $viewer, $known, $public, $depth + 1);
             }
 
             return new GuestBlockData($id, $block->type, $props, null, $columns);

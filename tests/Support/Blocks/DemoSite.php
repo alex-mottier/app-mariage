@@ -4,9 +4,11 @@ declare(strict_types=1);
 
 namespace Tests\Support\Blocks;
 
+use App\Http\Middleware\NoStoreResponses;
 use App\Support\Blocks\DataProviders;
 use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Support\Facades\Route;
+use Inertia\Middleware\EncryptHistory;
 
 /**
  * Monte, pour UN test, le site invité de démonstration : la route `/demo/programme` sur l'hôte des sites du mariage et
@@ -25,5 +27,17 @@ final class DemoSite
             ->domain('{slug}.'.config('hosts.guest_domain'))
             ->where(['slug' => config()->string('hosts.slug_pattern')])
             ->get('/demo/programme', DemoProgrammeController::class);
+    }
+
+    /**
+     * Page `/demo/session` sur la pile réelle du site du mariage (session, garde du foyer, `no-store`, historique chiffré) :
+     * le foyer vient de la session, jamais de la requête.
+     */
+    public static function registerSession(): void
+    {
+        Route::middleware(['wedding.guest', 'web', 'guest.household', NoStoreResponses::class, EncryptHistory::class])
+            ->domain('{slug}.'.config('hosts.guest_domain'))
+            ->where(['slug' => config()->string('hosts.slug_pattern')])
+            ->get('/demo/session', SessionSiteController::class);
     }
 }
