@@ -17,7 +17,8 @@ use Illuminate\Validation\Rule;
  * la route (`can:guests.edit`). Seuls les champs listés sont lus : `wedding_id`, `household_id` ou un champ de santé envoyés
  * par le client sont ignorés. L'identifiant d'un membre est cherché dans le mariage du contexte (`WeddingRule`) ; l'Action
  * vérifie en plus qu'il appartient bien à ce foyer. `seen_ids` (présent à la modification, vide permis) liste les membres affichés
- * par le formulaire : l'Action refuse de retirer quelqu'un d'autre (m160).
+ * par le formulaire. `members.*.group_ids` (24f) : groupes d'un membre créé, contrôlés par `AddPeopleToGroup` (404 si inconnu
+ * ou d'un autre mariage) ; ignorés pour un membre existant. `seen_ids` liste les membres affichés par le formulaire : l'Action refuse de retirer quelqu'un d'autre (m160).
  */
 final class SaveHouseholdRequest extends FormRequest
 {
@@ -50,6 +51,8 @@ final class SaveHouseholdRequest extends FormRequest
             'members.*.kind' => ['required', Rule::enum(PersonKind::class)],
             'members.*.email' => ['nullable', 'email:rfc', 'max:254'],
             'members.*.phone' => ['nullable', 'string', 'regex:'.self::PHONE_PATTERN],
+            'members.*.group_ids' => ['nullable', 'array', 'max:'.SavePersonRequest::MAX_GROUPS],
+            'members.*.group_ids.*' => ['uuid', 'distinct:ignore_case'],
         ];
     }
 
@@ -69,12 +72,14 @@ final class SaveHouseholdRequest extends FormRequest
             'members.*.kind' => 'type',
             'members.*.email' => 'adresse e-mail',
             'members.*.phone' => 'téléphone',
+            'members.*.group_ids' => 'groupes',
+            'members.*.group_ids.*' => 'groupe',
         ];
     }
 
     public function toInput(): HouseholdInput
     {
-        /** @var array{name: string, email?: string|null, phone?: string|null, seen_ids?: list<string>|null, members: array<int, array{id?: string|null, first_name: string, last_name?: string|null, kind: string, email?: string|null, phone?: string|null}>} $data */
+        /** @var array{name: string, email?: string|null, phone?: string|null, seen_ids?: list<string>|null, members: array<int, array{id?: string|null, first_name: string, last_name?: string|null, kind: string, email?: string|null, phone?: string|null, group_ids?: list<string>|null}>} $data */
         $data = $this->validated();
 
         return new HouseholdInput(
@@ -88,6 +93,7 @@ final class SaveHouseholdRequest extends FormRequest
                 $member['kind'] === PersonKind::Child->value ? PersonKind::Child : PersonKind::Adult,
                 $member['email'] ?? null,
                 $member['phone'] ?? null,
+                array_map(strtolower(...), $member['group_ids'] ?? []),
             ), array_values($data['members'])),
             $data['seen_ids'] ?? null,
         );

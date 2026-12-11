@@ -146,6 +146,37 @@ describe('HouseholdPanel', () => {
         expect(router.post.mock.calls[0][1].members).toHaveLength(1);
     });
 
+    it('sends the groups ticked for each new person with the household', async () => {
+        open(null, true, 'household');
+        mount(<HouseholdPanel id={null} />);
+
+        click(
+            await vi.waitFor(() => {
+                const found =
+                    document.querySelector<HTMLElement>('#member-0-group-g2');
+
+                expect(found).not.toBeNull();
+
+                return found!;
+            }),
+        );
+        submit();
+
+        expect(router.post.mock.calls[0][1].members[0].group_ids).toEqual([
+            'g2',
+        ]);
+    });
+
+    it('sends no groups for a saved person (they act at once)', () => {
+        open(martin, true);
+        mount(<HouseholdPanel id={martin.id} />);
+        submit();
+
+        expect(router.put.mock.calls[0][1].members[0]).not.toHaveProperty(
+            'group_ids',
+        );
+    });
+
     it('adds a person, and removes one only when more than one remain', () => {
         open(null, true, 'household');
         mount(<HouseholdPanel id={null} />);
@@ -343,7 +374,7 @@ describe('groups of each person (task 26b)', () => {
         expect(router.post).not.toHaveBeenCalled();
     });
 
-    it('offers no group control for a person not saved yet', () => {
+    it('offers no immediate group control for a person not saved yet', () => {
         open(null, true, 'household');
         mount(<HouseholdPanel id={null} />);
 

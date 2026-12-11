@@ -21,6 +21,7 @@ import {
     personFieldsOf,
     personPayloadOf,
 } from '@/guests/person-form';
+import { NewPersonGroups } from '@/guests/new-person-groups';
 import { PersonGroups } from '@/guests/person-groups';
 import { t } from '@/guests/t';
 import { guests as guestsRoute } from '@/routes/wedding';
@@ -150,7 +151,18 @@ function PersonForm({ person }: { person: Person | null }) {
                         setFields((current) => ({ ...current, ...change }))
                     }
                 />
-                {person !== null && <PersonGroups member={person} />}
+                {person === null ? (
+                    <NewPersonGroups
+                        prefix="person"
+                        value={fields.group_ids}
+                        error={errors.group_ids}
+                        onChange={(group_ids) =>
+                            setFields((current) => ({ ...current, group_ids }))
+                        }
+                    />
+                ) : (
+                    <PersonGroups member={person} />
+                )}
             </fieldset>
 
             <section className="space-y-3" aria-labelledby="person-household">
@@ -251,10 +263,6 @@ function HouseholdChoice({
 function HouseholdLink({ person }: { person: Person }) {
     const { url } = usePage();
 
-    if (person.householdId === null) {
-        return null;
-    }
-
     return (
         <div className="flex flex-wrap items-center justify-between gap-2">
             <p className="text-sm font-medium">{person.householdName}</p>
@@ -266,7 +274,7 @@ function HouseholdLink({ person }: { person: Person }) {
                 preserveScroll
                 preserveState
                 aria-label={t('guests.person.viewHouseholdLabel', {
-                    name: person.householdName ?? '',
+                    name: person.householdName,
                 })}
                 className={buttonVariants({ variant: 'outline', size: 'sm' })}
             >

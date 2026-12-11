@@ -32,6 +32,7 @@ import {
 } from '@/guests/invitation-link';
 import { HouseholdEventsSection } from '@/guests/household-events';
 import { Field, PersonIdentityFields } from '@/guests/person-fields';
+import { NewPersonGroups } from '@/guests/new-person-groups';
 import { PersonGroups } from '@/guests/person-groups';
 import { t } from '@/guests/t';
 import { destroy, store, update } from '@/routes/wedding/households';
@@ -274,7 +275,7 @@ type MemberProps = {
     index: number;
     member: MemberFields;
     errors: Record<string, string>;
-    /** La personne telle qu'enregistrée : absente pour une personne à créer (pas encore de groupes possibles). */
+    /** La personne telle qu'enregistrée : absente pour une personne à créer (ses groupes se choisissent dans le formulaire, 24f). */
     saved?: Household['members'][number];
     canRemove: boolean;
     onChange: (change: Partial<MemberFields>) => void;
@@ -304,7 +305,16 @@ function MemberFieldset({
                 error={error}
                 onChange={onChange}
             />
-            {saved && <PersonGroups member={saved} />}
+            {saved ? (
+                <PersonGroups member={saved} />
+            ) : (
+                <NewPersonGroups
+                    prefix={`member-${index}`}
+                    value={member.group_ids}
+                    error={error('group_ids')}
+                    onChange={(group_ids) => onChange({ group_ids })}
+                />
+            )}
             {canRemove && (
                 <Button
                     type="button"

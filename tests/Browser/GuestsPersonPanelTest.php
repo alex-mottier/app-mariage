@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Domains\Access\Internal\Group;
 use App\Domains\Access\Internal\Membership;
 use App\Domains\Core\Internal\Household;
 use App\Domains\Core\Internal\Person;
@@ -21,6 +22,8 @@ beforeEach(function (): void {
     $martin = Household::factory()->create(['name' => 'Famille Martin']);
     $this->marie = Person::factory()->create(['first_name' => 'Marie', 'last_name' => 'Martin', 'household_id' => $martin->id]);
     $this->martin = $martin;
+    Group::factory()->create(['name' => 'Amis']);
+    Group::factory()->create(['name' => 'Famille']);
     $ab->actAsA();
 
     $this->actingAs($user);
@@ -79,3 +82,29 @@ JS);
 
     expect($box)->toBe(['w' => $box['w'], 'inBar' => true, 'clickable' => true, 'noOverflow' => true]);
 })->with([1024, 1100, 1180, 1280, 1440]);
+
+it('picks the groups of a new guest in the form and finds them on the saved sheet, at 375 px and 1280 px', function (int $width, int $height): void {
+    $page = visit('/w/alpha/guests')->on()->desktop()->resize($width, $height);
+
+    $page->click('[aria-label="Ajouter un invité"]')->assertSee('Nouvel invité')->wait(0.8);
+    $page->assertSee('Appliqués avec la personne')->type('#person-first', 'Léa')->type('#person-last', 'Roux');
+    $page->click('li:first-child > label[for^="person-group-"]')->screenshot(false, '24f-ajout-invite-'.$width);
+    $page->click('[form="person-form"]')->assertSee('Léa Roux')->wait(0.8);
+
+    expect($page->script("() => new URL(location.href).searchParams.get('panel')"))->toStartWith('person:')
+        ->and($page->script("() => document.querySelectorAll('[aria-label^=\"Retirer Léa Roux du groupe\"]').length"))->toBe(1)
+        ->and($page->script('() => document.documentElement.scrollWidth <= window.innerWidth'))->toBeTrue();
+    $page->assertNoJavaScriptErrors();
+})->with([[375, 812], [1280, 800]]);
+
+it('picks the groups of each person of a new household in the form', function (int $width, int $height): void {
+    $page = visit('/w/alpha/guests?panel=household')->on()->desktop()->resize($width, $height);
+
+    $page->assertSee('Contact du foyer')->wait(0.8);
+    $page->type('#household-name', 'Famille Roux')->type('#member-0-first', 'Léa');
+    $page->click('li:first-child > label[for^="member-0-group-"]')->screenshot(false, '24f-creation-foyer-'.$width);
+    $page->click('[form="household-form"]')->assertSee('Famille Roux')->wait(0.8);
+
+    expect($page->script("() => document.querySelectorAll('[aria-label^=\"Retirer Léa du groupe\"]').length"))->toBe(1);
+    $page->assertNoJavaScriptErrors();
+})->with([[375, 812], [1280, 800]]);

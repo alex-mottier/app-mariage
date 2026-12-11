@@ -83,10 +83,16 @@ final class GroupController extends Controller
 
     private function refusal(GrantRefused $refused): ValidationException
     {
-        return ValidationException::withMessages(['group' => match ($refused->rule()) {
+        return ValidationException::withMessages(['group' => self::refusalMessage($refused)]);
+    }
+
+    /** Message d'un refus de groupe, partagé avec les écrans qui posent des groupes à la création (24f). */
+    public static function refusalMessage(GrantRefused $refused): string
+    {
+        return match ($refused->rule()) {
             'own_rights' => __('guests.group.own_rights'),
             'not_held' => __('guests.group.not_held'),
             default => __('guests.group.not_allowed'),
-        }]);
+        };
     }
 }

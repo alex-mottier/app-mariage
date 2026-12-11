@@ -4,11 +4,13 @@ declare(strict_types=1);
 
 namespace App\Domains\Guests\Public\Actions;
 
+use App\Domains\Access\Public\Exceptions\GrantRefused;
 use App\Domains\Access\Public\Queries\ListAccountLinkedPeople;
 use App\Domains\Compliance\Public\Actions\RecordAuditEvent;
 use App\Domains\Compliance\Public\AuditAction;
 use App\Domains\Core\Internal\Household;
 use App\Domains\Core\Internal\Person;
+use App\Domains\Guests\Internal\GroupsOnCreate;
 use App\Domains\Guests\Public\Data\HouseholdInput;
 use App\Domains\Guests\Public\Exceptions\GuestLimitReached;
 use App\Domains\Guests\Public\Exceptions\HouseholdChanged;
@@ -33,7 +35,11 @@ use Illuminate\Database\Eloquent\ModelNotFoundException;
  * garde que `DeleteHousehold`). Le refus (`HouseholdUpdateRefused`, règle seulement) est journalisé après l'annulation
  * de la transaction (m45).
  *
+ * Les groupes demandés pour un **nouveau** membre (`groupIds`, 24f) sont posés dans la même transaction par `AddPeopleToGroup` :
+ * un groupe refusé ou inconnu annule toute la modification. Ceux d'un membre existant sont ignorés (ses groupes se gèrent à part).
+ *
  * @throws ModelNotFoundException
+ * @throws GrantRefused
  * @throws GuestLimitReached
  * @throws HouseholdUpdateRefused
  * @throws HouseholdChanged
@@ -45,12 +51,17 @@ final readonly class UpdateHousehold
         private CountRemainingGuestSlots $remaining,
         private ListAccountLinkedPeople $linked,
         private RecordAuditEvent $audit,
+        private GroupsOnCreate $groups,
     ) {}
 
     public function __invoke(User $actor, string $householdId, HouseholdInput $input): void
     {
         try {
-            ($this->serialized)(CountRemainingGuestSlots::LOCK, fn () => $this->update($householdId, $input));
+            ($this->serialized)(CountRemainingGuestSlots::LOCK, fn () => $this->update($actor, $householdId, $input));
+        } catch (GrantRefused $refused) {
+            $this->groups->refused($actor, $refused);
+
+            throw $refused;
         } catch (HouseholdUpdateRefused $refused) {
             ($this->audit)(AuditAction::HouseholdUpdateRefused, $actor, meta: ['rule' => 'linked_account']);
 
@@ -58,7 +69,7 @@ final readonly class UpdateHousehold
         }
     }
 
-    private function update(string $householdId, HouseholdInput $input): void
+    private function update(User $actor, string $householdId, HouseholdInput $input): void
     {
         $household = Household::query()->findOrFail($householdId);
         $current = $household->people()->get()->keyBy('id');
@@ -106,6 +117,8 @@ final readonly class UpdateHousehold
             }
         }
 
+        $groupIds = [];
+
         foreach ($input->members as $member) {
             $person = $member->id === null ? new Person : $current->get($member->id);
 
@@ -122,6 +135,14 @@ final readonly class UpdateHousehold
             ]);
             $person->household_id = $household->id;
             $person->save();
+
+            if ($member->id === null && $member->groupIds !== []) {
+                $groupIds[$person->id] = $member->groupIds;
+            }
+        }
+
+        if ($groupIds !== []) {
+            ($this->groups)($actor, $groupIds);
         }
     }
 }

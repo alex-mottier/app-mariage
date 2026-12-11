@@ -98,6 +98,7 @@ class DatabaseSeeder extends Seeder
             ['Dîner', 'Lina Dubois', false],
         ], ['Famille Dubois']);
 
+        $this->guestWithGroupOnCreate($demo, $user);
         $this->rsvp($demo, '2027-05-01', 'Famille Rochat');
     }
 
@@ -225,6 +226,24 @@ class DatabaseSeeder extends Seeder
             }
 
             app(CreatePerson::class)($user, new PersonInput(firstName: 'Anouk', lastName: 'Zeller', kind: PersonKind::Adult, email: null, phone: null));
+        });
+    }
+
+    /**
+     * Camille Rey, une invitée du mariage `demo` créée avec ses groupes d'un coup (tâche 24f : la création et l'ajout aux
+     * groupes passent par `CreatePerson` et `AddPeopleToGroup`, dans la même transaction). Les groupes viennent de `agenda`.
+     * Idempotent : une Camille déjà là, ou un groupe absent, laisse la base telle quelle.
+     */
+    private function guestWithGroupOnCreate(Wedding $wedding, User $user): void
+    {
+        app(WeddingContext::class)->run($wedding, function () use ($user): void {
+            $groupIds = array_values(array_filter([$this->groupId('Amis'), $this->groupId('Collègues')]));
+
+            if ($groupIds === [] || Person::query()->where('first_name', 'Camille')->where('last_name', 'Rey')->exists()) {
+                return;
+            }
+
+            app(CreatePerson::class)($user, new PersonInput(firstName: 'Camille', lastName: 'Rey', kind: PersonKind::Adult, email: null, phone: null, groupIds: $groupIds));
         });
     }
 

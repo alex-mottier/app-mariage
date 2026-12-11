@@ -22,6 +22,7 @@ describe('person form', () => {
             kind: 'adult',
             email: '',
             phone: '',
+            group_ids: [],
         });
     });
 
@@ -33,6 +34,7 @@ describe('person form', () => {
             kind: 'child',
             email: 'marie@example.test',
             phone: '',
+            group_ids: [],
         });
     });
 
@@ -49,10 +51,26 @@ describe('person form', () => {
             kind: 'adult',
             email: null,
             phone: null,
+            group_ids: [],
         });
         expect(personPayloadOf(fields, 'h1')).toMatchObject({
             household_id: 'h1',
         });
+    });
+
+    it('sends the chosen groups for a new person only', () => {
+        expect(
+            personPayloadOf(
+                { ...blankPerson(), group_ids: ['g1', 'g2'] },
+                null,
+            ),
+        ).toMatchObject({ group_ids: ['g1', 'g2'] });
+        expect(
+            personPayloadOf(
+                { ...personFieldsOf(marie), group_ids: ['g1'] },
+                null,
+            ),
+        ).not.toHaveProperty('group_ids');
     });
 
     it('never sends the person identifier, the wedding or health data', () => {

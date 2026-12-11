@@ -101,7 +101,7 @@ it('seeds a few fictitious guests in each demo wedding, without touching existin
         fn (): int => Person::query()->count(),
     );
 
-    expect($count('demo'))->toBe(9)->and($count('autre'))->toBe(4);
+    expect($count('demo'))->toBe(10)->and($count('autre'))->toBe(4);
 });
 
 it('seeds groups, events, invitations, exceptions and invitation links per wedding, idempotently', function (): void {
@@ -130,7 +130,7 @@ it('seeds groups, events, invitations, exceptions and invitation links per weddi
     $this->seed(DatabaseSeeder::class);
 
     expect($counts())->toBe($first)
-        ->and($first['demo'])->toBe(['groups' => 4, 'memberships' => 9, 'events' => 4, 'invitations' => 12, 'exceptions' => 2, 'links' => 3])
+        ->and($first['demo'])->toBe(['groups' => 4, 'memberships' => 11, 'events' => 4, 'invitations' => 12, 'exceptions' => 2, 'links' => 3])
         ->and($first['autre'])->toBe(['groups' => 2, 'memberships' => 4, 'events' => 2, 'invitations' => 3, 'exceptions' => 1, 'links' => 1]);
 });
 

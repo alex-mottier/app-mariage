@@ -9,6 +9,7 @@ use App\Domains\Access\Public\Permission;
 use App\Domains\Access\Public\Queries\ResolvePermissions;
 use App\Domains\Core\Internal\Household;
 use App\Domains\Core\Internal\Person;
+use App\Domains\Guests\Internal\GroupsOnCreate;
 use App\Domains\Guests\Internal\HouseholdName;
 use App\Domains\Guests\Public\Data\PersonInput;
 use App\Domains\Guests\Public\Exceptions\GuestLimitReached;
@@ -24,7 +25,8 @@ use Illuminate\Database\Eloquent\ModelNotFoundException;
  * la personne y est rattachée. Un foyer inconnu, supprimé ou d'un autre mariage lève `ModelNotFoundException` (404, aucun
  * oracle d'existence, S5) ; `wedding_id` vient du contexte, jamais de la demande. Le plafond de personnes du mariage (m58)
  * et celui du foyer sont contrôlés sous le verrou du mariage (m60), sans rien écrire en cas de refus. Renvoie l'identifiant
- * de la personne.
+ * de la personne. Les groupes demandés (`groupIds`) sont posés dans la même transaction par `AddPeopleToGroup` (24f) : un groupe
+ * refusé (`GrantRefused`, S9) ou inconnu (`ModelNotFoundException`) annule aussi la personne et son foyer neuf.
  *
  * @throws GrantRefused
  * @throws ModelNotFoundException
@@ -33,7 +35,7 @@ use Illuminate\Database\Eloquent\ModelNotFoundException;
  */
 final readonly class CreatePerson
 {
-    public function __construct(private SerializedPerWedding $serialized, private CountRemainingGuestSlots $remaining, private ResolvePermissions $permissions) {}
+    public function __construct(private SerializedPerWedding $serialized, private CountRemainingGuestSlots $remaining, private ResolvePermissions $permissions, private GroupsOnCreate $groups) {}
 
     public function __invoke(User $actor, PersonInput $input): string
     {
@@ -41,7 +43,20 @@ final readonly class CreatePerson
             throw GrantRefused::notAllowed();
         }
 
-        return ($this->serialized)(CountRemainingGuestSlots::LOCK, function () use ($input): string {
+        try {
+            return $this->create($actor, $input);
+        } catch (GrantRefused $refused) {
+            if ($input->groupIds !== []) {
+                $this->groups->refused($actor, $refused);
+            }
+
+            throw $refused;
+        }
+    }
+
+    private function create(User $actor, PersonInput $input): string
+    {
+        return ($this->serialized)(CountRemainingGuestSlots::LOCK, function () use ($actor, $input): string {
             $household = $input->householdId === null ? null : Household::query()->findOrFail($input->householdId);
 
             if ($household instanceof Household && $household->people()->count() >= config()->integer('guests.max_household_members', 20)) {
@@ -68,6 +83,10 @@ final readonly class CreatePerson
             ]);
             $person->household_id = $household->id;
             $person->save();
+
+            if ($input->groupIds !== []) {
+                ($this->groups)($actor, [$person->id => $input->groupIds]);
+            }
 
             return $person->id;
         });
