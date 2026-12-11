@@ -48,7 +48,6 @@ final readonly class ListGuests
             $view === GuestListView::People ? $this->personRows($people, $memberships) : [],
             $view === GuestListView::Households ? $this->householdRows($people, $households, $householdId, $memberships) : [],
             Person::query()->count(),
-            Person::query()->whereNull('household_id')->count(),
             array_values($households->map(fn (Household $household): GuestFilterOptionData => new GuestFilterOptionData($household->id, $household->name))->all()),
             array_map(fn ($group): GuestFilterOptionData => new GuestFilterOptionData($group->id, $group->name), $memberships->groups),
         );

@@ -104,11 +104,11 @@ describe('PersonPanel', () => {
         expect(document.querySelector('#person-attach')).toBeNull();
     });
 
-    it('says so for a person without household, with no link', () => {
+    it('shows no household block for a person without household', () => {
         open({ ...marie, householdId: null, householdName: null });
         mount(<PersonPanel id={marie.id} />);
 
-        expect(document.body.textContent).toContain('n’a pas de foyer');
+        expect(document.body.textContent).not.toContain('foyer');
         expect(document.querySelector('a')).toBeNull();
     });
 

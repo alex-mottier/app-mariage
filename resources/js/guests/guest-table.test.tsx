@@ -66,6 +66,7 @@ describe('guest list on a phone (stacked rows)', () => {
 
         const list = document.querySelector('[data-test="guest-list"]')!;
 
+        expect(list.textContent).not.toContain('—');
         expect(list.querySelectorAll('a')).toHaveLength(1);
         expect(list.querySelector('a')?.getAttribute('href')).toContain(
             'panel=person%3Ap1',

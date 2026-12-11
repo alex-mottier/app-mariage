@@ -67,8 +67,7 @@ describe('query', function (): void {
         expect($list->view)->toBe(GuestListView::People)
             ->and(array_map(fn ($row) => $row->name, $list->people))->toBe(['Hugo Bernard', 'Marie Martin', 'Paul Martin', 'Zoé Martin', 'Anouk Zeller'])
             ->and($list->households)->toBe([])
-            ->and($list->total)->toBe(5)
-            ->and($list->withoutHousehold)->toBe(1);
+            ->and($list->total)->toBe(5);
 
         $marie = $list->people[1];
 
@@ -284,7 +283,7 @@ describe('route', function (): void {
     it('sends only whitelisted keys to the browser, never a contact or a health field (S8, S12)', function (): void {
         $props = guestsProps($this->user, 'alpha');
 
-        expect(array_keys($props))->toBe(['view', 'householdFilter', 'groupFilter', 'people', 'households', 'total', 'withoutHousehold', 'householdOptions', 'groupOptions'])
+        expect(array_keys($props))->toBe(['view', 'householdFilter', 'groupFilter', 'people', 'households', 'total', 'householdOptions', 'groupOptions'])
             ->and(array_keys($props['people'][0]))->toBe(['id', 'name', 'kind', 'householdId', 'householdName', 'groups', 'response']);
     });
 

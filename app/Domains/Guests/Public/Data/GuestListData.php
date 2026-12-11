@@ -9,7 +9,7 @@ use Spatie\TypeScriptTransformer\Attributes\TypeScript;
 
 /**
  * La liste des invités du mariage du contexte (S5, S8 : DTO, liste blanche). Une seule des deux listes est remplie, selon
- * la vue ; `total` compte les personnes du mariage (hors filtres), `withoutHousehold` celles qui n'ont pas de foyer.
+ * la vue ; `total` compte les personnes du mariage (hors filtres).
  */
 #[TypeScript]
 final class GuestListData extends Data
@@ -27,7 +27,6 @@ final class GuestListData extends Data
         public array $people,
         public array $households,
         public int $total,
-        public int $withoutHousehold,
         public array $householdOptions,
         public array $groupOptions,
     ) {}
