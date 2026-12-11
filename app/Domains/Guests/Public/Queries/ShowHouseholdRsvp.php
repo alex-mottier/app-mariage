@@ -1,0 +1,83 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Domains\Guests\Public\Queries;
+
+use App\Domains\Core\Internal\Person;
+use App\Domains\Core\Public\Data\EventData;
+use App\Domains\Core\Public\PersonKind;
+use App\Domains\Guests\Internal\Attendance;
+use App\Domains\Guests\Internal\RsvpDeadline;
+use App\Domains\Guests\Public\Data\AttendanceStatus;
+use App\Domains\Guests\Public\Data\HouseholdRsvpData;
+use App\Domains\Guests\Public\Data\RsvpEventAnswerData;
+use App\Domains\Guests\Public\Data\RsvpPersonData;
+
+/**
+ * Query : ce que le foyer de la session peut répondre, et ce qu'il a déjà répondu (tâche 32a ; lue par l'écran de la 32b). L'appelant
+ * donne le foyer de la session, jamais un identifiant de la requête. Un événement n'y figure que s'il est invité à au moins une
+ * personne du foyer, non supprimé et ouvert aux réponses (m85, m102) : c'est la même règle que celle de `SubmitRsvp`. Foyer inconnu,
+ * supprimé ou d'un autre mariage : `null` (S5). Renvoie un DTO sans santé ni coordonnées (S8, S12).
+ */
+final readonly class ShowHouseholdRsvp
+{
+    public function __construct(private InvitedEvents $invited, private RsvpDeadline $deadline) {}
+
+    public function __invoke(string $householdId): ?HouseholdRsvpData
+    {
+        $invited = ($this->invited)($householdId);
+
+        if ($invited === null) {
+            return null;
+        }
+
+        /** @var array<string, EventData> $open */
+        $open = [];
+
+        foreach ($invited->events as $event) {
+            if ($event->rsvpEnabled) {
+                $open[$event->id] = $event;
+            }
+        }
+
+        $personIds = array_keys($invited->eventIdsByPerson);
+        /** @var array<string, AttendanceStatus> $statuses */
+        $statuses = [];
+
+        if ($personIds !== [] && $open !== []) {
+            foreach (Attendance::query()->whereIn('person_id', $personIds)->whereIn('event_id', array_keys($open))->get() as $attendance) {
+                $statuses[$attendance->person_id.'|'.$attendance->event_id] = $attendance->status;
+            }
+        }
+
+        $people = Person::query()->whereIn('id', $personIds)->orderBy('id')->get();
+        $ordered = $people->filter(fn (Person $person): bool => $person->kind === PersonKind::Adult)
+            ->concat($people->filter(fn (Person $person): bool => $person->kind !== PersonKind::Adult));
+
+        $rows = [];
+        $used = [];
+
+        foreach ($ordered as $person) {
+            $answers = [];
+
+            foreach ($invited->eventIdsByPerson[$person->id] ?? [] as $eventId) {
+                if (isset($open[$eventId])) {
+                    $answers[] = new RsvpEventAnswerData($eventId, $statuses[$person->id.'|'.$eventId] ?? null);
+                    $used[$eventId] = true;
+                }
+            }
+
+            if ($answers !== []) {
+                $rows[] = new RsvpPersonData($person->id, trim($person->first_name), $person->kind !== PersonKind::Adult, $answers);
+            }
+        }
+
+        return new HouseholdRsvpData(
+            $this->deadline->day(),
+            $this->deadline->isOpen(),
+            array_values(array_filter($open, fn (EventData $event): bool => isset($used[$event->id]))),
+            $rows,
+        );
+    }
+}

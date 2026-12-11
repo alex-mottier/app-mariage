@@ -26,6 +26,7 @@ enum AuditAction: string
     case InvitationLinkRevealed = 'invitation_link.revealed';
     case QrPdfRequested = 'qr_pdf.requested';
     case QrPdfDownloaded = 'qr_pdf.downloaded';
+    case EventDeleted = 'event.deleted';
 
     /**
      * Liste blanche des clés de `meta` de l'action (S12) : clé => type. Type = `'uuid'`, `'int'`, `'bool'`, le nom d'une
@@ -50,6 +51,8 @@ enum AuditAction: string
             // Le PDF porte les liens de tous les foyers : l'export est le sujet, seul le nombre de foyers est noté, jamais un lien.
             self::QrPdfRequested => ['households' => 'int'],
             self::QrPdfDownloaded => [],
+            // Un événement supprimé alors que des invités y avaient répondu (m85) : seul le nombre de réponses perdues est noté.
+            self::EventDeleted => ['responses' => 'int'],
         };
     }
 
