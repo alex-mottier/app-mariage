@@ -106,6 +106,7 @@ const DIRECT_ACCESS_ALLOWLIST = [
     'app/Providers/FortifyServiceProvider.php',
     'app/Providers/GuestSiteRateLimitServiceProvider.php',
     'app/Providers/GuestWriteRateLimitServiceProvider.php',
+    'app/Providers/TeamWriteRateLimitServiceProvider.php',
 ];
 
 it('has no direct cache, storage or rate limiter access in app/, outside the explicit allowlist', function (): void {

@@ -55,6 +55,7 @@ class DatabaseSeeder extends Seeder
         }
 
         $this->guests($demo);
+        $this->coOrganizer($demo);
         $this->guests($autre, [
             'Famille Dubois' => [['Élise', 'Dubois', PersonKind::Adult], ['Karim', 'Dubois', PersonKind::Adult], ['Lina', 'Dubois', PersonKind::Child]],
             'Thomas Blanc' => [['Thomas', 'Blanc', PersonKind::Adult]],
@@ -155,6 +156,21 @@ class DatabaseSeeder extends Seeder
                 }
             }
         });
+    }
+
+    /**
+     * Un co-organisateur du mariage `demo` (`coorganisateur@example.com`, mot de passe de la fabrique), sans `team.manage` :
+     * il ne peut ni accorder ni retirer de droits (tâche 55a).
+     * Idempotent (l'appartenance existante est conservée).
+     */
+    private function coOrganizer(Wedding $wedding): void
+    {
+        $user = User::query()->firstOrCreate(
+            ['email' => 'coorganisateur@example.com'],
+            User::factory()->make(['name' => 'Co-organisateur Démo', 'email' => 'coorganisateur@example.com'])->getAttributes(),
+        );
+
+        app(EnsureMembership::class)($wedding, $user, MembershipPreset::CoOrganizer);
     }
 
     /**

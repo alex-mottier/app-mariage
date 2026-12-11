@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Controllers;
 
 use App\Domains\Access\Public\Actions\AddPeopleToGroup;
-use App\Domains\Access\Public\Actions\CreateGroup;
+use App\Domains\Access\Public\Actions\CreateGroupWithPeople;
 use App\Domains\Access\Public\Actions\RemovePersonFromGroup;
 use App\Domains\Access\Public\Exceptions\GrantRefused;
 use App\Domains\Access\Public\Exceptions\GroupRefused;
@@ -27,17 +27,17 @@ use Illuminate\Validation\ValidationException;
  */
 final class GroupController extends Controller
 {
-    public function store(NewGroupRequest $request, Wedding $wedding, CreateGroup $create, AddPeopleToGroup $add): RedirectResponse
+    public function store(NewGroupRequest $request, Wedding $wedding, CreateGroupWithPeople $create): RedirectResponse
     {
-        $actor = $this->actor($request);
-
         try {
-            $groupId = $create($actor, $request->groupName());
+            $create($this->actor($request), $request->groupName(), $request->personIds());
         } catch (GroupRefused $refused) {
             throw ValidationException::withMessages(['name' => $refused->isNameTaken() ? __('guests.group.name_taken') : __('guests.group.limit_reached', ['max' => (string) config()->integer('guests.max_groups', 50)])]);
+        } catch (GrantRefused $refused) {
+            throw $this->refusal($refused);
         }
 
-        return $this->addTo($wedding, $add, $actor, $groupId, $request->personIds());
+        return $this->toList($wedding);
     }
 
     public function addPeople(GroupPeopleRequest $request, Wedding $wedding, string $group, AddPeopleToGroup $add): RedirectResponse

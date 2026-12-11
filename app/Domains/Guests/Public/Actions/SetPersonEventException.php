@@ -4,10 +4,13 @@ declare(strict_types=1);
 
 namespace App\Domains\Guests\Public\Actions;
 
+use App\Domains\Access\Public\Queries\ListGroupsOfPeople;
 use App\Domains\Core\Internal\Event;
 use App\Domains\Core\Internal\Person;
 use App\Domains\Core\Public\Queries\FindEventId;
+use App\Domains\Guests\Internal\EventGroupInvitation;
 use App\Domains\Guests\Internal\EventPersonException;
+use App\Domains\Guests\Public\Exceptions\RedundantEventException;
 use App\Support\Tenancy\SerializedPerWedding;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Support\Str;
@@ -22,7 +25,7 @@ use Illuminate\Support\Str;
  */
 final readonly class SetPersonEventException
 {
-    public function __construct(private SerializedPerWedding $serialized, private FindEventId $events) {}
+    public function __construct(private SerializedPerWedding $serialized, private FindEventId $events, private ListGroupsOfPeople $groups) {}
 
     public function __invoke(string $eventId, string $personId, bool $invited): void
     {
@@ -30,12 +33,24 @@ final readonly class SetPersonEventException
         $personId = self::personId($personId);
 
         ($this->serialized)('event-invitations', function () use ($eventId, $personId, $invited): void {
+            if ($invited === $this->invitedByGroups($eventId, $personId)) {
+                throw RedundantEventException::sameAsGroups();
+            }
+
             $exception = EventPersonException::query()->where('event_id', $eventId)->where('person_id', $personId)->first() ?? new EventPersonException;
             $exception->event_id = $eventId;
             $exception->person_id = $personId;
             $exception->invited = $invited;
             $exception->save();
         });
+    }
+
+    /** La personne est-elle invitée à l'événement par l'un de ses groupes ? */
+    private function invitedByGroups(string $eventId, string $personId): bool
+    {
+        $groupIds = ($this->groups)([$personId])[$personId] ?? [];
+
+        return $groupIds !== [] && EventGroupInvitation::query()->where('event_id', $eventId)->whereIn('group_id', $groupIds)->exists();
     }
 
     /**
