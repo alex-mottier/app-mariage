@@ -32,7 +32,7 @@ venue: string | null,
 }
 namespace Compliance {
 namespace Public {
-export type AuditAction = 'grant.added' | 'grant.removed' | 'grant.refused' | 'group.member_added' | 'group.member_refused' | 'group.member_removed' | 'household.deleted' | 'invitation_link.created' | 'invitation_link.regenerated' | 'invitation_link.revoked' | 'invitation_link.revealed' | 'qr_pdf.requested' | 'qr_pdf.downloaded';
+export type AuditAction = 'grant.added' | 'grant.removed' | 'grant.refused' | 'group.member_added' | 'group.member_refused' | 'group.member_removed' | 'household.deleted' | 'household.delete_refused' | 'household.update_refused' | 'invitation_link.created' | 'invitation_link.regenerated' | 'invitation_link.revoked' | 'invitation_link.revealed' | 'qr_pdf.requested' | 'qr_pdf.downloaded' | 'event.deleted';
 namespace Data {
 export type AuditEventData = {
 readonly id: string,
@@ -91,6 +91,7 @@ namespace Guests {
 namespace Public {
 namespace Data {
 export type AccessKind = 'opened' | 'preview' | 'answered';
+export type AttendanceStatus = 'yes' | 'no';
 export type ColumnMapping = {
 firstName: number | null,
 lastName: number | null,
@@ -187,6 +188,12 @@ email: string | null,
 phone: string | null,
 groups: App.Domains.Access.Public.Data.GroupData[],
 };
+export type HouseholdRsvpData = {
+deadline: string | null,
+open: boolean,
+events: App.Domains.Core.Public.Data.EventData[],
+people: App.Domains.Guests.Public.Data.RsvpPersonData[],
+};
 export type InvitedEventsData = {
 events: App.Domains.Core.Public.Data.EventData[],
 eventIdsByPerson: Record<string, string[]>,
@@ -212,6 +219,17 @@ personId: string,
 eventId: string,
 invited: boolean,
 };
+export type RsvpEventAnswerData = {
+eventId: string,
+status: App.Domains.Guests.Public.Data.AttendanceStatus | null,
+};
+export type RsvpPersonData = {
+id: string,
+firstName: string,
+isChild: boolean,
+answers: App.Domains.Guests.Public.Data.RsvpEventAnswerData[],
+};
+export type RsvpRefusal = 'closed' | 'refused';
 }
 }
 }
@@ -245,6 +263,19 @@ type: string,
 props: Record<string, any>,
 data: Record<string, any> | null,
 columns: App.Http.Data.GuestBlockData[][] | null,
+};
+export type GuestHomeRoutesData = {
+forget: string,
+rsvp: string,
+};
+export type GuestRsvpRoutesData = {
+submit: string,
+forget: string,
+home: string,
+};
+export type GuestRsvpStatusData = {
+open: boolean,
+answered: boolean,
 };
 export type GuestWeddingData = {
 partnerOne: string | null,

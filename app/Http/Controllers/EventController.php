@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers;
 
+use App\Domains\Compliance\Public\Actions\RecordAuditEvent;
+use App\Domains\Compliance\Public\AuditAction;
 use App\Domains\Core\Internal\Wedding;
 use App\Domains\Core\Public\Actions\CreateEvent;
 use App\Domains\Core\Public\Actions\CreateEvents;
@@ -13,6 +15,7 @@ use App\Domains\Core\Public\Exceptions\EventLimitReached;
 use App\Domains\Core\Public\Queries\CountRemainingEventSlots;
 use App\Domains\Core\Public\Queries\ListEvents;
 use App\Domains\Core\Public\Queries\ShowEvent;
+use App\Domains\Guests\Public\Queries\CountEventResponses;
 use App\Domains\Guests\Public\Queries\ShowEventInvitations;
 use App\Http\Requests\NewEventsRequest;
 use App\Http\Requests\SaveEventRequest;
@@ -73,9 +76,15 @@ final class EventController extends Controller
         return $this->toPanel($wedding, $event);
     }
 
-    public function destroy(Wedding $wedding, string $event, DeleteEvent $delete): RedirectResponse
+    public function destroy(Request $request, Wedding $wedding, string $event, DeleteEvent $delete, CountEventResponses $responses, RecordAuditEvent $audit): RedirectResponse
     {
+        $answered = $responses($event);
         $delete($event);
+
+        // m85 : `Core` ne peut appeler ni `Guests` ni `Compliance`, c'est donc ici qu'une suppression d'événement déjà répondu est journalisée.
+        if ($answered > 0) {
+            $audit(AuditAction::EventDeleted, $request->user(), meta: ['responses' => $answered]);
+        }
 
         return to_route('wedding.events', ['wedding' => $wedding], 303);
     }

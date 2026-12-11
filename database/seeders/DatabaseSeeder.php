@@ -19,6 +19,10 @@ use App\Domains\Core\Public\PersonKind;
 use App\Domains\Core\Public\Queries\ListEvents;
 use App\Domains\Guests\Public\Actions\InviteGroupToEvent;
 use App\Domains\Guests\Public\Actions\SetPersonEventException;
+use App\Domains\Guests\Public\Actions\SetRsvpDeadline;
+use App\Domains\Guests\Public\Actions\SubmitRsvp;
+use App\Domains\Guests\Public\Data\RsvpAnswerInput;
+use App\Domains\Guests\Public\Queries\ShowHouseholdRsvp;
 use App\Models\User;
 use App\Support\Tenancy\WeddingContext;
 use Illuminate\Database\Seeder;
@@ -51,6 +55,7 @@ class DatabaseSeeder extends Seeder
         }
 
         $this->guests($demo);
+        $this->coOrganizer($demo);
         $this->guests($autre, [
             'Famille Dubois' => [['Élise', 'Dubois', PersonKind::Adult], ['Karim', 'Dubois', PersonKind::Adult], ['Lina', 'Dubois', PersonKind::Child]],
             'Thomas Blanc' => [['Thomas', 'Blanc', PersonKind::Adult]],
@@ -89,6 +94,8 @@ class DatabaseSeeder extends Seeder
         ], [
             ['Dîner', 'Lina Dubois', false],
         ], ['Famille Dubois']);
+
+        $this->rsvp($demo, '2027-05-01', 'Famille Rochat');
     }
 
     /**
@@ -147,6 +154,58 @@ class DatabaseSeeder extends Seeder
                 if ($household !== null) {
                     app(IssueInvitationLink::class)($user, $household->id);
                 }
+            }
+        });
+    }
+
+    /**
+     * Un co-organisateur du mariage `demo` (`coorganisateur@example.com`, mot de passe de la fabrique), sans `team.manage` :
+     * il ne peut ni accorder ni retirer de droits (tâche 55a).
+     * Idempotent (l'appartenance existante est conservée).
+     */
+    private function coOrganizer(Wedding $wedding): void
+    {
+        $user = User::query()->firstOrCreate(
+            ['email' => 'coorganisateur@example.com'],
+            User::factory()->make(['name' => 'Co-organisateur Démo', 'email' => 'coorganisateur@example.com'])->getAttributes(),
+        );
+
+        app(EnsureMembership::class)($wedding, $user, MembershipPreset::CoOrganizer);
+    }
+
+    /**
+     * Date limite de réponse et quelques réponses du mariage de démo (tâche 32a), par les Actions publiques. Idempotent : la date
+     * n'est posée que si elle manque, un foyer qui a déjà répondu n'est pas retouché, et rien n'est écrit une fois la date passée.
+     * Le foyer répond oui à tout, sauf l'enfant qui dit non à son dernier événement ; les autres foyers n'ont pas encore répondu.
+     */
+    private function rsvp(Wedding $wedding, string $deadline, string $householdName): void
+    {
+        app(WeddingContext::class)->run($wedding, function () use ($wedding, $deadline, $householdName): void {
+            if ($wedding->rsvp_deadline === null) {
+                app(SetRsvpDeadline::class)($deadline);
+            }
+
+            $household = Household::query()->where('name', $householdName)->first();
+            $form = $household === null ? null : app(ShowHouseholdRsvp::class)($household->id);
+
+            if ($household === null || $form === null || ! $form->open) {
+                return;
+            }
+
+            $answers = [];
+
+            foreach ($form->people as $person) {
+                foreach ($person->answers as $index => $answer) {
+                    if ($answer->status !== null) {
+                        return;
+                    }
+
+                    $answers[] = new RsvpAnswerInput($person->id, $answer->eventId, ! ($person->isChild && $index === array_key_last($person->answers)));
+                }
+            }
+
+            if ($answers !== []) {
+                app(SubmitRsvp::class)($household->id, $answers);
             }
         });
     }

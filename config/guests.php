@@ -22,9 +22,15 @@ return [
     // refus de droits écrit une ligne d'audit, m45).
     'write_rate_limit' => 60,
 
+    // Octroi et retrait de droits (limiteur `team-write`, m45) : requêtes par minute, par compte et par mariage.
+    'team_write_rate_limit' => 20,
+
     // Journal des accès (m93, tâche 31b) : une « ouverture » (ou un « aperçu ») du même foyer n'écrit qu'une ligne par
     // fenêtre de ce nombre de minutes (0 = une ligne par visite). Une réponse envoyée est toujours notée.
     'access_log_window_minutes' => 30,
+
+    // Date limite de réponse (tâche 32a) : le dernier jour est compris, jusqu'à 23 h 59 à l'heure de ce fuseau (mariages de la phase 1 : Suisse).
+    'rsvp_timezone' => 'Europe/Zurich',
 
     // Import d'un tableur (tâche 25, S15) : taille du fichier (2 Mo), lignes (en-tête compris), colonnes ; XLSX = archive zip,
     // bornée avant lecture (entrées, taille décompressée totale, taux de compression par entrée) ; lignes de problèmes gardées.

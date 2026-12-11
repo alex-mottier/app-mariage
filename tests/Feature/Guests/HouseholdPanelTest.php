@@ -78,7 +78,7 @@ describe('actions', function (): void {
         $id = app(CreateHousehold::class)(inputOf('Famille Martin', 'Marie', 'Paul'));
         [$marie, $paul] = Household::query()->findOrFail($id)->people()->orderBy('first_name')->get()->all();
 
-        app(UpdateHousehold::class)($id, new HouseholdInput('Famille Martin-Bernard', 'new@example.test', null, [
+        app(UpdateHousehold::class)(User::factory()->make(), $id, new HouseholdInput('Famille Martin-Bernard', 'new@example.test', null, [
             new HouseholdMemberInput($marie->id, 'Marie', 'Bernard', PersonKind::Adult, null, null),
             new HouseholdMemberInput(null, 'Zoé', 'Martin', PersonKind::Child, null, null),
         ]));
@@ -98,7 +98,7 @@ describe('actions', function (): void {
         $second = app(CreateHousehold::class)(inputOf('Famille Deux', 'Hugo'));
         $hugo = Household::query()->findOrFail($second)->people()->firstOrFail();
 
-        expect(fn () => app(UpdateHousehold::class)($first, new HouseholdInput('Famille Un', null, null, [
+        expect(fn () => app(UpdateHousehold::class)(User::factory()->make(), $first, new HouseholdInput('Famille Un', null, null, [
             new HouseholdMemberInput($hugo->id, 'Hugo', 'Martin', PersonKind::Adult, null, null),
         ])))->toThrow(ModelNotFoundException::class);
 
@@ -163,7 +163,7 @@ describe('guest limit (m58)', function (): void {
     it('applies the limit to the balance of an update: replacing is fine, growing past it is not', function (): void {
         $id = app(CreateHousehold::class)(inputOf('Famille Martin', 'Marie', 'Paul', 'Zoé', 'Léa'));
 
-        app(UpdateHousehold::class)($id, inputOf('Famille Martin', 'Un', 'Deux', 'Trois', 'Quatre'));
+        app(UpdateHousehold::class)(User::factory()->make(), $id, inputOf('Famille Martin', 'Un', 'Deux', 'Trois', 'Quatre'));
 
         expect(Person::query()->count())->toBe(4);
 
@@ -173,7 +173,7 @@ describe('guest limit (m58)', function (): void {
             new HouseholdMemberInput(null, 'Cinq', 'Martin', PersonKind::Adult, null, null),
         ]);
 
-        expect(fn () => app(UpdateHousehold::class)($id, $grow))->toThrow(GuestLimitReached::class)
+        expect(fn () => app(UpdateHousehold::class)(User::factory()->make(), $id, $grow))->toThrow(GuestLimitReached::class)
             ->and(Person::query()->count())->toBe(4);
     });
 
@@ -207,14 +207,14 @@ describe('isolation A/B on writes (S5)', function (): void {
 
     it('does not update a household of B from A', function (): void {
         $this->ab->assertBlocked(
-            fn () => app(UpdateHousehold::class)($this->householdB->id, new HouseholdInput('Piraté', null, null, [new HouseholdMemberInput(null, 'X', 'Y', PersonKind::Adult, null, null)])),
+            fn () => app(UpdateHousehold::class)(User::factory()->make(), $this->householdB->id, new HouseholdInput('Piraté', null, null, [new HouseholdMemberInput(null, 'X', 'Y', PersonKind::Adult, null, null)])),
             ModelNotFoundException::class,
         );
     });
 
     it('does not move or edit a person of B through a household of A', function (): void {
         $this->ab->assertBlocked(
-            fn () => app(UpdateHousehold::class)($this->householdA->id, new HouseholdInput('A', null, null, [new HouseholdMemberInput($this->personB->id, 'Piraté', 'Piraté', PersonKind::Adult, null, null)])),
+            fn () => app(UpdateHousehold::class)(User::factory()->make(), $this->householdA->id, new HouseholdInput('A', null, null, [new HouseholdMemberInput($this->personB->id, 'Piraté', 'Piraté', PersonKind::Adult, null, null)])),
             ModelNotFoundException::class,
         );
     });

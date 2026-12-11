@@ -151,13 +151,13 @@ export const guests = {
     'guests.link.revoke.confirm': 'Révoquer le lien',
     'guests.qrPdf.title': 'PDF des QR',
     'guests.qrPdf.intro':
-        'Une planche à imprimer avec le QR de chaque foyer : en le scannant, il ouvre son site du mariage. Le PDF reste disponible 48 heures.',
+        'Une planche à imprimer avec le QR de chaque foyer, à glisser dans son faire-part : en le scannant, il ouvre son site du mariage. Les QR restent valables tant que vous ne remplacez pas le lien d’un foyer.',
     'guests.qrPdf.generate': 'Générer le PDF des QR',
     'guests.qrPdf.regenerate': 'Générer à nouveau',
     'guests.qrPdf.preparing':
         'En préparation… Le PDF sera prêt dans un instant.',
     'guests.qrPdf.ready':
-        'Le PDF est prêt : {households}. Disponible jusqu’au {date}.',
+        'Le PDF est prêt : {households}. Téléchargez-le avant le {date} : il sera ensuite effacé de nos serveurs, mais votre copie et ses QR restent valables.',
     'guests.qrPdf.readyHouseholds': '{count} foyers',
     'guests.qrPdf.readyOneHousehold': 'un foyer',
     'guests.qrPdf.download': 'Télécharger le PDF',
@@ -166,7 +166,7 @@ export const guests = {
     'guests.qrPdf.skippedOne':
         'Un foyer n’a pas de lien actif et n’est pas dans le PDF. Créez son lien depuis sa fiche, puis générez à nouveau.',
     'guests.qrPdf.expired':
-        'Le PDF a expiré (il reste disponible 48 heures) : générez-en un nouveau.',
+        'Le fichier a été effacé de nos serveurs (il y reste 48 heures). Générez-le à nouveau : les QR seront identiques, tant que les liens n’ont pas été remplacés.',
     'guests.qrPdf.failed':
         'La préparation du PDF a échoué. Vous pouvez réessayer.',
     'guests.qrPdf.sensitive':

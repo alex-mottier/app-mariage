@@ -8,6 +8,7 @@ use App\Domains\Access\Public\Queries\CanAccessWedding;
 use App\Domains\Access\Public\Queries\ListUserWeddings;
 use App\Domains\Access\Public\Queries\ResolveInvitationToken;
 use App\Domains\Compliance\Internal\AuditEventBuilder;
+use App\Domains\Guests\Internal\RsvpSubmissionBuilder;
 use App\Support\Tenancy\RootQueryBuilder;
 use App\Support\Tenancy\WeddingBelongsToMany;
 use App\Support\Tenancy\WeddingBuilder;
@@ -72,6 +73,7 @@ const BYPASS_ALLOWLIST = [
         'bulk' => 'surcharge les écritures de Wedding pour ne laisser passer que celle d\'une instance',
         'dynamic' => 'nomme les opérations refusées dans ses messages d\'erreur',
     ],
+    'app/Domains/Guests/Internal/RsvpSubmissionBuilder.php' => ['bulk' => 'refuse toute écriture de masse du journal des envois ; seul l\'ajout d\'une instance du modèle passe (drapeau privé), borné au mariage par la requête de base'],
     'app/Support/Tenancy/WeddingTables.php' => [
         'db' => 'importe Connection pour lire le schéma une fois par table',
         'wedding_id' => 'cherche la colonne',
@@ -179,7 +181,7 @@ foreach ([
 
 arch('the wedding scope and the wedding builders are only used by the tenancy support')
     ->expect([WeddingScope::class, WeddingBuilder::class, WeddingQueryBuilder::class, WeddingBelongsToMany::class, WeddingPivotQueryBuilder::class, WeddingTables::class])
-    ->toOnlyBeUsedIn(['App\Support\Tenancy', 'App\Providers', AuditEventBuilder::class]);
+    ->toOnlyBeUsedIn(['App\Support\Tenancy', 'App\Providers', AuditEventBuilder::class, RsvpSubmissionBuilder::class]);
 
 arch('the root query builder is only used by Wedding and by the read-only memberships and invitation links indexes')
     ->expect(RootQueryBuilder::class)

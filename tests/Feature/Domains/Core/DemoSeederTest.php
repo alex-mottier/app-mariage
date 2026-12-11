@@ -4,15 +4,20 @@ declare(strict_types=1);
 
 use App\Domains\Access\Internal\Group;
 use App\Domains\Access\Internal\InvitationLink;
+use App\Domains\Access\Public\Permission;
 use App\Domains\Access\Public\Queries\ListUserWeddings;
+use App\Domains\Access\Public\Queries\ResolvePermissions;
 use App\Domains\Core\Internal\Event;
 use App\Domains\Core\Internal\Household;
 use App\Domains\Core\Internal\Person;
 use App\Domains\Core\Internal\Wedding;
 use App\Domains\Core\Public\Queries\ListEvents;
+use App\Domains\Guests\Internal\Attendance;
 use App\Domains\Guests\Internal\EventGroupInvitation;
 use App\Domains\Guests\Internal\EventPersonException;
+use App\Domains\Guests\Internal\RsvpSubmission;
 use App\Domains\Guests\Public\Queries\InvitedEvents;
+use App\Domains\Guests\Public\Queries\ShowHouseholdRsvp;
 use App\Models\User;
 use App\Support\Tenancy\WeddingContext;
 use Database\Seeders\DatabaseSeeder;
@@ -35,6 +40,19 @@ it('makes test@example.com a member of both demo weddings, so the wedding select
 
     expect(array_map(fn ($wedding) => $wedding->slug, app(ListUserWeddings::class)($user)))->toBe(['autre', 'demo'])
         ->and(app(ListUserWeddings::class)($stranger))->toBe([]);
+});
+
+it('seeds a co-organizer in the demo wedding only, who cannot manage the team, idempotently', function (): void {
+    $this->seed(DatabaseSeeder::class);
+    $this->seed(DatabaseSeeder::class);
+
+    $user = User::query()->where('email', 'coorganisateur@example.com')->firstOrFail();
+    $demo = Wedding::query()->where('slug', 'demo')->firstOrFail();
+    $permissions = app(WeddingContext::class)->run($demo, fn () => app(ResolvePermissions::class)($user));
+
+    expect(array_map(fn ($wedding) => $wedding->slug, app(ListUserWeddings::class)($user)))->toBe(['demo'])
+        ->and($permissions->has(Permission::GuestsEdit))->toBeTrue()
+        ->and($permissions->has(Permission::TeamManage))->toBeFalse();
 });
 
 it('gives the demo weddings couple names, a date and a venue, and fills them on an already seeded database', function (): void {
@@ -133,4 +151,26 @@ it('excludes the demo child from the dinner and adds the colleague to it', funct
     });
 
     expect($invitedByName['Claire'])->toContain($dinnerId)->and($invitedByName['Zoé'])->not->toContain($dinnerId);
+});
+
+it('seeds an RSVP deadline and the answers of one demo household, idempotently, without health data', function (): void {
+    $this->travelTo('2027-01-15 12:00:00');
+    $this->seed(DatabaseSeeder::class);
+    $this->seed(DatabaseSeeder::class);
+
+    $demo = Wedding::query()->where('slug', 'demo')->firstOrFail();
+
+    app(WeddingContext::class)->run($demo, function (): void {
+        $household = Household::query()->where('name', 'Famille Rochat')->firstOrFail();
+        $form = app(ShowHouseholdRsvp::class)($household->id);
+
+        expect($form?->deadline)->toBe('2027-05-01')
+            ->and($form?->open)->toBeTrue()
+            ->and(Attendance::query()->count())->toBeGreaterThan(1)
+            ->and(RsvpSubmission::query()->count())->toBe(1)
+            ->and(Attendance::query()->where('status', 'no')->count())->toBe(1);
+
+        $other = Household::query()->where('name', 'Famille Nguyen')->firstOrFail();
+        expect(collect(app(ShowHouseholdRsvp::class)($other->id)?->people)->flatMap(fn ($person) => $person->answers)->every(fn ($answer) => $answer->status === null))->toBeTrue();
+    });
 });

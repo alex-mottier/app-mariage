@@ -7,9 +7,11 @@ namespace App\Http\Controllers;
 use App\Domains\Core\Internal\Wedding;
 use App\Domains\Guests\Public\Actions\ClearPersonEventException;
 use App\Domains\Guests\Public\Actions\SetPersonEventException;
+use App\Domains\Guests\Public\Exceptions\RedundantEventException;
 use App\Http\Requests\PersonEventExceptionRequest;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\ValidationException;
 
 /**
  * Exceptions par personne dans le panneau d'un foyer (tâche 27c) : inviter une personne à un événement malgré son groupe, ne
@@ -21,7 +23,11 @@ final class PersonEventExceptionController extends Controller
 {
     public function set(PersonEventExceptionRequest $request, Wedding $wedding, string $event, string $person, SetPersonEventException $set): RedirectResponse
     {
-        $set($event, $person, $request->invited());
+        try {
+            $set($event, $person, $request->invited());
+        } catch (RedundantEventException) {
+            throw ValidationException::withMessages(['invited' => __('events.exception_redundant')]);
+        }
 
         return $request->fromPersonPanel() ? $this->toPersonPanel($wedding, $person) : $this->toPanel($wedding, $request->household());
     }

@@ -73,19 +73,32 @@ describe('set and clear an exception', function (): void {
     it('invites a person despite her group, then clears it, in A only', function (): void {
         $url = exceptionUrl('alpha', $this->dinner->id, $this->anna->id);
 
-        $this->actingAs($this->user)->put($url, ['invited' => false, 'household' => $this->household->id])
+        // Le groupe de Anna n'est pas invité au dîner : l'inviter est une vraie exception.
+        $this->actingAs($this->user)->put($url, ['invited' => true, 'household' => $this->household->id])
             ->assertRedirect('https://'.config('hosts.app').'/w/alpha/guests?panel='.rawurlencode('household:'.$this->household->id));
 
-        expect($this->ab->inA(fn () => exceptionRows()))->toContain($this->dinner->id.'|'.$this->anna->id.'|0');
-
-        $this->actingAs($this->user)->put($url, ['invited' => true])->assertRedirect('https://'.config('hosts.app').'/w/alpha/guests');
-        expect($this->ab->inA(fn () => exceptionRows()))->toContain($this->dinner->id.'|'.$this->anna->id.'|1')->not->toContain($this->dinner->id.'|'.$this->anna->id.'|0');
+        expect($this->ab->inA(fn () => exceptionRows()))->toContain($this->dinner->id.'|'.$this->anna->id.'|1');
 
         $this->actingAs($this->user)->delete($url)->assertRedirect();
         $this->actingAs($this->user)->delete($url)->assertRedirect();
 
         expect($this->ab->inA(fn () => exceptionRows()))->toBe($this->baseline)
             ->and($this->ab->inB(fn () => EventPersonException::query()->count()))->toBe(1);
+    });
+
+    it('refuses an exception identical to what the groups of the person give, and writes nothing', function (): void {
+        $url = exceptionUrl('alpha', $this->dinner->id, $this->anna->id);
+
+        // Le groupe n'invite pas au dîner : « pas invitée » ne change rien.
+        $this->actingAs($this->user)->put($url, ['invited' => false])->assertSessionHasErrors(['invited' => __('events.exception_redundant')]);
+
+        // Le groupe invite au dîner : « invitée » ne change rien non plus, « pas invitée » est une vraie exception.
+        $this->ab->inA(fn () => app(InviteGroupToEvent::class)($this->dinner->id, $this->family->id));
+        $this->actingAs($this->user)->put($url, ['invited' => true])->assertSessionHasErrors(['invited' => __('events.exception_redundant')]);
+        expect($this->ab->inA(fn () => exceptionRows()))->toBe($this->baseline);
+
+        $this->actingAs($this->user)->put($url, ['invited' => false])->assertSessionHasNoErrors();
+        expect($this->ab->inA(fn () => exceptionRows()))->toContain($this->dinner->id.'|'.$this->anna->id.'|0');
     });
 
     it('accepts upper case ids and writes the ones read in the database', function (): void {
@@ -107,7 +120,7 @@ describe('set and clear an exception', function (): void {
 
         expect($this->ab->inA(fn () => exceptionRows()))->toBe($this->baseline);
 
-        $this->ab->inA(fn () => app(SetPersonEventException::class)($this->dinner->id, $this->anna->id, false));
+        $this->ab->inA(fn () => app(SetPersonEventException::class)($this->dinner->id, $this->anna->id, true));
         $withException = $this->ab->inA(fn () => exceptionRows());
 
         $this->actingAs($this->user)->delete($url, ['household' => 'nope'])->assertSessionHasErrors('household');

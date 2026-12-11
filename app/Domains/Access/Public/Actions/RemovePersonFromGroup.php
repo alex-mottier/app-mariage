@@ -34,9 +34,7 @@ final readonly class RemovePersonFromGroup
         $group = Group::query()->findOrFail($groupId);
         $person = Person::query()->findOrFail($personId);
 
-        $this->guard->authorize($actor, $group, [$person->id]);
-
-        $removed = $group->people()->detach($person->id);
+        $removed = $this->guard->guarded($actor, $group, [$person->id], fn (Group $locked): int => $locked->people()->detach($person->id));
 
         $this->resolver->forget();
 

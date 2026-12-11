@@ -20,6 +20,7 @@ use App\Domains\Guests\Public\Actions\ClearPersonEventException;
 use App\Domains\Guests\Public\Actions\InviteGroupToEvent;
 use App\Domains\Guests\Public\Actions\SetPersonEventException;
 use App\Domains\Guests\Public\Actions\UninviteGroupFromEvent;
+use App\Domains\Guests\Public\Exceptions\RedundantEventException;
 use App\Domains\Guests\Public\Queries\InvitedEvents;
 use App\Domains\Guests\Public\Queries\ShowEventInvitations;
 use App\Support\Tenancy\MissingWeddingContext;
@@ -338,19 +339,35 @@ describe('InvitedEvents', function (): void {
 
     it('replaces then clears an exception', function (): void {
         $this->ab->inA(function (): void {
-            app(SetPersonEventException::class)($this->dinner->id, $this->loner->id, false);
-            app(SetPersonEventException::class)($this->dinner->id, strtoupper($this->loner->id), true);
+            app(InviteGroupToEvent::class)($this->dinner->id, $this->family->id);
+            app(SetPersonEventException::class)($this->dinner->id, $this->ben->id, false);
+            app(SetPersonEventException::class)($this->dinner->id, strtoupper($this->ben->id), false);
         });
 
         expect($this->ab->inA(fn () => EventPersonException::query()->count()))->toBe(2)
-            ->and(($this->invited)()[1][$this->loner->id])->toBe([$this->dinner->id]);
+            ->and(($this->invited)()[1][$this->ben->id])->toBe([]);
 
         $this->ab->inA(function (): void {
-            app(ClearPersonEventException::class)($this->dinner->id, $this->loner->id);
-            app(ClearPersonEventException::class)($this->dinner->id, $this->loner->id);
+            app(ClearPersonEventException::class)($this->dinner->id, $this->ben->id);
+            app(ClearPersonEventException::class)($this->dinner->id, $this->ben->id);
         });
 
-        expect(($this->invited)()[1][$this->loner->id])->toBe([]);
+        expect(($this->invited)()[1][$this->ben->id])->toBe([$this->dinner->id]);
+    });
+
+    it('refuses an exception that is the same as the state the groups give, and writes nothing', function (): void {
+        $this->ab->inA(function (): void {
+            // Son groupe n'invite pas ; Ben, sans groupe invité au dîner : « pas invité » ne change rien.
+            expect(fn () => app(SetPersonEventException::class)($this->dinner->id, $this->ben->id, false))->toThrow(RedundantEventException::class);
+            expect(fn () => app(SetPersonEventException::class)($this->dinner->id, $this->loner->id, false))->toThrow(RedundantEventException::class);
+
+            app(InviteGroupToEvent::class)($this->dinner->id, $this->family->id);
+
+            // Son groupe invite : « invité » ne change rien.
+            expect(fn () => app(SetPersonEventException::class)($this->dinner->id, $this->ben->id, true))->toThrow(RedundantEventException::class);
+        });
+
+        expect($this->ab->inA(fn () => EventPersonException::query()->count()))->toBe(1);
     });
 
     it('ignores deleted events, and an event of another wedding even with a stray invitation', function (): void {

@@ -141,8 +141,9 @@ describe('generic previews (S1)', function (): void {
         $urls = collect(Route::getRoutes()->getRoutes())
             ->filter(fn ($route): bool => str_contains((string) $route->getDomain(), '{slug}') && in_array('GET', $route->methods(), true) && ! str_contains($route->uri(), '{'))
             ->map(fn ($route): string => siteHost('lea-marc').'/'.ltrim($route->uri(), '/'))
-            ->filter(fn (string $url): bool => ! str_contains($url, '_test'));
+            ->filter(fn (string $url): bool => ! str_contains($url, '_test') && ! str_ends_with($url, '/repondre'));
 
+        // `/repondre` (32b) sans foyer redirige vers l'accueil : ses balises avec un foyer sont testées dans RsvpSubmissionTest.
         expect($urls)->not->toBeEmpty();
 
         foreach ($urls as $url) {
@@ -172,12 +173,12 @@ describe('generic previews (S1)', function (): void {
             ->assertSee('content="fr"', false);
     });
 
-    it('never consumes anything on a GET: the only state-changing routes are POSTs (preview button 31a, not you 31c)', function (): void {
+    it('never consumes anything on a GET: the only state-changing routes are POSTs (preview button 31a, not you 31c, answers 32a)', function (): void {
         $routes = collect(Route::getRoutes()->getRoutes())
             ->filter(fn ($route): bool => str_contains((string) $route->getDomain(), '{slug}'));
 
         foreach ($routes as $route) {
-            expect($route->methods())->each->toBeIn(in_array($route->getName(), ['guest.invitation.open', 'guest.household.forget'], true) ? ['POST'] : ['GET', 'HEAD']);
+            expect($route->methods())->each->toBeIn(in_array($route->getName(), ['guest.invitation.open', 'guest.household.forget', 'guest.rsvp.submit'], true) ? ['POST'] : ['GET', 'HEAD']);
         }
     });
 });

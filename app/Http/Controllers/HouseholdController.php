@@ -9,6 +9,8 @@ use App\Domains\Guests\Public\Actions\CreateHousehold;
 use App\Domains\Guests\Public\Actions\DeleteHousehold;
 use App\Domains\Guests\Public\Actions\UpdateHousehold;
 use App\Domains\Guests\Public\Exceptions\GuestLimitReached;
+use App\Domains\Guests\Public\Exceptions\HouseholdDeletionRefused;
+use App\Domains\Guests\Public\Exceptions\HouseholdUpdateRefused;
 use App\Domains\Guests\Public\Queries\CountRemainingGuestSlots;
 use App\Http\Requests\SaveHouseholdRequest;
 use Illuminate\Http\RedirectResponse;
@@ -37,9 +39,11 @@ final class HouseholdController extends Controller
     public function update(SaveHouseholdRequest $request, Wedding $wedding, string $household, UpdateHousehold $update): RedirectResponse
     {
         try {
-            $update($household, $request->toInput());
+            $update($request->user() ?? abort(401), $household, $request->toInput());
         } catch (GuestLimitReached $limit) {
             throw $this->limitReached($limit);
+        } catch (HouseholdUpdateRefused) {
+            throw ValidationException::withMessages(['members' => __('guests.household_linked_account_removal')]);
         }
 
         return $this->toPanel($wedding, $household);
@@ -47,7 +51,11 @@ final class HouseholdController extends Controller
 
     public function destroy(Request $request, Wedding $wedding, string $household, DeleteHousehold $delete): RedirectResponse
     {
-        $delete($request->user() ?? abort(401), $household);
+        try {
+            $delete($request->user() ?? abort(401), $household);
+        } catch (HouseholdDeletionRefused) {
+            throw ValidationException::withMessages(['household' => __('guests.household_linked_account')]);
+        }
 
         return to_route('wedding.guests', ['wedding' => $wedding], 303);
     }

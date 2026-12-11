@@ -5,6 +5,8 @@ declare(strict_types=1);
 return [
     'limit_reached' => 'Ce mariage ne peut pas dépasser :max personnes.',
     'household_full' => 'Ce foyer ne peut pas dépasser :max personnes.',
+    'household_linked_account' => 'Ce foyer contient une personne liée à un compte de l’équipe : il ne peut pas être supprimé.',
+    'household_linked_account_removal' => 'Ce foyer contient une personne liée à un compte de l’équipe : elle ne peut pas en être retirée.',
 
     // Import d'un tableur (tâche 25) : raison du refus d'un fichier (codes de `UnreadableSpreadsheet`).
     'import' => [

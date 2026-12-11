@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Http\Controllers\GuestHomeController;
 use App\Http\Controllers\GuestHouseholdController;
 use App\Http\Controllers\GuestInvitationController;
+use App\Http\Controllers\GuestRsvpController;
 use App\Http\Middleware\ThrottleGuestInvitation;
 use Illuminate\Support\Facades\Route;
 
@@ -20,6 +21,12 @@ Route::get('/', GuestHomeController::class)->name('guest.home');
 
 // « Ce n'est pas vous ? » (31c, S3) : POST (CSRF du groupe `web`), invalide la session du foyer.
 Route::post('/non-merci', [GuestHouseholdController::class, 'forget'])->name('guest.household.forget');
+
+// Écran « Répondre » (32b, S1) : GET sans effet de bord, lit le foyer de la session ; sans foyer reconnu, retour à l'accueil.
+Route::get('/repondre', [GuestRsvpController::class, 'show'])->name('guest.rsvp');
+
+// Réponses du foyer (32a, S3, m102) : POST (CSRF du groupe `web`), foyer pris dans la session ; limite de débit propre (`guest-rsvp`).
+Route::post('/repondre', [GuestRsvpController::class, 'submit'])->middleware('throttle:guest-rsvp')->name('guest.rsvp.submit');
 
 // Lien personnel d'un foyer (31a, S1-S3) : GET ne consomme rien ; le bouton des aperçus est un POST ; Referrer-Policy: no-referrer. Limite de débit propre
 // aux liens (31b, `guest-invitation`), en plus de `guest-site`.
