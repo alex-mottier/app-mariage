@@ -1,6 +1,6 @@
 import { router, usePage } from '@inertiajs/react';
 import { Plus, Trash2, X } from 'lucide-react';
-import { useRef, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import InputError from '@/components/input-error';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -96,6 +96,15 @@ function HouseholdForm({ household }: { household: Household | null }) {
     );
     const [errors, setErrors] = useState<Record<string, string>>({});
     const [processing, setProcessing] = useState(false);
+    const refusalRef = useRef<HTMLDivElement>(null);
+    const refusal = errors.household ?? errors.members;
+
+    // Un refus global (foyer changé, personne liée à un compte, plafond) peut tomber hors de la zone visible du panneau.
+    useEffect(() => {
+        if (refusal !== undefined) {
+            refusalRef.current?.focus();
+        }
+    }, [refusal]);
 
     const setMember = (index: number, change: Partial<MemberFields>) =>
         setFields((current) => ({
@@ -135,6 +144,29 @@ function HouseholdForm({ household }: { household: Household | null }) {
             className="space-y-6"
             aria-busy={processing}
         >
+            {refusal !== undefined && (
+                <div
+                    ref={refusalRef}
+                    role="alert"
+                    tabIndex={-1}
+                    className="space-y-2 rounded-lg border border-destructive/40 bg-destructive/14 p-3 outline-none"
+                >
+                    <InputError message={refusal} />
+                    {errors.household !== undefined && household !== null && (
+                        <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            onClick={() => {
+                                setFields(fieldsOf(household));
+                                setErrors({});
+                            }}
+                        >
+                            {t('guests.panel.reload')}
+                        </Button>
+                    )}
+                </div>
+            )}
             <fieldset className="space-y-3">
                 <legend className="mb-1 text-sm font-semibold">
                     {t('guests.panel.contact')}
@@ -199,7 +231,6 @@ function HouseholdForm({ household }: { household: Household | null }) {
                 <h3 id="household-members" className="text-sm font-semibold">
                     {t('guests.panel.members')}
                 </h3>
-                <InputError message={errors.members} role="alert" />
                 {fields.members.map((member, index) => (
                     <MemberFieldset
                         key={member.id ?? `new-${index}`}
@@ -344,6 +375,7 @@ export function HouseholdPanelFooter({ id }: { id: string | null }) {
     const slug = currentWeddingSlug(url) ?? '';
     const cancelRef = useRef<HTMLButtonElement>(null);
     const [deleting, setDeleting] = useState(false);
+    const [deleteError, setDeleteError] = useState<string | undefined>();
 
     if (!canEdit || (id !== null && household?.id !== id)) {
         return null;
@@ -373,6 +405,7 @@ export function HouseholdPanelFooter({ id }: { id: string | null }) {
                                 {t('guests.delete.text')}
                             </DialogDescription>
                         </DialogHeader>
+                        <InputError message={deleteError} role="alert" />
                         <DialogFooter>
                             <DialogClose asChild>
                                 <Button
@@ -394,8 +427,18 @@ export function HouseholdPanelFooter({ id }: { id: string | null }) {
                                             household: household.id,
                                         }),
                                         {
-                                            onStart: () => setDeleting(true),
+                                            onStart: () => {
+                                                setDeleting(true);
+                                                setDeleteError(undefined);
+                                            },
                                             onFinish: () => setDeleting(false),
+                                            onError: (received) =>
+                                                setDeleteError(
+                                                    received.household ??
+                                                        t(
+                                                            'guests.delete.failed',
+                                                        ),
+                                                ),
                                         },
                                     )
                                 }

@@ -74,6 +74,18 @@ describe('household form', () => {
         });
     });
 
+    it('sends the ids of the people it displayed, even after one is removed from the form', () => {
+        const fields = fieldsOf(sheet);
+        const payload = payloadOf(withoutMember(fields, 0));
+
+        expect(payload.seen_ids).toEqual(
+            fields.members.map((member) => member.id),
+        );
+        expect((payload.members as object[]).length).toBe(
+            fields.members.length - 1,
+        );
+    });
+
     it('never sends a field the server does not read (no wedding or household id, no health)', () => {
         const payload = payloadOf(fieldsOf(sheet));
 
@@ -81,6 +93,7 @@ describe('household form', () => {
             'name',
             'email',
             'phone',
+            'seen_ids',
             'members',
         ]);
         expect(Object.keys((payload.members as object[])[0])).toEqual([

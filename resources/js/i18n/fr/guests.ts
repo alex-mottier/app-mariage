@@ -85,6 +85,9 @@ export const guests = {
     'guests.delete.title': 'Supprimer ce foyer ?',
     'guests.delete.text':
         'Le foyer et ses personnes disparaîtront de la liste des invités.',
+    'guests.delete.failed':
+        'La suppression a échoué. Réessayez dans un instant.',
+    'guests.panel.reload': 'Recharger la fiche',
     'guests.delete.cancel': 'Annuler',
     'guests.delete.confirm': 'Supprimer le foyer',
     'guests.import': 'Importer',
