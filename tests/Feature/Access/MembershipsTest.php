@@ -218,7 +218,7 @@ describe('people and households', function (): void {
         $this->ab->attackFromA(fn () => [Person::query()->get(), Household::query()->get(), Person::query()->find($personB->id), Household::query()->find($householdB->id)]);
 
         expect(array_map(fn ($m) => $m->id, $this->ab->returned[0]->all()))->toBe([$personA->id])
-            ->and(array_map(fn ($m) => $m->id, $this->ab->returned[1]->all()))->toBe([$householdA->id])
+            ->and(collect($this->ab->returned[1]->all())->map(fn ($m) => $m->id)->sort()->values()->all())->toBe(collect([$personA->household_id, $householdA->id])->sort()->values()->all())
             ->and($this->ab->returned[2])->toBeNull()
             ->and($this->ab->returned[3])->toBeNull();
     });

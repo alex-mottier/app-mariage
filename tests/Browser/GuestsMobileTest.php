@@ -44,7 +44,7 @@ beforeEach(function (): void {
     $martin = Household::factory()->create(['name' => 'Famille Martin']);
     Person::factory()->create(['first_name' => 'Marie', 'last_name' => 'Martin', 'household_id' => $martin->id]);
     Person::factory()->create(['first_name' => 'Paul', 'last_name' => 'Martin', 'household_id' => $martin->id]);
-    Person::factory()->create(['first_name' => 'Anouk', 'last_name' => 'Zeller', 'household_id' => null]);
+    Person::factory()->create(['first_name' => 'Anouk', 'last_name' => 'Zeller']);
     $ab->actAsA();
 
     $this->actingAs($user);
@@ -141,7 +141,7 @@ it('uses the events section of the household panel at 375 px: reachable, tappabl
 });
 
 it('has no selection bar on a phone until selecting, then a single-line sticky bar', function (): void {
-    Person::factory()->count(25)->create(['household_id' => null]);
+    Person::factory()->count(25)->create();
 
     $page = visit('/w/alpha/guests')->on()->mobile()->resize(375, 812);
     $page->assertSee('Marie Martin');
@@ -201,7 +201,7 @@ JS;
 
 foreach ([320, 375] as $width) {
     it("keeps the phone selection bar on one line without overflow at {$width} px", function () use ($width): void {
-        Person::factory()->count(5)->create(['household_id' => null]);
+        Person::factory()->count(5)->create();
 
         $page = visit('/w/alpha/guests')->on()->mobile()->resize($width, 812);
         $page->assertSee('Marie Martin');

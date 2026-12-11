@@ -403,7 +403,7 @@ describe('the guest cap (m58, m60)', function (): void {
             ->and($import->failure_reason)->toBe('limit_reached')
             ->and($import->payload)->toBeNull()
             ->and(Person::query()->count())->toBe(3)
-            ->and(Household::query()->count())->toBe(0);
+            ->and(Household::query()->count())->toBe(3); // the three households of the factory people, none from the import
     });
 
     it('lets two imports share the remaining room, the second one failing whole', function (): void {
