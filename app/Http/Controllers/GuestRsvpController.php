@@ -10,6 +10,7 @@ use App\Domains\Guests\Public\Data\RsvpRefusal;
 use App\Domains\Guests\Public\Exceptions\RsvpRefused;
 use App\Domains\Guests\Public\Queries\GreetHousehold;
 use App\Domains\Guests\Public\Queries\ShowHouseholdRsvp;
+use App\Http\Data\GuestRsvpRoutesData;
 use App\Http\Data\GuestWeddingData;
 use App\Http\Requests\SubmitRsvpRequest;
 use App\Support\Tenancy\WeddingContext;
@@ -54,11 +55,11 @@ final readonly class GuestRsvpController
             'household' => ($this->greet)($householdId),
             'form' => $form,
             'sent' => (bool) $request->session()->pull(self::SENT, false),
-            'routes' => [
-                'submit' => route('guest.rsvp.submit', ['slug' => $wedding->slug], false),
-                'forget' => route('guest.household.forget', ['slug' => $wedding->slug], false),
-                'home' => route('guest.home', ['slug' => $wedding->slug], false),
-            ],
+            'routes' => new GuestRsvpRoutesData(
+                submit: route('guest.rsvp.submit', ['slug' => $wedding->slug], false),
+                forget: route('guest.household.forget', ['slug' => $wedding->slug], false),
+                home: route('guest.home', ['slug' => $wedding->slug], false),
+            ),
         ]);
     }
 

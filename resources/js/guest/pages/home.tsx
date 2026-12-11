@@ -6,8 +6,8 @@ import { NotYouButton } from '@/guest/not-you-button';
 type Props = {
     wedding: App.Http.Data.GuestWeddingData;
     household: App.Domains.Guests.Public.Data.HouseholdGreetingData | null;
-    rsvp: { open: boolean; answered: boolean } | null;
-    routes: { forget: string; rsvp: string };
+    rsvp: App.Http.Data.GuestRsvpStatusData | null;
+    routes: App.Http.Data.GuestHomeRoutesData;
 };
 
 function coupleNames({

@@ -9,6 +9,8 @@ use App\Domains\Guests\Public\Data\RsvpEventAnswerData;
 use App\Domains\Guests\Public\Data\RsvpPersonData;
 use App\Domains\Guests\Public\Queries\GreetHousehold;
 use App\Domains\Guests\Public\Queries\ShowHouseholdRsvp;
+use App\Http\Data\GuestHomeRoutesData;
+use App\Http\Data\GuestRsvpStatusData;
 use App\Http\Data\GuestWeddingData;
 use App\Support\Tenancy\WeddingContext;
 use Inertia\Inertia;
@@ -39,14 +41,14 @@ final readonly class GuestHomeController
             'wedding' => GuestWeddingData::fromWedding($this->context->wedding()),
             'household' => $householdId === null ? null : ($this->greet)($householdId),
             // Bouton « Répondre » (32b) : absent sans événement ouvert aux réponses ; `answered` le change en « Modifier ».
-            'rsvp' => $form === null ? null : [
-                'open' => $form->open,
-                'answered' => collect($form->people)->contains(fn (RsvpPersonData $person): bool => collect($person->answers)->contains(fn (RsvpEventAnswerData $answer): bool => $answer->status !== null)),
-            ],
-            'routes' => [
-                'forget' => route('guest.household.forget', ['slug' => $weddingSlug], false),
-                'rsvp' => route('guest.rsvp', ['slug' => $weddingSlug], false),
-            ],
+            'rsvp' => $form === null ? null : new GuestRsvpStatusData(
+                open: $form->open,
+                answered: collect($form->people)->contains(fn (RsvpPersonData $person): bool => collect($person->answers)->contains(fn (RsvpEventAnswerData $answer): bool => $answer->status !== null)),
+            ),
+            'routes' => new GuestHomeRoutesData(
+                forget: route('guest.household.forget', ['slug' => $weddingSlug], false),
+                rsvp: route('guest.rsvp', ['slug' => $weddingSlug], false),
+            ),
         ]);
     }
 }

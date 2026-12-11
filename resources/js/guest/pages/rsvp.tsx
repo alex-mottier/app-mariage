@@ -12,7 +12,7 @@ type Props = {
     household: App.Domains.Guests.Public.Data.HouseholdGreetingData;
     form: Form;
     sent: boolean;
-    routes: { submit: string; forget: string; home: string };
+    routes: App.Http.Data.GuestRsvpRoutesData;
 };
 
 const keyOf = (personId: string, eventId: string) => `${personId}|${eventId}`;
