@@ -10,7 +10,7 @@ use App\Domains\Core\Public\PersonKind;
  * Demande d'écriture d'une personne seule : nom, type et contact. `householdId` n'est lu qu'à la création : `null` crée un
  * foyer d'une personne avec elle, un identifiant rattache la personne à ce foyer (l'Action le cherche dans le mariage du
  * contexte). `groupIds` (création seulement) : groupes où ajouter la personne
- * avec sa création (24f). Aucune donnée de santé ici (S12).
+ * avec sa création (24f). `plusOneAllowed` (création seulement) : accorde un +1 dans la même transaction (32c1). Aucune donnée de santé ici (S12).
  */
 final readonly class PersonInput
 {
@@ -27,5 +27,6 @@ final readonly class PersonInput
         public ?string $householdId = null,
         public array $groupIds = [],
         public array $newGroups = [],
+        public bool $plusOneAllowed = false,
     ) {}
 }

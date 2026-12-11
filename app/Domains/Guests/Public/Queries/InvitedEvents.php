@@ -19,7 +19,7 @@ use Illuminate\Support\Str;
  * site du mariage). Une personne est invitée à un événement si l'un de ses groupes y est convié, ou par une exception positive ;
  * une exception négative l'emporte sur le groupe. Une personne sans groupe n'a que ses exceptions positives. Les événements
  * supprimés, ceux d'un autre mariage et les personnes supprimées n'y figurent jamais (S5 : tout est lu dans le mariage du
- * contexte). Un foyer inconnu, mal formé, supprimé ou d'un autre mariage rend `null`, sans oracle. Renvoie un DTO.
+ * contexte). Le +1 d'une personne (32c1) est invité exactement aux événements de celle qui l'amène, ses propres exceptions s'y ajoutent ; ses groupes éventuels s'y ajoutent. Un foyer inconnu, mal formé, supprimé ou d'un autre mariage rend `null`, sans oracle. Renvoie un DTO.
  */
 final readonly class InvitedEvents
 {
@@ -39,8 +39,10 @@ final readonly class InvitedEvents
             return null;
         }
 
+        $people = Person::query()->where('household_id', $household->id)->orderBy('id')->get();
         /** @var list<string> $personIds */
-        $personIds = array_values(Person::query()->where('household_id', $household->id)->orderBy('id')->get()->map(fn (Person $person): string => $person->id)->all());
+        $personIds = array_values($people->map(fn (Person $person): string => $person->id)->all());
+        $bringerOf = $people->whereNotNull('plus_one_of')->mapWithKeys(fn (Person $person): array => [$person->id => (string) $person->plus_one_of])->all();
         $events = ($this->events)()->events;
         $eventIds = array_map(fn (EventData $event): string => $event->id, $events);
 
@@ -68,8 +70,13 @@ final readonly class InvitedEvents
         $byPerson = [];
         $invitedAnywhere = [];
 
-        foreach ($personIds as $personId) {
+        // Un +1 (32c1) part des événements de la personne qui l'amène, calculés d'abord : rien n'est copié, donc rien à entretenir.
+        foreach ([...array_diff($personIds, array_keys($bringerOf)), ...array_intersect($personIds, array_keys($bringerOf))] as $personId) {
             $invited = [];
+
+            if (isset($bringerOf[$personId])) {
+                $invited = array_fill_keys($byPerson[$bringerOf[$personId]] ?? [], true);
+            }
 
             foreach ($groupsOfPeople[$personId] ?? [] as $groupId) {
                 $invited += $eventsOfGroup[$groupId] ?? [];
@@ -87,9 +94,15 @@ final readonly class InvitedEvents
             $invitedAnywhere += $invited;
         }
 
+        $ordered = [];
+
+        foreach ($personIds as $personId) {
+            $ordered[$personId] = $byPerson[$personId];
+        }
+
         return new InvitedEventsData(
             array_values(array_filter($events, fn (EventData $event): bool => isset($invitedAnywhere[$event->id]))),
-            $byPerson,
+            $ordered,
         );
     }
 }

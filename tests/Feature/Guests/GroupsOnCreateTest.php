@@ -13,12 +13,14 @@ use App\Domains\Compliance\Public\AuditAction;
 use App\Domains\Core\Internal\Household;
 use App\Domains\Core\Internal\Person;
 use App\Domains\Core\Public\PersonKind;
+use App\Domains\Guests\Internal\HouseholdCreation;
 use App\Domains\Guests\Public\Actions\CreateHousehold;
 use App\Domains\Guests\Public\Actions\CreatePerson;
 use App\Domains\Guests\Public\Actions\UpdateHousehold;
 use App\Domains\Guests\Public\Data\HouseholdInput;
 use App\Domains\Guests\Public\Data\HouseholdMemberInput;
 use App\Domains\Guests\Public\Data\PersonInput;
+use App\Domains\Guests\Public\Exceptions\GuestsEditRefused;
 use App\Models\User;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Tests\Support\Tenancy\TenantAB;
@@ -103,8 +105,8 @@ describe('actions', function (): void {
             ->and($this->friends->people()->count())->toBe(1);
     });
 
-    it('needs an actor to add a household member to a group', function (): void {
-        expect(fn () => app(CreateHousehold::class)(new HouseholdInput('F', null, null, [($this->member)('Marie', [$this->family->id])])))->toThrow(InvalidArgumentException::class)
+    it('needs an actor to add a household member to a group (internal path)', function (): void {
+        expect(fn () => app(HouseholdCreation::class)(new HouseholdInput('F', null, null, [($this->member)('Marie', [$this->family->id])])))->toThrow(InvalidArgumentException::class)
             ->and(Household::query()->count())->toBe(0);
     });
 
@@ -255,7 +257,7 @@ describe('new groups with the creation (the same control as the sheet)', functio
         $stranger = User::factory()->create();
         $groups = Group::query()->count();
 
-        expect(fn () => app(CreatePerson::class)($stranger, ($this->newGroupPerson)(['Cousins'])))->toThrow(GrantRefused::class)
+        expect(fn () => app(CreatePerson::class)($stranger, ($this->newGroupPerson)(['Cousins'])))->toThrow(GuestsEditRefused::class)
             ->and(Group::query()->count())->toBe($groups)
             ->and(Person::query()->count())->toBe(0);
     });

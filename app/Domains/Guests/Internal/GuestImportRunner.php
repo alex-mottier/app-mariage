@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Domains\Guests\Internal;
 
-use App\Domains\Guests\Public\Actions\CreateHousehold;
 use App\Domains\Guests\Public\Data\ColumnMapping;
 use App\Domains\Guests\Public\Data\GuestImportStatus;
 use App\Domains\Guests\Public\Exceptions\GuestLimitReached;
@@ -34,7 +33,7 @@ final readonly class GuestImportRunner
         private GuestImportSettings $settings,
         private SerializedPerWedding $serialized,
         private CountRemainingGuestSlots $remaining,
-        private CreateHousehold $createHousehold,
+        private HouseholdCreation $createHousehold,
     ) {}
 
     public function __invoke(string $importId): void
