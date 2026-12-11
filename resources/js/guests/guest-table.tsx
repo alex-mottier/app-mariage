@@ -373,18 +373,16 @@ export function PeopleTable({
                                     )}
                                 </TableCell>
                                 <TableCell className="hidden text-muted-foreground md:table-cell">
-                                    {row.householdId === null ||
-                                    row.householdName === null ? (
-                                        t('guests.table.none')
-                                    ) : (
-                                        <HouseholdLink
-                                            url={url}
-                                            householdId={row.householdId}
-                                            name={row.householdName}
-                                        >
-                                            {row.householdName}
-                                        </HouseholdLink>
-                                    )}
+                                    {row.householdId !== null &&
+                                        row.householdName !== null && (
+                                            <HouseholdLink
+                                                url={url}
+                                                householdId={row.householdId}
+                                                name={row.householdName}
+                                            >
+                                                {row.householdName}
+                                            </HouseholdLink>
+                                        )}
                                 </TableCell>
                                 <TableCell className="hidden text-muted-foreground md:table-cell">
                                     {joinNames(row.groups)}

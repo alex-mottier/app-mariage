@@ -252,11 +252,7 @@ function HouseholdLink({ person }: { person: Person }) {
     const { url } = usePage();
 
     if (person.householdId === null) {
-        return (
-            <p className="text-sm text-muted-foreground">
-                {t('guests.person.noHousehold')}
-            </p>
-        );
+        return null;
     }
 
     return (

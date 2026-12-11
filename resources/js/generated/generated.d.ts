@@ -148,7 +148,6 @@ groupFilter: string | null,
 people: App.Domains.Guests.Public.Data.GuestPersonRowData[],
 households: App.Domains.Guests.Public.Data.GuestHouseholdRowData[],
 total: number,
-withoutHousehold: number,
 householdOptions: App.Domains.Guests.Public.Data.GuestFilterOptionData[],
 groupOptions: App.Domains.Guests.Public.Data.GuestFilterOptionData[],
 };

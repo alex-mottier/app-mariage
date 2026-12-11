@@ -12,7 +12,7 @@ import {
     toggle,
     toggleAll,
 } from '@/guests/selection';
-import { summaryText, withoutHouseholdText } from '@/guests/labels';
+import { summaryText } from '@/guests/labels';
 import { t } from '@/guests/t';
 import { guests as guestsRoute } from '@/routes/wedding';
 import { importMethod } from '@/routes/wedding/guests';
@@ -55,7 +55,6 @@ export default function WeddingGuests() {
         group: guests.groupFilter,
     };
     const rows = guests.view === 'people' ? guests.people : guests.households;
-    const withoutHousehold = withoutHouseholdText(guests.withoutHousehold);
     const shownIds = useMemo(
         () => guests.people.map((person) => person.id),
         [guests.people],
@@ -98,8 +97,7 @@ export default function WeddingGuests() {
                                 {summaryText(
                                     guests.total,
                                     guests.householdOptions.length,
-                                )}{' '}
-                                {withoutHousehold}
+                                )}
                             </p>
                         )}
                     </div>
