@@ -159,7 +159,7 @@ it('has no selection bar on a phone until selecting, then a single-line sticky b
 
     $page->script("() => document.querySelectorAll('[data-test=guest-list] [role=checkbox]')[1].click()");
     $page->script("() => document.querySelectorAll('[data-test=guest-list] [role=checkbox]')[2].click()");
-    $page->assertSee('2 sélectionnés')->script('() => window.scrollTo(0, 400)');
+    $page->assertSee('2 sélectionnés')->script('() => window.scrollTo(0, 600)');
     $page->wait(0.3);
 
     // Collée en haut de l'écran, au-dessus de la barre basse.
