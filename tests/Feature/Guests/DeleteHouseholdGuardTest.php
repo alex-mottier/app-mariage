@@ -42,7 +42,7 @@ beforeEach(function (): void {
 it('refuses to delete a household with a person linked to an account, keeps the group grants and logs the refusal', function (): void {
     $this->ab->inA(function (): void {
         expect(fn () => app(DeleteHousehold::class)($this->editor, $this->household->id))->toThrow(HouseholdDeletionRefused::class)
-            ->and(Household::query()->count())->toBe(2)
+            ->and(Household::query()->count())->toBe(3)
             ->and(Person::query()->where('household_id', $this->household->id)->count())->toBe(2)
             ->and(app(ResolvePermissions::class)($this->account)->has(Permission::BudgetView))->toBeTrue();
 
@@ -58,7 +58,7 @@ it('refuses the same way over HTTP, with a form error and nothing deleted', func
         ->delete('https://'.config('hosts.app').'/w/alpha/guests/households/'.$this->household->id)
         ->assertSessionHasErrors(['household' => __('guests.household_linked_account')]);
 
-    expect($this->ab->inA(fn () => Household::query()->count()))->toBe(2);
+    expect($this->ab->inA(fn () => Household::query()->count()))->toBe(3);
 });
 
 it('still deletes a household whose people have no account, and the refusal leaves no trace there', function (): void {

@@ -23,7 +23,7 @@ use Illuminate\Support\Carbon;
  *
  * @property string $id UUIDv7
  * @property string $wedding_id
- * @property string|null $household_id
+ * @property string $household_id
  * @property string $first_name
  * @property string|null $last_name
  * @property PersonKind $kind

@@ -45,7 +45,7 @@ function seedGuests(): object
     $paul = Person::factory()->create(['first_name' => 'Paul', 'last_name' => 'Martin', 'household_id' => $martin->id]);
     $zoe = Person::factory()->child()->create(['first_name' => 'Zoé', 'last_name' => 'Martin', 'household_id' => $martin->id]);
     $hugo = Person::factory()->create(['first_name' => 'Hugo', 'last_name' => 'Bernard', 'household_id' => $bernard->id, 'phone' => '+41 79 000 00 00']);
-    $solo = Person::factory()->create(['first_name' => 'Anouk', 'last_name' => 'Zeller', 'household_id' => null]);
+    $solo = Person::factory()->create(['first_name' => 'Anouk', 'last_name' => 'Zeller', 'household_id' => Household::factory()->create(['name' => 'Famille Zeller'])->id]);
     $family = Group::factory()->create(['name' => 'Famille Léa']);
     $family->people()->attach([$marie->id, $paul->id, $zoe->id]);
     $friends = Group::factory()->create(['name' => 'Amis Tom']);
@@ -68,7 +68,7 @@ describe('query', function (): void {
             ->and(array_map(fn ($row) => $row->name, $list->people))->toBe(['Hugo Bernard', 'Marie Martin', 'Paul Martin', 'Zoé Martin', 'Anouk Zeller'])
             ->and($list->households)->toBe([])
             ->and($list->total)->toBe(5)
-            ->and($list->withoutHousehold)->toBe(1);
+            ->and($list->withoutHousehold)->toBe(0);
 
         $marie = $list->people[1];
 
@@ -77,7 +77,7 @@ describe('query', function (): void {
             ->and($marie->groups)->toBe(['Amis Tom', 'Famille Léa'])
             ->and($marie->response)->toBe(GuestResponseStatus::Pending)
             ->and($list->people[3]->kind)->toBe(PersonKind::Child)
-            ->and($list->people[4]->householdId)->toBeNull()
+            ->and($list->people[4]->householdId)->toBe($this->g->solo->household_id)
             ->and($list->people[4]->groups)->toBe([]);
     });
 
@@ -85,7 +85,7 @@ describe('query', function (): void {
         $list = app(ListGuests::class)(GuestListView::Households);
 
         expect($list->people)->toBe([])
-            ->and(array_map(fn ($row) => $row->name, $list->households))->toBe(['Famille Bernard', 'Famille Martin'])
+            ->and(array_map(fn ($row) => $row->name, $list->households))->toBe(['Famille Bernard', 'Famille Martin', 'Famille Zeller'])
             ->and($list->households[1]->members)->toBe(['Marie Martin', 'Paul Martin', 'Zoé Martin'])
             ->and($list->households[1]->groups)->toBe(['Amis Tom', 'Famille Léa'])
             ->and($list->households[0]->members)->toBe(['Hugo Bernard'])
@@ -97,7 +97,7 @@ describe('query', function (): void {
 
         $names = array_map(fn ($row) => $row->name, app(ListGuests::class)(GuestListView::Households)->households);
 
-        expect($names)->toBe(['Famille Bernard', 'Famille Martin']);
+        expect($names)->toBe(['Famille Bernard', 'Famille Martin', 'Famille Zeller']);
     });
 
     it('filters by household', function (): void {
@@ -126,7 +126,7 @@ describe('query', function (): void {
     it('offers every household and group as a filter choice', function (): void {
         $list = app(ListGuests::class)();
 
-        expect(array_map(fn ($option) => $option->name, $list->householdOptions))->toBe(['Famille Bernard', 'Famille Martin'])
+        expect(array_map(fn ($option) => $option->name, $list->householdOptions))->toBe(['Famille Bernard', 'Famille Martin', 'Famille Zeller'])
             ->and(array_map(fn ($option) => $option->name, $list->groupOptions))->toBe(['Amis Tom', 'Famille Léa']);
     });
 

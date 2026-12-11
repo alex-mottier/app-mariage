@@ -283,12 +283,7 @@ describe('routes', function (): void {
             ->and(json_encode($events))->not->toContain($this->paul->id);
     });
 
-    it('sends no events without events.manage, and none for a person without household', function (): void {
-        $alone = $this->ab->inA(fn () => Person::factory()->create(['first_name' => 'Seul', 'household_id' => null]));
-
-        expect(($this->page)('person:'.$alone->id)->assertOk()->json('props.personEvents'))->toBeNull()
-            ->and(($this->page)('person:'.$alone->id)->json('props.person.householdId'))->toBeNull();
-
+    it('sends no events without events.manage', function (): void {
         Gate::define('events.manage', fn (): bool => false);
 
         expect(($this->page)('person:'.$this->marie->id)->assertOk()->json('props.personEvents'))->toBeNull();
