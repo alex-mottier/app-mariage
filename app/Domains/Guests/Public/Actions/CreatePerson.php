@@ -9,6 +9,7 @@ use App\Domains\Access\Public\Permission;
 use App\Domains\Access\Public\Queries\ResolvePermissions;
 use App\Domains\Core\Internal\Household;
 use App\Domains\Core\Internal\Person;
+use App\Domains\Guests\Internal\HouseholdName;
 use App\Domains\Guests\Public\Data\PersonInput;
 use App\Domains\Guests\Public\Exceptions\GuestLimitReached;
 use App\Domains\Guests\Public\Exceptions\HouseholdFull;
@@ -53,7 +54,7 @@ final readonly class CreatePerson
 
             if (! $household instanceof Household) {
                 $household = new Household;
-                $household->fill(['name' => mb_substr(trim($input->firstName.' '.($input->lastName ?? '')), 0, 120)]);
+                $household->fill(['name' => HouseholdName::forPerson($input->firstName, $input->lastName)]);
                 $household->save();
             }
 

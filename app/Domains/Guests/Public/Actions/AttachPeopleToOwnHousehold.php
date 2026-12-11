@@ -1,0 +1,47 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Domains\Guests\Public\Actions;
+
+use App\Domains\Core\Internal\Household;
+use App\Domains\Core\Internal\Person;
+use App\Domains\Guests\Internal\HouseholdName;
+use App\Support\Database\Atomically;
+
+/**
+ * Action : donne à chaque personne du mariage du contexte qui n'a pas de foyer un foyer d'une personne, à son nom (même
+ * règle que `CreatePerson`). Rattrapage des données d'avant la règle « tout invité a un foyer » (24e1), lancé mariage par
+ * mariage par la migration de rattachement, dans `WeddingContext::run` : aucune requête ne traverse les mariages.
+ *
+ * Les personnes supprimées en douceur sont rattachées aussi, et leur foyer est supprimé avec elles : une restauration
+ * rend la personne avec son foyer, et aucun foyer vide n'apparaît dans la liste. Idempotent : une personne qui a déjà un
+ * foyer n'est jamais touchée. Renvoie le nombre de personnes rattachées.
+ */
+final readonly class AttachPeopleToOwnHousehold
+{
+    public function __construct(private Atomically $atomically) {}
+
+    public function __invoke(): int
+    {
+        return ($this->atomically)(function (): int {
+            $attached = 0;
+
+            foreach (Person::withTrashed()->whereNull('household_id')->orderBy('id')->cursor() as $person) {
+                $household = new Household;
+                $household->fill(['name' => HouseholdName::forPerson($person->first_name, $person->last_name)]);
+                $household->save();
+
+                if ($person->trashed()) {
+                    $household->delete();
+                }
+
+                $person->household_id = $household->id;
+                $person->save();
+                $attached++;
+            }
+
+            return $attached;
+        });
+    }
+}
