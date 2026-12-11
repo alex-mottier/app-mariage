@@ -20,6 +20,10 @@ use App\Support\Database\Atomically;
  * un foyer supprimé ; la restauration (et la purge) de ces foyers avec la personne sera faite par la tâche 46c (m164).
  * Idempotent : une personne qui a déjà un
  * foyer n'est jamais touchée. Renvoie le nombre de personnes rattachées.
+ *
+ * @internal Réservée à la migration `2026_12_12_100000_attach_people_without_household` : inutile depuis la contrainte
+ *           `people.household_id` non nul, et sans acteur ni audit. Aucun autre fichier ne doit la nommer (m165,
+ *           `tests/Arch/AttachPeopleToOwnHouseholdTest.php`) ; à retirer avec la migration, une fois la prod migrée.
  */
 final readonly class AttachPeopleToOwnHousehold
 {

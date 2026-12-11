@@ -43,8 +43,8 @@ final readonly class ShowPerson
             $person->kind,
             $person->email,
             $person->phone,
-            $person->household?->id,
-            $person->household?->name,
+            $person->household_id,
+            $person->household->name ?? '',
             array_values(array_filter($memberships->groups, fn (GroupData $group): bool => isset($ids[$group->id]))),
         );
     }

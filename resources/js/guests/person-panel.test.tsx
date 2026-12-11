@@ -104,14 +104,6 @@ describe('PersonPanel', () => {
         expect(document.querySelector('#person-attach')).toBeNull();
     });
 
-    it('shows no household block for a person without household', () => {
-        open({ ...marie, householdId: null, householdName: null });
-        mount(<PersonPanel id={marie.id} />);
-
-        expect(document.body.textContent).not.toContain('foyer');
-        expect(document.querySelector('a')).toBeNull();
-    });
-
     it('saves an existing person with PUT, never sending a household', () => {
         open(marie);
         mount(<PersonPanel id={marie.id} />);
@@ -151,6 +143,36 @@ describe('PersonPanel', () => {
         expect(url).toBe('/w/lea-marc/guests/people');
         expect(body.first_name).toBe('Léa');
         expect(body).not.toHaveProperty('household_id');
+    });
+
+    it('offers the same group control as the sheet, applied with the save', async () => {
+        open(null, true, 'person');
+        mount(<PersonPanel id={null} />);
+
+        await vi.waitFor(() => {
+            expect(
+                document.querySelector('#person-groups-choice'),
+            ).not.toBeNull();
+        });
+
+        expect(document.body.textContent).toContain(
+            'Appliqués avec la personne',
+        );
+        expect(document.body.textContent).toContain('Aucun groupe');
+        expect(router.post).not.toHaveBeenCalled();
+
+        const first = input('#person-first');
+        const setter = Object.getOwnPropertyDescriptor(
+            HTMLInputElement.prototype,
+            'value',
+        )!.set!;
+
+        setter.call(first, 'Léa');
+        first.dispatchEvent(new Event('input', { bubbles: true }));
+        submit();
+
+        expect(router.post.mock.calls[0][1].group_ids).toEqual([]);
+        expect(router.post.mock.calls[0][1].new_groups).toEqual([]);
     });
 
     it('offers to attach the new guest to an existing household of the wedding', () => {

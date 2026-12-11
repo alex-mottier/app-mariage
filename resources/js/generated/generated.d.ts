@@ -156,8 +156,8 @@ export type GuestPersonRowData = {
 id: string,
 name: string,
 kind: App.Domains.Core.Public.PersonKind,
-householdId: string | null,
-householdName: string | null,
+householdId: string,
+householdName: string,
 groups: string[],
 response: App.Domains.Guests.Public.Data.GuestResponseStatus,
 };
@@ -209,8 +209,8 @@ lastName: string | null,
 kind: App.Domains.Core.Public.PersonKind,
 email: string | null,
 phone: string | null,
-householdId: string | null,
-householdName: string | null,
+householdId: string,
+householdName: string,
 groups: App.Domains.Access.Public.Data.GroupData[],
 };
 export type PersonEventExceptionData = {

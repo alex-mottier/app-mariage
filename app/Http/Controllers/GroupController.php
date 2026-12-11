@@ -32,7 +32,7 @@ final class GroupController extends Controller
         try {
             $create($this->actor($request), $request->groupName(), $request->personIds());
         } catch (GroupRefused $refused) {
-            throw ValidationException::withMessages(['name' => $refused->isNameTaken() ? __('guests.group.name_taken') : __('guests.group.limit_reached', ['max' => (string) config()->integer('guests.max_groups', 50)])]);
+            throw ValidationException::withMessages(['name' => self::nameRefusalMessage($refused)]);
         } catch (GrantRefused $refused) {
             throw $this->refusal($refused);
         }
@@ -83,10 +83,22 @@ final class GroupController extends Controller
 
     private function refusal(GrantRefused $refused): ValidationException
     {
-        return ValidationException::withMessages(['group' => match ($refused->rule()) {
+        return ValidationException::withMessages(['group' => self::refusalMessage($refused)]);
+    }
+
+    /** Message d'un nom de groupe refusé (déjà pris, ou plafond de groupes atteint), partagé avec la création (24f). */
+    public static function nameRefusalMessage(GroupRefused $refused): string
+    {
+        return $refused->isNameTaken() ? __('guests.group.name_taken') : __('guests.group.limit_reached', ['max' => (string) config()->integer('guests.max_groups', 50)]);
+    }
+
+    /** Message d'un refus de groupe, partagé avec les écrans qui posent des groupes à la création (24f). */
+    public static function refusalMessage(GrantRefused $refused): string
+    {
+        return match ($refused->rule()) {
             'own_rights' => __('guests.group.own_rights'),
             'not_held' => __('guests.group.not_held'),
             default => __('guests.group.not_allowed'),
-        }]);
+        };
     }
 }

@@ -22,8 +22,8 @@ final class GuestPersonRowData extends Data
         public string $id,
         public string $name,
         public PersonKind $kind,
-        public ?string $householdId,
-        public ?string $householdName,
+        public string $householdId,
+        public string $householdName,
         public array $groups,
         public GuestResponseStatus $response,
     ) {}

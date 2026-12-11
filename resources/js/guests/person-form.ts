@@ -10,6 +10,8 @@ export const blankPerson = (): MemberFields => ({
     kind: 'adult',
     email: '',
     phone: '',
+    group_ids: [],
+    new_groups: [],
 });
 
 export const personFieldsOf = (person: Person): MemberFields => ({
@@ -19,11 +21,14 @@ export const personFieldsOf = (person: Person): MemberFields => ({
     kind: person.kind,
     email: person.email ?? '',
     phone: person.phone ?? '',
+    group_ids: [],
+    new_groups: [],
 });
 
 /**
  * Ce qui part au serveur : un champ vide devient `null`, les espaces autour sont retirés ; `householdId` n'est envoyé qu'à la
- * création (une personne existante ne change pas de foyer) et `null` laisse le serveur créer un foyer d'une personne.
+ * création (une personne existante ne change pas de foyer) et `null` laisse le serveur créer un foyer d'une personne ;
+ * `group_ids` suit la même règle (création seulement, 24f).
  */
 export function personPayloadOf(
     fields: MemberFields,
@@ -42,5 +47,8 @@ export function personPayloadOf(
         email: clean(fields.email),
         phone: clean(fields.phone),
         ...(householdId === null ? {} : { household_id: householdId }),
+        ...(fields.id === null
+            ? { group_ids: fields.group_ids, new_groups: fields.new_groups }
+            : {}),
     };
 }

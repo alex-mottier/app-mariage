@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Controllers;
 
 use App\Domains\Access\Public\Exceptions\GrantRefused;
+use App\Domains\Access\Public\Exceptions\GroupRefused;
 use App\Domains\Core\Internal\Wedding;
 use App\Domains\Guests\Public\Actions\CreatePerson;
 use App\Domains\Guests\Public\Actions\UpdatePerson;
@@ -15,6 +16,7 @@ use App\Http\Requests\SavePersonRequest;
 use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Validation\ValidationException;
+use Symfony\Component\HttpKernel\Exception\HttpException;
 
 /**
  * Écriture d'une personne seule (tâche 24d) : ajouter un invité (avec son foyer créé tout seul, ou rattaché à un foyer
@@ -33,8 +35,13 @@ final class PersonController extends Controller
             throw ValidationException::withMessages(['first_name' => __('guests.limit_reached', ['max' => (string) CountRemainingGuestSlots::maxPeople()])]);
         } catch (HouseholdFull) {
             throw ValidationException::withMessages(['household_id' => __('guests.household_full', ['max' => (string) config()->integer('guests.max_household_members', 20)])]);
-        } catch (GrantRefused) {
-            abort(403);
+        } catch (GroupRefused $refused) {
+            throw ValidationException::withMessages(['new_groups' => GroupController::nameRefusalMessage($refused)]);
+        } catch (GrantRefused $refused) {
+            // Un refus de groupe (S9) est une erreur du champ ; sans groupe demandé, c'est le droit `guests.edit` : 403.
+            $input = $request->toInput();
+
+            throw $input->groupIds === [] && $input->newGroups === [] ? new HttpException(403) : ValidationException::withMessages(['group_ids' => GroupController::refusalMessage($refused)]);
         }
 
         return $this->toPanel($wedding, $id);

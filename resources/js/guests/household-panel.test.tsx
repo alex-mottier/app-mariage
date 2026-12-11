@@ -146,6 +146,38 @@ describe('HouseholdPanel', () => {
         expect(router.post.mock.calls[0][1].members).toHaveLength(1);
     });
 
+    it('offers the same group control to each new person, applied with the save', async () => {
+        open(null, true, 'household');
+        mount(<HouseholdPanel id={null} />);
+
+        await vi.waitFor(() => {
+            expect(
+                document.querySelector('#member-0-groups-choice'),
+            ).not.toBeNull();
+        });
+
+        expect(document.body.textContent).toContain(
+            'Appliqués avec la personne',
+        );
+        submit();
+
+        expect(router.post.mock.calls[0][1].members[0].group_ids).toEqual([]);
+        expect(router.post.mock.calls[0][1].members[0].new_groups).toEqual([]);
+    });
+
+    it('sends no groups for a saved person (they act at once)', () => {
+        open(martin, true);
+        mount(<HouseholdPanel id={martin.id} />);
+        submit();
+
+        expect(router.put.mock.calls[0][1].members[0]).not.toHaveProperty(
+            'group_ids',
+        );
+        expect(router.put.mock.calls[0][1].members[0]).not.toHaveProperty(
+            'new_groups',
+        );
+    });
+
     it('adds a person, and removes one only when more than one remain', () => {
         open(null, true, 'household');
         mount(<HouseholdPanel id={null} />);
@@ -343,7 +375,7 @@ describe('groups of each person (task 26b)', () => {
         expect(router.post).not.toHaveBeenCalled();
     });
 
-    it('offers no group control for a person not saved yet', () => {
+    it('offers no immediate group control for a person not saved yet', () => {
         open(null, true, 'household');
         mount(<HouseholdPanel id={null} />);
 
