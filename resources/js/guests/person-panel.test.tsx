@@ -162,6 +162,7 @@ describe('PersonPanel', () => {
         click(document.querySelector('#person-attach')!);
 
         expect(document.querySelector('#person-household-id')).not.toBeNull();
+        expect(document.body.textContent).not.toContain('Un foyer est créé');
     });
 
     it('is read-only without the edit permission: no field, no write, groups listed', () => {

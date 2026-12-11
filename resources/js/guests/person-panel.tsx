@@ -192,9 +192,11 @@ function HouseholdChoice({
 }) {
     return (
         <div className="space-y-3">
-            <p className="text-xs text-muted-foreground">
-                {t('guests.person.householdNew')}
-            </p>
+            {!attach && (
+                <p className="text-xs text-muted-foreground">
+                    {t('guests.person.householdNew')}
+                </p>
+            )}
             {households.length > 0 && (
                 <div className="flex items-center gap-2">
                     <Checkbox
