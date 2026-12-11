@@ -15,6 +15,8 @@ use App\Domains\Core\Internal\Person;
 use App\Domains\Guests\Public\Actions\DeleteHousehold;
 use App\Domains\Guests\Public\Exceptions\HouseholdDeletionRefused;
 use App\Models\User;
+use Illuminate\Support\Facades\DB;
+use Tests\Support\Tenancy\AdvisoryLock;
 use Tests\Support\Tenancy\TenantAB;
 
 /*
@@ -139,3 +141,35 @@ it('does not touch a household of B when A tries to drop its linked person (A/B)
         ->assertNotFound();
     $this->ab->assertBIntact();
 });
+
+/*
+ * Tâche 55b1 (m154) : le garde « personne liée à un compte » lit `memberships` ; il est lu et le foyer écrit sous le verrou
+ * d'équipe du mariage, le même que celui des écritures d'équipe (octroi, retrait de droit, retrait de membre).
+ */
+
+it('deletes and updates a household under the team advisory lock of the wedding (m154)', function (): void {
+    $household = $this->ab->inA(fn () => Household::factory()->create(['name' => 'Famille Durand']));
+    $loner = $this->ab->inA(fn () => Person::factory()->create(['first_name' => 'Cleo', 'household_id' => $household->id]));
+    $weddingId = $this->ab->a->id;
+    $seen = [];
+    Household::deleting(function () use (&$seen, $weddingId): void {
+        $seen[] = AdvisoryLock::isFree($weddingId, 'team');
+    });
+    Household::updating(function () use (&$seen, $weddingId): void {
+        $seen[] = AdvisoryLock::isFree($weddingId, 'team');
+    });
+
+    $this->actingAs($this->editor)
+        ->put('https://'.config('hosts.app').'/w/alpha/guests/households/'.$household->id, [
+            'seen_ids' => [$loner->id],
+            'name' => 'Famille Durand-Martin',
+            'email' => null,
+            'phone' => null,
+            'members' => [['id' => $loner->id, 'first_name' => 'Cleo', 'last_name' => 'Durand', 'kind' => 'adult', 'email' => null, 'phone' => null]],
+        ])->assertSessionDoesntHaveErrors();
+    $this->actingAs($this->editor)
+        ->delete('https://'.config('hosts.app').'/w/alpha/guests/households/'.$household->id)
+        ->assertSessionDoesntHaveErrors();
+
+    expect($seen)->toHaveCount(2)->and(array_unique($seen))->toBe([false]);
+})->skip(fn (): bool => DB::connection()->getDriverName() !== 'pgsql', 'The advisory lock needs PostgreSQL (make test-pg).');

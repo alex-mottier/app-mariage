@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Domains\Guests\Public\Actions;
 
+use App\Domains\Access\Public\Actions\GrantPermission;
 use App\Domains\Access\Public\Actions\RevokeInvitationLink;
 use App\Domains\Access\Public\Queries\ListAccountLinkedPeople;
 use App\Domains\Compliance\Public\Actions\RecordAuditEvent;
@@ -12,7 +13,7 @@ use App\Domains\Core\Internal\Household;
 use App\Domains\Core\Internal\Person;
 use App\Domains\Guests\Public\Exceptions\HouseholdDeletionRefused;
 use App\Models\User;
-use App\Support\Database\Atomically;
+use App\Support\Tenancy\SerializedPerWedding;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 
 /**
@@ -30,12 +31,12 @@ use Illuminate\Database\Eloquent\ModelNotFoundException;
  */
 final readonly class DeleteHousehold
 {
-    public function __construct(private Atomically $atomically, private RecordAuditEvent $audit, private RevokeInvitationLink $revokeLink, private ListAccountLinkedPeople $linked) {}
+    public function __construct(private SerializedPerWedding $serialized, private RecordAuditEvent $audit, private RevokeInvitationLink $revokeLink, private ListAccountLinkedPeople $linked) {}
 
     public function __invoke(User $actor, string $householdId): void
     {
         try {
-            ($this->atomically)(fn () => $this->delete($actor, $householdId));
+            ($this->serialized)(GrantPermission::LOCK, fn () => $this->delete($actor, $householdId));
         } catch (HouseholdDeletionRefused $refused) {
             ($this->audit)(AuditAction::HouseholdDeleteRefused, $actor, meta: ['rule' => 'linked_account']);
 

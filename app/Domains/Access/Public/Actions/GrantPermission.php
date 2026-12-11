@@ -13,7 +13,7 @@ use App\Domains\Access\Public\Permission;
 use App\Domains\Compliance\Public\Actions\RecordAuditEvent;
 use App\Domains\Compliance\Public\AuditAction;
 use App\Models\User;
-use App\Support\Database\Atomically;
+use App\Support\Tenancy\SerializedPerWedding;
 use Illuminate\Database\UniqueConstraintViolationException;
 
 /**
@@ -34,7 +34,10 @@ use Illuminate\Database\UniqueConstraintViolationException;
  */
 final readonly class GrantPermission
 {
-    public function __construct(private PermissionResolver $resolver, private RecordAuditEvent $audit, private Atomically $atomically) {}
+    /** Verrou par mariage commun à toutes les écritures d'équipe (m150) : octroi, retrait de droit, retrait de membre, écriture de foyer. */
+    public const string LOCK = 'team';
+
+    public function __construct(private PermissionResolver $resolver, private RecordAuditEvent $audit, private SerializedPerWedding $serialized) {}
 
     public function __invoke(User $actor, Permission $permission, ?string $personId = null, ?string $groupId = null): void
     {
@@ -43,7 +46,7 @@ final readonly class GrantPermission
         }
 
         try {
-            ($this->atomically)(fn () => $this->grant($actor, $permission, $personId, $groupId));
+            ($this->serialized)(self::LOCK, fn () => $this->grant($actor, $permission, $personId, $groupId));
         } catch (GrantRefused $refused) {
             ($this->audit)(AuditAction::GrantRefused, $actor, meta: ['rule' => $refused->rule(), 'permission' => $permission]);
 

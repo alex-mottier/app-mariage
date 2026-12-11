@@ -12,7 +12,7 @@ use App\Domains\Access\Public\Permission;
 use App\Domains\Compliance\Public\Actions\RecordAuditEvent;
 use App\Domains\Compliance\Public\AuditAction;
 use App\Models\User;
-use App\Support\Database\Atomically;
+use App\Support\Tenancy\SerializedPerWedding;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 
 /**
@@ -36,7 +36,7 @@ use Illuminate\Database\Eloquent\ModelNotFoundException;
  */
 final readonly class RevokePermission
 {
-    public function __construct(private PermissionResolver $resolver, private RecordAuditEvent $audit, private Atomically $atomically) {}
+    public function __construct(private PermissionResolver $resolver, private RecordAuditEvent $audit, private SerializedPerWedding $serialized) {}
 
     public function __invoke(User $actor, Permission $permission, ?string $personId = null, ?string $groupId = null): void
     {
@@ -45,7 +45,7 @@ final readonly class RevokePermission
         }
 
         try {
-            ($this->atomically)(fn () => $this->revoke($actor, $permission, $personId, $groupId));
+            ($this->serialized)(GrantPermission::LOCK, fn () => $this->revoke($actor, $permission, $personId, $groupId));
         } catch (GrantRefused $refused) {
             ($this->audit)(AuditAction::GrantRefused, $actor, meta: ['rule' => $refused->rule(), 'permission' => $permission]);
 
