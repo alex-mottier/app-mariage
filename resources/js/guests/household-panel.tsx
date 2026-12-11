@@ -33,6 +33,7 @@ import {
 import { HouseholdEventsSection } from '@/guests/household-events';
 import { Field, PersonIdentityFields } from '@/guests/person-fields';
 import { NewPersonGroups } from '@/guests/new-person-groups';
+import { PlusOneBadge, PlusOneField } from '@/guests/plus-one';
 import { PersonGroups } from '@/guests/person-groups';
 import { t } from '@/guests/t';
 import { destroy, store, update } from '@/routes/wedding/households';
@@ -315,6 +316,13 @@ function MemberFieldset({
                     onChange={onChange}
                 />
             )}
+            <PlusOneField
+                id={`member-${index}-plus-one`}
+                member={member}
+                saved={saved}
+                error={error('plus_one_allowed')}
+                onChange={onChange}
+            />
             {canRemove && (
                 <Button
                     type="button"
@@ -364,6 +372,7 @@ function HouseholdReadOnly({ household }: { household: Household }) {
                                     {t('guests.kind.child')}
                                 </Badge>
                             )}
+                            <PlusOneBadge info={member} />
                             <span className="block text-xs text-muted-foreground">
                                 {[member.email, member.phone]
                                     .filter(Boolean)

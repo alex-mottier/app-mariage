@@ -22,6 +22,9 @@ afterEach(async () => {
 });
 
 const marie: App.Domains.Guests.Public.Data.PersonData = {
+    plusOneAllowed: false,
+    plusOneName: null,
+    plusOneOfName: null,
     id: '0190aaaa-0000-7000-8000-000000000002',
     firstName: 'Marie',
     lastName: 'Martin',
@@ -75,6 +78,62 @@ describe('personPanelTitle', () => {
     });
 });
 
+describe('PersonPanel plus-one', () => {
+    it('sends the checked allowance with Enregistrer', () => {
+        open({ ...marie, plusOneAllowed: true });
+        mount(<PersonPanel id={marie.id} />);
+
+        expect(input('#person-plus-one').getAttribute('aria-checked')).toBe(
+            'true',
+        );
+
+        click(document.querySelector('#person-plus-one')!);
+        submit();
+
+        expect(router.put.mock.calls[0][1]).toMatchObject({
+            plus_one_allowed: false,
+        });
+    });
+
+    it('sends the allowance of a new guest', () => {
+        open(null, true, 'person');
+        mount(<PersonPanel id={null} />);
+
+        click(document.querySelector('#person-plus-one')!);
+        submit();
+
+        expect(router.post.mock.calls[0][1]).toMatchObject({
+            plus_one_allowed: true,
+        });
+    });
+
+    it('locks the box while the plus-one exists, and names it', () => {
+        open({ ...marie, plusOneAllowed: true, plusOneName: 'Paul Durand' });
+        mount(<PersonPanel id={marie.id} />);
+
+        expect(
+            document
+                .querySelector('#person-plus-one')!
+                .hasAttribute('disabled'),
+        ).toBe(true);
+        expect(document.body.textContent).toContain('Paul Durand');
+    });
+
+    it('shows a plus-one as such, without a box and without sending an allowance', () => {
+        open({ ...marie, plusOneOfName: 'Léo' });
+        mount(<PersonPanel id={marie.id} />);
+
+        expect(document.querySelector('#person-plus-one')).toBeNull();
+        expect(document.body.textContent).toContain('+1 de Léo');
+
+        submit();
+
+        expect(router.put.mock.calls[0][1]).not.toHaveProperty(
+            'plus_one_allowed',
+        );
+    });
+});
+
 describe('PersonPanel', () => {
     it('shows a loading state while the sheet of another person is still on the page', () => {
         open(null, true, `person:${marie.id}`);
@@ -119,6 +178,7 @@ describe('PersonPanel', () => {
             kind: 'adult',
             email: 'marie@example.test',
             phone: null,
+            plus_one_allowed: false,
         });
     });
 

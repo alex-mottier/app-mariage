@@ -13,6 +13,10 @@ export type MemberFields = {
     group_ids: string[];
     /** Noms de groupes à créer avec la personne (24f), sans événement ni droit. */
     new_groups: string[];
+    /** Peut venir accompagné(e) (32c2) : envoyé avec « Enregistrer », sauf pour un +1 (il n'en a pas). */
+    plus_one_allowed: boolean;
+    /** Cette personne est le +1 de quelqu'un (32c2) : pas de case, rien n'est envoyé. */
+    is_plus_one: boolean;
 };
 
 export type HouseholdFields = {
@@ -36,6 +40,8 @@ export const blankMember = (): MemberFields => ({
     phone: '',
     group_ids: [],
     new_groups: [],
+    plus_one_allowed: false,
+    is_plus_one: false,
 });
 
 /** Un foyer neuf : une personne vide, prête à saisir. */
@@ -60,6 +66,8 @@ export const fieldsOf = (household: Household): HouseholdFields => ({
         phone: member.phone ?? '',
         group_ids: [],
         new_groups: [],
+        plus_one_allowed: member.plusOneAllowed,
+        is_plus_one: member.plusOneOfName !== null,
     })),
     seenIds: household.members.map((member) => member.id),
 });
@@ -89,6 +97,9 @@ export function payloadOf(fields: HouseholdFields): Record<string, unknown> {
             phone: clean(member.phone),
             ...(member.id === null
                 ? { group_ids: member.group_ids, new_groups: member.new_groups }
+                : {}),
+            ...(!member.is_plus_one
+                ? { plus_one_allowed: member.plus_one_allowed }
                 : {}),
         })),
     };

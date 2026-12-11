@@ -160,6 +160,9 @@ householdId: string,
 householdName: string,
 groups: string[],
 response: App.Domains.Guests.Public.Data.GuestResponseStatus,
+plusOneAllowed: boolean,
+plusOneName: string | null,
+plusOneOfName: string | null,
 };
 export type GuestResponseStatus = 'pending';
 export type HouseholdData = {
@@ -186,6 +189,9 @@ kind: App.Domains.Core.Public.PersonKind,
 email: string | null,
 phone: string | null,
 groups: App.Domains.Access.Public.Data.GroupData[],
+plusOneAllowed: boolean,
+plusOneName: string | null,
+plusOneOfName: string | null,
 };
 export type HouseholdRsvpData = {
 deadline: string | null,
@@ -212,6 +218,9 @@ phone: string | null,
 householdId: string,
 householdName: string,
 groups: App.Domains.Access.Public.Data.GroupData[],
+plusOneAllowed: boolean,
+plusOneName: string | null,
+plusOneOfName: string | null,
 };
 export type PersonEventExceptionData = {
 personId: string,

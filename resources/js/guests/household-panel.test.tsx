@@ -34,6 +34,9 @@ const martin: App.Domains.Guests.Public.Data.HouseholdData = {
     phone: null,
     members: [
         {
+            plusOneAllowed: false,
+            plusOneName: null,
+            plusOneOfName: null,
             id: '0190aaaa-0000-7000-8000-000000000002',
             firstName: 'Marie',
             lastName: 'Martin',

@@ -15,6 +15,9 @@ const householdId = '0190aaaa-0000-7000-8000-000000000001';
 const person = (
     overrides: Partial<App.Domains.Guests.Public.Data.GuestPersonRowData>,
 ): App.Domains.Guests.Public.Data.GuestPersonRowData => ({
+    plusOneAllowed: false,
+    plusOneName: null,
+    plusOneOfName: null,
     id: 'p1',
     name: 'Marie Martin',
     kind: 'adult',
@@ -40,6 +43,34 @@ describe('guest list on a phone (stacked rows)', () => {
         expect(link.getAttribute('aria-label')).toBe(
             'Ouvrir la fiche de Marie Martin',
         );
+    });
+
+    it('shows the plus-one of a row: allowance, name of the plus-one, or "plus-one of"', () => {
+        mount(
+            <PeopleTable
+                rows={[
+                    person({ id: 'a', name: 'Anne', plusOneAllowed: true }),
+                    person({
+                        id: 'b',
+                        name: 'Bob',
+                        plusOneAllowed: true,
+                        plusOneName: 'Paul Durand',
+                    }),
+                    person({ id: 'c', name: 'Paul', plusOneOfName: 'Bob' }),
+                    person({ id: 'd', name: 'Dora' }),
+                ]}
+                url={url}
+            />,
+        );
+
+        const text = document.querySelector(
+            '[data-test="guest-list"]',
+        )!.textContent;
+
+        expect(text).toContain('+1 accordé');
+        expect(text).toContain('+1 : Paul Durand');
+        expect(text).toContain('+1 de Bob');
+        expect(text?.match(/\+1/g)).toHaveLength(3);
     });
 
     it('opens the household panel from the household name of a person row', () => {

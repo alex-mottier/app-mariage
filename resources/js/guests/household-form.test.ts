@@ -15,6 +15,9 @@ const sheet: App.Domains.Guests.Public.Data.HouseholdData = {
     phone: '+41 79 000 00 00',
     members: [
         {
+            plusOneAllowed: false,
+            plusOneName: null,
+            plusOneOfName: null,
             id: 'p1',
             firstName: 'Marie',
             lastName: null,
@@ -24,6 +27,9 @@ const sheet: App.Domains.Guests.Public.Data.HouseholdData = {
             groups: [],
         },
         {
+            plusOneAllowed: false,
+            plusOneName: null,
+            plusOneOfName: null,
             id: 'p2',
             firstName: 'Zoé',
             lastName: 'Martin',
@@ -71,6 +77,7 @@ describe('household form', () => {
             kind: 'adult',
             email: 'marie@example.test',
             phone: null,
+            plus_one_allowed: false,
         });
     });
 
@@ -103,7 +110,19 @@ describe('household form', () => {
             'kind',
             'email',
             'phone',
+            'plus_one_allowed',
         ]);
+    });
+
+    it('sends no allowance for a plus-one, who cannot bring one', () => {
+        const fields = fieldsOf(sheet);
+        const members = fields.members.map((member, at) =>
+            at === 0 ? { ...member, is_plus_one: true } : member,
+        );
+        const sent = payloadOf({ ...fields, members }).members as object[];
+
+        expect(sent[0]).not.toHaveProperty('plus_one_allowed');
+        expect(sent[1]).toHaveProperty('plus_one_allowed');
     });
 
     it('removes a member but never the last one', () => {
