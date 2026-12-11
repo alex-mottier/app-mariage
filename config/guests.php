@@ -29,6 +29,9 @@ return [
     // fenêtre de ce nombre de minutes (0 = une ligne par visite). Une réponse envoyée est toujours notée.
     'access_log_window_minutes' => 30,
 
+    // Date limite de réponse (tâche 32a) : le dernier jour est compris, jusqu'à 23 h 59 à l'heure de ce fuseau (mariages de la phase 1 : Suisse).
+    'rsvp_timezone' => 'Europe/Zurich',
+
     // Import d'un tableur (tâche 25, S15) : taille du fichier (2 Mo), lignes (en-tête compris), colonnes ; XLSX = archive zip,
     // bornée avant lecture (entrées, taille décompressée totale, taux de compression par entrée) ; lignes de problèmes gardées.
     'import' => [
