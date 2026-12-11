@@ -58,7 +58,7 @@ it('adds a guest on its own at 375 px: a household of one is created and its she
 });
 
 it('keeps the whole selection bar visible and clickable with a sheet open', function (int $width): void {
-    Person::factory()->count(30)->create(['household_id' => null]);
+    Person::factory()->count(30)->create();
 
     $page = visit('/w/alpha/guests')->on()->desktop()->resize($width, 800);
 

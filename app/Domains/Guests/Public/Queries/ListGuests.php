@@ -104,7 +104,7 @@ final readonly class ListGuests
      */
     private function householdRows(Collection $people, Collection $households, ?string $householdId, GroupMembershipsData $memberships): array
     {
-        $byHousehold = $people->filter(fn (Person $person): bool => $person->household_id !== null)->groupBy('household_id');
+        $byHousehold = $people->groupBy('household_id');
         $rows = [];
 
         foreach ($households as $household) {

@@ -17,10 +17,12 @@ use App\Domains\Core\Public\Actions\CreateEvent;
 use App\Domains\Core\Public\Data\EventInput;
 use App\Domains\Core\Public\PersonKind;
 use App\Domains\Core\Public\Queries\ListEvents;
+use App\Domains\Guests\Public\Actions\CreatePerson;
 use App\Domains\Guests\Public\Actions\InviteGroupToEvent;
 use App\Domains\Guests\Public\Actions\SetPersonEventException;
 use App\Domains\Guests\Public\Actions\SetRsvpDeadline;
 use App\Domains\Guests\Public\Actions\SubmitRsvp;
+use App\Domains\Guests\Public\Data\PersonInput;
 use App\Domains\Guests\Public\Data\RsvpAnswerInput;
 use App\Domains\Guests\Public\Queries\ShowHouseholdRsvp;
 use App\Models\User;
@@ -55,6 +57,7 @@ class DatabaseSeeder extends Seeder
         }
 
         $this->guests($demo);
+        $this->soloGuest($demo, $user);
         $this->coOrganizer($demo);
         $this->guests($autre, [
             'Famille Dubois' => [['Élise', 'Dubois', PersonKind::Adult], ['Karim', 'Dubois', PersonKind::Adult], ['Lina', 'Dubois', PersonKind::Child]],
@@ -210,6 +213,21 @@ class DatabaseSeeder extends Seeder
         });
     }
 
+    /**
+     * Anouk Zeller, une invitée seule du mariage `demo` : un foyer d'une personne à son nom, créé par l'Action publique
+     * (tâche 24e1, tout invité a un foyer). Idempotent : une Anouk déjà là (base semée avant, rattachée par migration) suffit.
+     */
+    private function soloGuest(Wedding $wedding, User $user): void
+    {
+        app(WeddingContext::class)->run($wedding, function () use ($user): void {
+            if (Person::query()->where('first_name', 'Anouk')->where('last_name', 'Zeller')->exists()) {
+                return;
+            }
+
+            app(CreatePerson::class)($user, new PersonInput(firstName: 'Anouk', lastName: 'Zeller', kind: PersonKind::Adult, email: null, phone: null));
+        });
+    }
+
     private function groupId(string $name): ?string
     {
         foreach (app(ListGroupMemberships::class)()->groups as $group) {
@@ -234,7 +252,6 @@ class DatabaseSeeder extends Seeder
                 return;
             }
 
-            $standalone = $households === null;
             $households ??= [
                 'Famille Rochat' => [['Claire', 'Rochat', PersonKind::Adult], ['Julien', 'Rochat', PersonKind::Adult], ['Zoé', 'Rochat', PersonKind::Child]],
                 'Famille Nguyen' => [['Anh', 'Nguyen', PersonKind::Adult], ['Mai', 'Nguyen', PersonKind::Adult]],
@@ -246,13 +263,9 @@ class DatabaseSeeder extends Seeder
                 $household = Household::query()->create(['name' => $name]);
 
                 foreach ($members as [$firstName, $lastName, $kind]) {
-                    Person::query()->create(['first_name' => $firstName, 'last_name' => $lastName, 'kind' => $kind])
+                    (new Person)->fill(['first_name' => $firstName, 'last_name' => $lastName, 'kind' => $kind])
                         ->forceFill(['household_id' => $household->id])->save();
                 }
-            }
-
-            if ($standalone) {
-                Person::query()->create(['first_name' => 'Anouk', 'last_name' => 'Zeller']);
             }
         });
     }
