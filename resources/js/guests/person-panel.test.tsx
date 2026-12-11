@@ -2,7 +2,14 @@
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
 import { PersonPanel, PersonPanelFooter } from './person-panel';
 import { personPanelTitle } from './person-title';
-import { click, lea, mount, setPage, unmount } from '@/shell/test-support';
+import {
+    click,
+    lea,
+    mount,
+    setPage,
+    unmount,
+    waitFor,
+} from '@/shell/test-support';
 
 const router = vi.hoisted(() => ({
     post: vi.fn(),
@@ -79,9 +86,12 @@ describe('personPanelTitle', () => {
 });
 
 describe('PersonPanel plus-one', () => {
-    it('sends the checked allowance with Enregistrer', () => {
+    it('sends the checked allowance with Enregistrer', async () => {
         open({ ...marie, plusOneAllowed: true });
         mount(<PersonPanel id={marie.id} />);
+        await waitFor(() =>
+            expect(document.querySelector('#person-plus-one')).not.toBeNull(),
+        );
 
         expect(input('#person-plus-one').getAttribute('aria-checked')).toBe(
             'true',
@@ -95,9 +105,12 @@ describe('PersonPanel plus-one', () => {
         });
     });
 
-    it('sends the allowance of a new guest', () => {
+    it('sends the allowance of a new guest', async () => {
         open(null, true, 'person');
         mount(<PersonPanel id={null} />);
+        await waitFor(() =>
+            expect(document.querySelector('#person-plus-one')).not.toBeNull(),
+        );
 
         click(document.querySelector('#person-plus-one')!);
         submit();
@@ -107,9 +120,12 @@ describe('PersonPanel plus-one', () => {
         });
     });
 
-    it('locks the box while the plus-one exists, and names it', () => {
+    it('locks the box while the plus-one exists, and names it', async () => {
         open({ ...marie, plusOneAllowed: true, plusOneName: 'Paul Durand' });
         mount(<PersonPanel id={marie.id} />);
+        await waitFor(() =>
+            expect(document.querySelector('#person-plus-one')).not.toBeNull(),
+        );
 
         expect(
             document

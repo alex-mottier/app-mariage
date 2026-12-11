@@ -1,7 +1,5 @@
-import InputError from '@/components/input-error';
 import { Badge } from '@/components/ui/badge';
-import { Checkbox } from '@/components/ui/checkbox';
-import { Label } from '@/components/ui/label';
+import { lazy, Suspense } from 'react';
 import type { MemberFields } from '@/guests/household-form';
 import { t } from '@/guests/t';
 
@@ -32,52 +30,26 @@ export function PlusOneBadge({ info }: { info: PlusOneInfo }) {
     return label === null ? null : <Badge variant="outline">{label}</Badge>;
 }
 
+const PlusOneCheckbox = lazy(() => import('@/guests/plus-one-field'));
+
 /**
- * Case « Peut venir accompagné(e) » d'une personne du formulaire. Un +1 n'en a pas (il ne peut pas amener un +1) ; le droit ne se
- * retire pas tant que son +1 existe (le serveur le refuse aussi : 422).
+ * Case « Peut venir accompagné(e) » d'une personne du formulaire, chargée à la demande (la case Radix pèse dans la page la plus
+ * lourde du back-office, dont le budget n'a plus de marge) ; la place est réservée pendant le chargement. Un +1 n'en a pas.
  */
-export function PlusOneField({
-    id,
-    member,
-    saved,
-    error,
-    onChange,
-}: {
+export function PlusOneField(props: {
     id: string;
     member: MemberFields;
     saved?: PlusOneInfo;
     error?: string;
     onChange: (change: Partial<MemberFields>) => void;
 }) {
-    if (saved?.plusOneOfName != null) {
+    if (props.saved?.plusOneOfName != null) {
         return null;
     }
 
-    const locked = saved?.plusOneName != null;
-
     return (
-        <div className="space-y-1.5">
-            <div className="flex items-center gap-2">
-                <Checkbox
-                    id={id}
-                    checked={member.plus_one_allowed}
-                    disabled={locked}
-                    aria-describedby={`${id}-hint`}
-                    onCheckedChange={(checked) =>
-                        onChange({ plus_one_allowed: checked === true })
-                    }
-                    className="size-5"
-                />
-                <Label htmlFor={id}>{t('guests.plusOne.allow')}</Label>
-            </div>
-            <p id={`${id}-hint`} className="text-xs text-muted-foreground">
-                {locked
-                    ? t('guests.plusOne.locked', {
-                          name: saved?.plusOneName ?? '',
-                      })
-                    : t('guests.plusOne.hint')}
-            </p>
-            <InputError message={error} id={`${id}-error`} role="alert" />
-        </div>
+        <Suspense fallback={<div className="h-14" aria-hidden="true" />}>
+            <PlusOneCheckbox {...props} />
+        </Suspense>
     );
 }
