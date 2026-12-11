@@ -410,7 +410,7 @@ describe('screen (32b)', function (): void {
             ->and(array_column($page['props']['form']['people'], 'firstName'))->toBe(['Anna', 'Ben', 'Léo'])
             ->and(array_column($page['props']['form']['events'], 'name'))->toBe(['Cérémonie', 'Repas'])
             ->and($page['props']['sent'])->toBeFalse()
-            ->and($page['props']['routes'])->toBe(['submit' => '/repondre', 'forget' => '/non-merci', 'home' => '/'])
+            ->and($page['props']['routes'])->toBe(['submit' => '/repondre', 'companion' => '/repondre/accompagnant', 'forget' => '/non-merci', 'home' => '/'])
             ->and(json_encode($page['props']))->not->toContain('Zoé')->not->toContain('Soirée')->not->toContain('Brunch');
     });
 

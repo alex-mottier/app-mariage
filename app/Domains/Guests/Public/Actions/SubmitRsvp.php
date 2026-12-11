@@ -46,13 +46,50 @@ final readonly class SubmitRsvp
             throw new RsvpRefused(RsvpRefusal::Closed);
         }
 
+        ($this->serialized)('rsvp', function () use ($householdId, $answers): void {
+            // Contrôles sous le verrou (32d) : un accompagnant retiré entre-temps (même verrou) n'a plus de réponse à recevoir.
+            $rows = $this->checked($householdId, $answers);
+            $householdId = strtolower($householdId);
+
+            foreach ($rows as $row) {
+                $attendance = Attendance::query()->where('event_id', $row['event_id'])->where('person_id', $row['person_id'])->first() ?? new Attendance;
+                $attendance->event_id = $row['event_id'];
+                $attendance->person_id = $row['person_id'];
+                $attendance->answered_by_household_id = $householdId;
+                $attendance->status = $row['status'];
+                $attendance->save();
+            }
+
+            $submission = new RsvpSubmission;
+            $submission->household_id = $householdId;
+            $submission->answers = array_map(
+                static fn (array $row): array => ['person_id' => $row['person_id'], 'event_id' => $row['event_id'], 'status' => $row['status']->value],
+                $rows,
+            );
+            $submission->save();
+
+            ($this->access)($householdId, AccessKind::Answered);
+        });
+    }
+
+    /**
+     * @param  list<RsvpAnswerInput>  $answers
+     * @return list<array{person_id: string, event_id: string, status: AttendanceStatus}>
+     *
+     * @throws RsvpRefused
+     */
+    private function checked(string $householdId, array $answers): array
+    {
+        if (! $this->deadline->isOpen()) {
+            throw new RsvpRefused(RsvpRefusal::Closed);
+        }
+
         $invited = Str::isUuid($householdId) ? ($this->invited)($householdId) : null;
 
         if ($invited === null || $answers === []) {
             throw new RsvpRefused(RsvpRefusal::Refused);
         }
 
-        $householdId = strtolower($householdId);
         $open = [];
 
         foreach ($invited->events as $event) {
@@ -77,25 +114,6 @@ final readonly class SubmitRsvp
             $rows[] = ['person_id' => $personId, 'event_id' => $eventId, 'status' => $answer->attending ? AttendanceStatus::Yes : AttendanceStatus::No];
         }
 
-        ($this->serialized)('rsvp', function () use ($householdId, $rows): void {
-            foreach ($rows as $row) {
-                $attendance = Attendance::query()->where('event_id', $row['event_id'])->where('person_id', $row['person_id'])->first() ?? new Attendance;
-                $attendance->event_id = $row['event_id'];
-                $attendance->person_id = $row['person_id'];
-                $attendance->answered_by_household_id = $householdId;
-                $attendance->status = $row['status'];
-                $attendance->save();
-            }
-
-            $submission = new RsvpSubmission;
-            $submission->household_id = $householdId;
-            $submission->answers = array_map(
-                static fn (array $row): array => ['person_id' => $row['person_id'], 'event_id' => $row['event_id'], 'status' => $row['status']->value],
-                $rows,
-            );
-            $submission->save();
-
-            ($this->access)($householdId, AccessKind::Answered);
-        });
+        return $rows;
     }
 }

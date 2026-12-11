@@ -11,6 +11,7 @@ use App\Domains\Guests\Internal\Attendance;
 use App\Domains\Guests\Internal\RsvpDeadline;
 use App\Domains\Guests\Public\Data\AttendanceStatus;
 use App\Domains\Guests\Public\Data\HouseholdRsvpData;
+use App\Domains\Guests\Public\Data\RsvpCompanionData;
 use App\Domains\Guests\Public\Data\RsvpEventAnswerData;
 use App\Domains\Guests\Public\Data\RsvpPersonData;
 
@@ -18,7 +19,7 @@ use App\Domains\Guests\Public\Data\RsvpPersonData;
  * Query : ce que le foyer de la session peut répondre, et ce qu'il a déjà répondu (tâche 32a ; lue par l'écran de la 32b). L'appelant
  * donne le foyer de la session, jamais un identifiant de la requête. Un événement n'y figure que s'il est invité à au moins une
  * personne du foyer, non supprimé et ouvert aux réponses (m85, m102) : c'est la même règle que celle de `SubmitRsvp`. Foyer inconnu,
- * supprimé ou d'un autre mariage : `null` (S5). Renvoie un DTO sans santé ni coordonnées (S8, S12).
+ * supprimé ou d'un autre mariage : `null` (S5). Le +1 d'une personne (32d) est une personne du foyer comme les autres (ses événements sont ceux de celle qui l'amène) ; `companions` dit qui a droit à un +1 et ce qui est saisi. Renvoie un DTO sans santé ni coordonnées (S8, S12).
  */
 final readonly class ShowHouseholdRsvp
 {
@@ -56,7 +57,9 @@ final readonly class ShowHouseholdRsvp
             ->concat($people->filter(fn (Person $person): bool => $person->kind !== PersonKind::Adult));
 
         $rows = [];
+        $companions = [];
         $used = [];
+        $plusOneOf = $people->whereNotNull('plus_one_of')->keyBy('plus_one_of');
 
         foreach ($ordered as $person) {
             $answers = [];
@@ -70,6 +73,12 @@ final readonly class ShowHouseholdRsvp
 
             if ($answers !== []) {
                 $rows[] = new RsvpPersonData($person->id, trim($person->first_name), $person->kind !== PersonKind::Adult, $answers);
+
+                if ($person->plus_one_allowed && $person->plus_one_of === null) {
+                    $plusOne = $plusOneOf->get($person->id);
+                    $lastName = $plusOne instanceof Person ? trim((string) $plusOne->last_name) : '';
+                    $companions[] = new RsvpCompanionData($person->id, trim($person->first_name), $plusOne instanceof Person ? trim($plusOne->first_name) : null, $lastName === '' ? null : $lastName);
+                }
             }
         }
 
@@ -78,6 +87,7 @@ final readonly class ShowHouseholdRsvp
             $this->deadline->isOpen(),
             array_values(array_filter($open, fn (EventData $event): bool => isset($used[$event->id]))),
             $rows,
+            $companions,
         );
     }
 }

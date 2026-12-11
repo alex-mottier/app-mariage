@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Controllers;
 
 use App\Auth\HouseholdGuard;
+use App\Domains\Guests\Public\Actions\SetCompanion;
 use App\Domains\Guests\Public\Actions\SubmitRsvp;
 use App\Domains\Guests\Public\Data\RsvpRefusal;
 use App\Domains\Guests\Public\Exceptions\RsvpRefused;
@@ -12,6 +13,7 @@ use App\Domains\Guests\Public\Queries\GreetHousehold;
 use App\Domains\Guests\Public\Queries\ShowHouseholdRsvp;
 use App\Http\Data\GuestRsvpRoutesData;
 use App\Http\Data\GuestWeddingData;
+use App\Http\Requests\SetCompanionRequest;
 use App\Http\Requests\SubmitRsvpRequest;
 use App\Support\Tenancy\WeddingContext;
 use Illuminate\Http\RedirectResponse;
@@ -36,6 +38,7 @@ final readonly class GuestRsvpController
         private WeddingContext $context,
         private HouseholdGuard $guard,
         private SubmitRsvp $submit,
+        private SetCompanion $setCompanion,
         private ShowHouseholdRsvp $show,
         private GreetHousehold $greet,
     ) {}
@@ -57,6 +60,7 @@ final readonly class GuestRsvpController
             'sent' => (bool) $request->session()->pull(self::SENT, false),
             'routes' => new GuestRsvpRoutesData(
                 submit: route('guest.rsvp.submit', ['slug' => $wedding->slug], false),
+                companion: route('guest.rsvp.companion', ['slug' => $wedding->slug], false),
                 forget: route('guest.household.forget', ['slug' => $wedding->slug], false),
                 home: route('guest.home', ['slug' => $wedding->slug], false),
             ),
@@ -76,6 +80,31 @@ final readonly class GuestRsvpController
         }
 
         $request->session()->put(self::SENT, true);
+
+        return redirect()->route('guest.rsvp', ['slug' => $this->context->wedding()->slug], 303);
+    }
+
+    /**
+     * Accompagnant (32d) : POST `/repondre/accompagnant`. Le foyer est celui de la session, jamais un champ ; la personne qui amène
+     * le +1 est cherchée dans ce foyer par l'Action. Refus : 422 avec l'erreur `companion` (`closed`, `full`, `name`, `refused`,
+     * sans détail sur l'accord). Succès : 303 vers l'écran, qui montre le +1 dans le récap des événements.
+     */
+    public function companion(SetCompanionRequest $request): RedirectResponse
+    {
+        $householdId = $this->guard->id();
+
+        abort_if($householdId === null, 403);
+
+        try {
+            ($this->setCompanion)($householdId, $request->personId(), $request->companion());
+        } catch (RsvpRefused $refused) {
+            throw ValidationException::withMessages(['companion' => match ($refused->reason) {
+                RsvpRefusal::Closed => 'closed',
+                RsvpRefusal::Full => 'full',
+                RsvpRefusal::InvalidName => 'name',
+                RsvpRefusal::Refused => 'refused',
+            }]);
+        }
 
         return redirect()->route('guest.rsvp', ['slug' => $this->context->wedding()->slug], 303);
     }
