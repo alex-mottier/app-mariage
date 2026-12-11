@@ -8,21 +8,59 @@ use App\Auth\HouseholdGuard;
 use App\Domains\Guests\Public\Actions\SubmitRsvp;
 use App\Domains\Guests\Public\Data\RsvpRefusal;
 use App\Domains\Guests\Public\Exceptions\RsvpRefused;
+use App\Domains\Guests\Public\Queries\GreetHousehold;
+use App\Domains\Guests\Public\Queries\ShowHouseholdRsvp;
+use App\Http\Data\GuestWeddingData;
 use App\Http\Requests\SubmitRsvpRequest;
 use App\Support\Tenancy\WeddingContext;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
+use Inertia\Inertia;
+use Inertia\Response;
 
 /**
  * Envoi des réponses d'un foyer (tâche 32a, S3, S5, S12, m102) : POST `/repondre`. Le foyer est celui de la session invité
  * (`HouseholdGuard`), jamais un champ de la requête. Sans session de foyer : 403, rien n'est écrit. Réponse refusée par les règles
  * du serveur : 422 avec l'erreur `answers` (`closed` : date limite passée ; `refused` : tout le reste, sans détail). Succès : 303
- * vers l'accueil du site du mariage ; l'écran de la tâche 32b choisira sa propre destination. Les props de lecture sont celles de
- * `ShowHouseholdRsvp`.
+ * vers l'écran (`show`, tâche 32b) qui affiche la confirmation. `show` : GET sans effet de bord (S1), lit le foyer de la session ;
+ * sans foyer reconnu, retour à l'accueil. Les adresses d'action sont passées en props (relatives, jamais en dur côté client, m122) ;
+ * les props sont des DTO sans santé ni coordonnées (S8, S12).
  */
 final readonly class GuestRsvpController
 {
-    public function __construct(private WeddingContext $context, private HouseholdGuard $guard, private SubmitRsvp $submit) {}
+    private const string SENT = 'guest.rsvp.sent';
+
+    public function __construct(
+        private WeddingContext $context,
+        private HouseholdGuard $guard,
+        private SubmitRsvp $submit,
+        private ShowHouseholdRsvp $show,
+        private GreetHousehold $greet,
+    ) {}
+
+    public function show(Request $request): Response|RedirectResponse
+    {
+        $householdId = $this->guard->id();
+        $wedding = $this->context->wedding();
+        $form = $householdId === null ? null : ($this->show)($householdId);
+
+        if ($householdId === null || $form === null) {
+            return redirect()->route('guest.home', ['slug' => $wedding->slug], 303);
+        }
+
+        return Inertia::render('rsvp', [
+            'wedding' => GuestWeddingData::fromWedding($wedding),
+            'household' => ($this->greet)($householdId),
+            'form' => $form,
+            'sent' => (bool) $request->session()->pull(self::SENT, false),
+            'routes' => [
+                'submit' => route('guest.rsvp.submit', ['slug' => $wedding->slug], false),
+                'forget' => route('guest.household.forget', ['slug' => $wedding->slug], false),
+                'home' => route('guest.home', ['slug' => $wedding->slug], false),
+            ],
+        ]);
+    }
 
     public function submit(SubmitRsvpRequest $request): RedirectResponse
     {
@@ -36,6 +74,8 @@ final readonly class GuestRsvpController
             throw ValidationException::withMessages(['answers' => $refused->reason === RsvpRefusal::Closed ? 'closed' : 'refused']);
         }
 
-        return redirect()->route('guest.home', ['slug' => $this->context->wedding()->slug], 303);
+        $request->session()->put(self::SENT, true);
+
+        return redirect()->route('guest.rsvp', ['slug' => $this->context->wedding()->slug], 303);
     }
 }
