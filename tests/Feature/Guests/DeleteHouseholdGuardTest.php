@@ -86,3 +86,55 @@ it('does not list the people of another wedding as linked', function (): void {
 
     $this->ab->inA(fn () => expect(app(ListAccountLinkedPeople::class)([$personB->id]))->toBe([]));
 });
+
+/*
+ * Même trou par la modification : renvoyer le foyer sans la personne liée à un compte la supprimerait en douceur, donc
+ * ferait taire les grants de ses groupes. Le retrait est refusé, et le refus journalisé.
+ */
+
+function householdWithout(string ...$keptIds): array
+{
+    return [
+        'name' => 'Famille Martin',
+        'email' => null,
+        'phone' => null,
+        'members' => array_map(fn (string $id): array => ['id' => $id, 'first_name' => 'Ben', 'last_name' => 'Martin', 'kind' => 'adult', 'email' => null, 'phone' => null], array_values($keptIds)),
+    ];
+}
+
+it('refuses to drop a person linked to an account from a household over HTTP, keeps the group grants and logs the refusal', function (): void {
+    $this->actingAs($this->editor)
+        ->put('https://'.config('hosts.app').'/w/alpha/guests/households/'.$this->household->id, householdWithout($this->friend->id))
+        ->assertSessionHasErrors(['members' => __('guests.household_linked_account_removal')]);
+
+    $this->ab->inA(function (): void {
+        expect(Person::query()->where('household_id', $this->household->id)->count())->toBe(2)
+            ->and(Household::query()->findOrFail($this->household->id)->name)->toBe('Famille Martin')
+            ->and(app(ResolvePermissions::class)($this->account)->has(Permission::BudgetView))->toBeTrue();
+
+        $event = AuditEvent::query()->sole();
+        expect($event->action)->toBe(AuditAction::HouseholdUpdateRefused)
+            ->and($event->actor_user_id)->toBe($this->editor->id)
+            ->and($event->meta)->toBe(['rule' => 'linked_account']);
+    });
+});
+
+it('still lets an editor drop a person without an account, and edit the linked person in place', function (): void {
+    $this->actingAs($this->editor)
+        ->put('https://'.config('hosts.app').'/w/alpha/guests/households/'.$this->household->id, householdWithout($this->member->id))
+        ->assertSessionHasNoErrors();
+
+    $this->ab->inA(function (): void {
+        expect(Person::query()->where('household_id', $this->household->id)->pluck('id')->all())->toBe([$this->member->id])
+            ->and(AuditEvent::query()->count())->toBe(0);
+    });
+});
+
+it('does not touch a household of B when A tries to drop its linked person (A/B)', function (): void {
+    $householdB = $this->ab->inB(fn () => Household::query()->firstOrFail());
+
+    $this->actingAs($this->editor)
+        ->put('https://'.config('hosts.app').'/w/alpha/guests/households/'.$householdB->id, householdWithout($this->friend->id))
+        ->assertNotFound();
+    $this->ab->assertBIntact();
+});
