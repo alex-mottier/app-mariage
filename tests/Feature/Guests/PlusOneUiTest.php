@@ -176,6 +176,19 @@ describe('m169: removing the person who brings a plus-one', function (): void {
         expect(Person::query()->count())->toBe(1);
     });
 
+    it('keeps the allowance when the plus-one is removed alone, and accepts a new plus-one afterwards (A1)', function (): void {
+        app(UpdateHousehold::class)($this->user, $this->household->id, ($this->input)([($this->keep)($this->marie)]));
+
+        $next = new Person;
+        $next->fill(['first_name' => 'Léa', 'last_name' => 'Roux', 'kind' => PersonKind::Adult]);
+        $next->household_id = $this->household->id;
+        $next->plus_one_of = $this->marie->id;
+        $next->save();
+
+        expect(($this->fresh)($this->marie)->plus_one_allowed)->toBeTrue()
+            ->and(Person::query()->where('plus_one_of', $this->marie->id)->pluck('first_name')->all())->toBe(['Léa']);
+    });
+
     it('lets both leave in one request', function (): void {
         $extra = Person::factory()->create(['first_name' => 'Zoé', 'household_id' => $this->household->id]);
 
