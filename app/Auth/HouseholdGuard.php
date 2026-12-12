@@ -34,6 +34,12 @@ final class HouseholdGuard implements Guard
         return $this->identity();
     }
 
+    /** Le foyer de la session (même chose que `user()`, typé : le contrat `Guard` le déclare en `Authenticatable`). */
+    public function household(): ?GuestHousehold
+    {
+        return $this->identity();
+    }
+
     private function identity(): ?GuestHousehold
     {
         $request = request();

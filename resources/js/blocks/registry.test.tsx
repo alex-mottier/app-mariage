@@ -123,7 +123,9 @@ describe('block registry (task 36)', () => {
                 data:
                     definition.type === 'programme'
                         ? { timezone: 'Europe/Zurich', events: [] }
-                        : null,
+                        : definition.type === 'repondre'
+                          ? { deadline: null, open: true }
+                          : null,
             };
         });
         const html = renderToStaticMarkup(<BlocksRenderer blocks={blocks} />);

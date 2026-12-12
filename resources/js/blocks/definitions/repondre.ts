@@ -2,8 +2,8 @@ import { z } from 'zod';
 import { defineBlock } from '../define-block.ts';
 
 /**
- * Bloc « Répondre » : l'invitation à répondre (RSVP). Le texte est éditorial ; la date limite et l'état de la réponse
- * du foyer viendront d'un fournisseur de données (tâches 32 et 38).
+ * Bloc « Répondre » : l'invitation à répondre (RSVP). Le texte est éditorial ; la date limite et son état (ouvert ou clos)
+ * viennent du fournisseur `rsvp_deadline` (PHP), seulement pour un foyer reconnu.
  */
 export const repondre = defineBlock({
     type: 'repondre',
@@ -30,4 +30,9 @@ export const repondre = defineBlock({
         intro: '',
         buttonLabel: 'Répondre',
     },
+    dataProvider: 'rsvp_deadline',
+    data: z.strictObject({
+        deadline: z.string().nullable(),
+        open: z.boolean(),
+    }),
 });

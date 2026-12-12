@@ -273,6 +273,10 @@ firstName: string | null,
 lastName: string | null,
 plusOneId: string | null,
 };
+export type RsvpDeadlineData = {
+deadline: string | null,
+open: boolean,
+};
 export type RsvpEventAnswerData = {
 eventId: string,
 status: App.Domains.Guests.Public.Data.AttendanceStatus | null,
