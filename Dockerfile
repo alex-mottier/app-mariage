@@ -45,7 +45,7 @@ USER www-data
 
 # ---------------------------------------------------------------- tools (build et dev seulement)
 FROM base AS tools
-ARG PNPM_VERSION=12.25.1
+ARG PNPM_VERSION=12.28.0
 USER root
 COPY --from=node /usr/local/lib/node_modules /usr/local/lib/node_modules
 RUN ln -s ../lib/node_modules/npm/bin/npm-cli.js /usr/local/bin/npm \
