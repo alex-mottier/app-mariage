@@ -6,6 +6,7 @@ namespace App\Domains\Access\Public;
 
 use App\Domains\Access\Internal\Grant;
 use App\Domains\Access\Internal\Group;
+use App\Domains\Access\Internal\Membership;
 use Illuminate\Database\Eloquent\Model;
 
 /**
@@ -19,6 +20,6 @@ final class AccessMorphMap
      */
     public static function aliases(): array
     {
-        return ['group' => Group::class, 'grant' => Grant::class];
+        return ['group' => Group::class, 'grant' => Grant::class, 'membership' => Membership::class];
     }
 }

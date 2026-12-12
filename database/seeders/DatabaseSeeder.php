@@ -60,6 +60,7 @@ class DatabaseSeeder extends Seeder
         $this->guests($demo);
         $this->soloGuest($demo, $user);
         $this->coOrganizer($demo);
+        $this->removableMember($demo);
         $this->guests($autre, [
             'Famille Dubois' => [['Élise', 'Dubois', PersonKind::Adult], ['Karim', 'Dubois', PersonKind::Adult], ['Lina', 'Dubois', PersonKind::Child]],
             'Thomas Blanc' => [['Thomas', 'Blanc', PersonKind::Adult]],
@@ -175,6 +176,20 @@ class DatabaseSeeder extends Seeder
         $user = User::query()->firstOrCreate(
             ['email' => 'coorganisateur@example.com'],
             User::factory()->make(['name' => 'Co-organisateur Démo', 'email' => 'coorganisateur@example.com'])->getAttributes(),
+        );
+
+        app(EnsureMembership::class)($wedding, $user, MembershipPreset::CoOrganizer);
+    }
+
+    /**
+     * Un second co-organisateur du mariage `demo` (`membre-retirable@example.com`), sans droit d'équipe, à retirer de l'équipe
+     * pour essayer `RemoveMember` (tâche 55b1, sans écran : l'écran arrive avec la 55b2). Idempotent, par `EnsureMembership`.
+     */
+    private function removableMember(Wedding $wedding): void
+    {
+        $user = User::query()->firstOrCreate(
+            ['email' => 'membre-retirable@example.com'],
+            User::factory()->make(['name' => 'Membre Retirable Démo', 'email' => 'membre-retirable@example.com'])->getAttributes(),
         );
 
         app(EnsureMembership::class)($wedding, $user, MembershipPreset::CoOrganizer);

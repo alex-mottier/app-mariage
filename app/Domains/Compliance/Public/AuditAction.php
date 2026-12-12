@@ -30,6 +30,7 @@ enum AuditAction: string
     case QrPdfDownloaded = 'qr_pdf.downloaded';
     case EventDeleted = 'event.deleted';
     case PlusOneAllowanceSet = 'plus_one.allowance_set';
+    case MemberRemoved = 'member.removed';
 
     /**
      * Liste blanche des clés de `meta` de l'action (S12) : clé => type. Type = `'uuid'`, `'int'`, `'bool'`, le nom d'une
@@ -59,6 +60,8 @@ enum AuditAction: string
             self::EventDeleted => ['responses' => 'int'],
             // Le droit au +1 d'une personne (le sujet) : accordé ou retiré, jamais son nom.
             self::PlusOneAllowanceSet => ['allowed' => 'bool'],
+            // Un membre retiré de l'équipe : l'appartenance est le sujet, jamais le compte ni la personne.
+            self::MemberRemoved => [],
         };
     }
 

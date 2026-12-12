@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Domains\Guests\Public\Actions;
 
+use App\Domains\Access\Public\Actions\GrantPermission;
 use App\Domains\Access\Public\Exceptions\GrantRefused;
 use App\Domains\Access\Public\Exceptions\GroupRefused;
 use App\Domains\Access\Public\Queries\ListAccountLinkedPeople;
@@ -66,7 +67,7 @@ final readonly class UpdateHousehold
     public function __invoke(User $actor, string $householdId, HouseholdInput $input): void
     {
         try {
-            ($this->serialized)(CountRemainingGuestSlots::LOCK, fn () => $this->update($actor, $householdId, $input));
+            ($this->serialized)(CountRemainingGuestSlots::LOCK, fn () => ($this->serialized)(GrantPermission::LOCK, fn () => $this->update($actor, $householdId, $input)));
         } catch (GrantRefused $refused) {
             $this->groups->refused($actor, $refused);
 
