@@ -24,7 +24,7 @@ use Illuminate\Support\Str;
  * jour, jamais doublé. `null` retire le +1 : ses réponses sont effacées, son lien remis à nul (m170) puis il est supprimé en douceur.
  * Le +1 est un invité adulte du même foyer, sans groupe : ses événements sont ceux de la personne qui l'amène (`InvitedEvents`).
  * Le nom est du texte brut (S4) : espaces réduits, ni caractère de contrôle ni `<` `>`, prénom de 1 à 100 caractères, nom de 100 au plus.
- * Le journal des accès est écrit par l'appelant, sans nom.
+ * Le journal des accès est écrit par l'appelant, sans nom ; le journal des envois reçoit l'ajout, le changement de nom et le retrait, avec l'identifiant du +1 seulement (m174).
  *
  * @throws RsvpRefused
  */
@@ -33,11 +33,11 @@ final readonly class CompanionWriter
     public function __construct(private CountRemainingGuestSlots $remaining, private InvitedEvents $invited) {}
 
     /**
-     * @return string|null l'identifiant du +1 créé, ou `null` (renommé, retiré, inchangé)
+     * @return array{companion: 'added'|'renamed'|'removed', person_id: string}|null ce qui a changé (m174, sans nom), ou `null` (inchangé)
      *
      * @throws RsvpRefused
      */
-    public function __invoke(string $householdId, CompanionChange $change): ?string
+    public function __invoke(string $householdId, CompanionChange $change): ?array
     {
         try {
             return $this->apply($householdId, $change);
@@ -47,9 +47,11 @@ final readonly class CompanionWriter
     }
 
     /**
+     * @return array{companion: 'added'|'renamed'|'removed', person_id: string}|null
+     *
      * @throws RsvpRefused
      */
-    private function apply(string $householdId, CompanionChange $change): ?string
+    private function apply(string $householdId, CompanionChange $change): ?array
     {
         $name = $change->companion === null ? null : self::cleaned($change->companion);
 
@@ -67,11 +69,13 @@ final readonly class CompanionWriter
         $plusOne = Person::query()->where('plus_one_of', $bringer->id)->first();
 
         if ($name === null) {
-            if ($plusOne instanceof Person) {
-                $this->remove($plusOne);
+            if (! $plusOne instanceof Person) {
+                return null;
             }
 
-            return null;
+            $this->remove($plusOne);
+
+            return ['companion' => 'removed', 'person_id' => $plusOne->id];
         }
 
         $this->assertInvitedSomewhere($household->id, $bringer->id);
@@ -81,6 +85,8 @@ final readonly class CompanionWriter
                 $plusOne->first_name = $name['first'];
                 $plusOne->last_name = $name['last'];
                 $plusOne->save();
+
+                return ['companion' => 'renamed', 'person_id' => $plusOne->id];
             }
 
             return null;
@@ -98,7 +104,7 @@ final readonly class CompanionWriter
         $created->plus_one_of = $bringer->id;
         $created->save();
 
-        return $created->id;
+        return ['companion' => 'added', 'person_id' => $created->id];
     }
 
     /** Une personne invitée à aucun événement ouvert aux réponses n'a pas de formulaire : on ne lui crée pas de +1. */

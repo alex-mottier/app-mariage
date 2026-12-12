@@ -104,6 +104,7 @@ class DatabaseSeeder extends Seeder
         $this->plusOneAllowanceForCamille($demo, $user);
         $this->rsvp($demo, '2027-05-01', 'Famille Rochat');
         $this->plusOneAllowanceForHugo($demo, $user);
+        $this->changedAnswersForMartin($demo);
     }
 
     /**
@@ -228,6 +229,43 @@ class DatabaseSeeder extends Seeder
 
             if ($answers !== []) {
                 app(SubmitRsvp::class)($household->id, $answers);
+            }
+        });
+    }
+
+    /**
+     * Réponses par événement (tâche 35a) : le foyer Martin répond oui à tout, puis Paul change d'avis pour son dernier événement ;
+     * son historique compte donc deux envois. Les autres foyers restent « sans réponse ». Idempotent : un foyer qui a déjà un envoi
+     * n'est pas retouché. Passe par l'Action publique `SubmitRsvp`, donc ne fait rien une fois la date limite passée.
+     */
+    private function changedAnswersForMartin(Wedding $wedding): void
+    {
+        app(WeddingContext::class)->run($wedding, function (): void {
+            $household = Household::query()->where('name', 'Famille Martin')->first();
+            $form = $household === null ? null : app(ShowHouseholdRsvp::class)($household->id);
+
+            if ($household === null || $form === null || ! $form->open) {
+                return;
+            }
+
+            $first = [];
+            $second = [];
+
+            foreach ($form->people as $person) {
+                foreach ($person->answers as $index => $answer) {
+                    if ($answer->status !== null) {
+                        return;
+                    }
+
+                    $first[] = new RsvpAnswerInput($person->id, $answer->eventId, true);
+                    $second[] = new RsvpAnswerInput($person->id, $answer->eventId, ! ($person->firstName === 'Paul' && $index === array_key_last($person->answers)));
+                }
+            }
+
+            foreach ([$first, $second] as $send) {
+                if ($send !== []) {
+                    app(SubmitRsvp::class)($household->id, $send);
+                }
             }
         });
     }

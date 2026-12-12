@@ -14,12 +14,13 @@ use LogicException;
 
 /**
  * Un envoi de réponses (tâche 32a, S12), en ajout seul : une ligne écrite, jamais modifiée ni supprimée, ni par le modèle ni par une requête de masse (`RsvpSubmissionBuilder`). `answers`
- * ne contient que des identifiants et le statut (`person_id`, `event_id`, `status`) ; aucune santé, aucun texte libre.
+ * ne contient que des identifiants et le statut (`person_id`, `event_id`, `status`) ; aucune santé, aucun texte libre. Un +1 ajouté, renommé ou
+ * retiré y laisse une ligne `companion` (`added`, `renamed` ou `removed`) avec son identifiant, sans nom (m174).
  *
  * @property string $id UUIDv7
  * @property string $wedding_id
  * @property string $household_id
- * @property list<array{person_id: string, event_id: string, status: string}> $answers
+ * @property list<array{person_id: string, event_id: string, status: string}|array{person_id: string, companion: string}> $answers
  * @property Carbon|null $created_at
  */
 #[UseEloquentBuilder(RsvpSubmissionBuilder::class)]

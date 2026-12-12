@@ -82,7 +82,15 @@ final readonly class SubmitRsvp
     private function write(string $householdId, array $answers, array $companions): void
     {
         // Contrôles sous le verrou (32d) : un accompagnant retiré entre-temps (même verrou) n'a plus de réponse à recevoir.
-        $created = $this->applyCompanions($householdId, $companions);
+        $changes = $this->applyCompanions($householdId, $companions);
+        $created = [];
+
+        foreach ($changes as $change) {
+            if ($change['companion'] === 'added') {
+                $created[] = $change['person_id'];
+            }
+        }
+
         $rows = [...$this->checked($householdId, $answers), ...$this->defaults($householdId, $created)];
         $householdId = strtolower($householdId);
 
@@ -97,10 +105,13 @@ final readonly class SubmitRsvp
 
         $submission = new RsvpSubmission;
         $submission->household_id = $householdId;
-        $submission->answers = array_map(
-            static fn (array $row): array => ['person_id' => $row['person_id'], 'event_id' => $row['event_id'], 'status' => $row['status']->value],
-            $rows,
-        );
+        $submission->answers = [
+            ...array_map(
+                static fn (array $row): array => ['person_id' => $row['person_id'], 'event_id' => $row['event_id'], 'status' => $row['status']->value],
+                $rows,
+            ),
+            ...$changes,
+        ];
         $submission->save();
 
         ($this->access)($householdId, AccessKind::Answered);
@@ -108,13 +119,13 @@ final readonly class SubmitRsvp
 
     /**
      * @param  list<CompanionChange>  $companions
-     * @return list<string> les +1 créés par cet envoi
+     * @return list<array{companion: 'added'|'renamed'|'removed', person_id: string}> les changements de +1 de cet envoi (m174)
      *
      * @throws RsvpRefused
      */
     private function applyCompanions(string $householdId, array $companions): array
     {
-        $created = [];
+        $changes = [];
         $seen = [];
 
         foreach ($companions as $change) {
@@ -125,14 +136,14 @@ final readonly class SubmitRsvp
             }
 
             $seen[$bringer] = true;
-            $id = ($this->companions)($householdId, $change);
+            $applied = ($this->companions)($householdId, $change);
 
-            if ($id !== null) {
-                $created[] = $id;
+            if ($applied !== null) {
+                $changes[] = $applied;
             }
         }
 
-        return $created;
+        return $changes;
     }
 
     /**

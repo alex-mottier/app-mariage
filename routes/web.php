@@ -6,6 +6,7 @@ use App\Http\Controllers\AccountHomeController;
 use App\Http\Controllers\DesignReferenceController;
 use App\Http\Controllers\EventController;
 use App\Http\Controllers\EventInvitationController;
+use App\Http\Controllers\EventResponsesController;
 use App\Http\Controllers\GroupController;
 use App\Http\Controllers\GuestImportController;
 use App\Http\Controllers\GuestListController;
@@ -119,6 +120,9 @@ Route::prefix('w/{wedding}')
                 Route::delete('{event}/people/{person}', [PersonEventExceptionController::class, 'clear'])->whereUuid(['event', 'person'])->name('wedding.events.people.clear');
             });
         });
+
+        // Réponses par événement (tâche 35a) : lecture seule, `rsvp.manage` (S9). Route non nommée (poids de l'entrée, comme `people`).
+        Route::get('events/{event}/responses', [EventResponsesController::class, 'show'])->middleware('can:rsvp.manage')->whereUuid('event');
 
         // Équipe (tâche 55b2b) : lecture et retrait réservés à `team.manage` ; le retrait est limité (`team-write`, m45).
         Route::middleware('can:team.manage')->prefix('team')->group(function (): void {
