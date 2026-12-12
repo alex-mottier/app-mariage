@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Domains\Site\Public\Providers;
 
-use App\Domains\Guests\Public\Queries\ShowHouseholdRsvp;
+use App\Domains\Guests\Public\Queries\ShowRsvpDeadline;
 use App\Support\Blocks\DataProviderInterface;
 use App\Support\Blocks\GuestViewer;
 use App\Support\Tenancy\WeddingContext;
@@ -17,7 +17,7 @@ use App\Support\Tenancy\WeddingContextMismatch;
  */
 final readonly class RsvpDeadlineProvider implements DataProviderInterface
 {
-    public function __construct(private WeddingContext $context, private ShowHouseholdRsvp $rsvp) {}
+    public function __construct(private WeddingContext $context, private ShowRsvpDeadline $deadline) {}
 
     public function key(): string
     {
@@ -34,8 +34,8 @@ final readonly class RsvpDeadlineProvider implements DataProviderInterface
             throw WeddingContextMismatch::forContextChange($viewer->weddingId, $this->context->id());
         }
 
-        $rsvp = ($this->rsvp)($viewer->householdId);
+        $deadline = ($this->deadline)($viewer->householdId);
 
-        return $rsvp === null ? ['deadline' => null, 'open' => true] : ['deadline' => $rsvp->deadline, 'open' => $rsvp->open];
+        return $deadline === null ? ['deadline' => null, 'open' => true] : ['deadline' => $deadline->deadline, 'open' => $deadline->open];
     }
 }

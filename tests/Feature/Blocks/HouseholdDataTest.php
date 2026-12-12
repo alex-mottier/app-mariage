@@ -14,6 +14,7 @@ use App\Domains\Guests\Public\Actions\InviteGroupToEvent;
 use App\Domains\Guests\Public\Actions\SetPersonEventException;
 use App\Domains\Guests\Public\Actions\SetRsvpDeadline;
 use App\Domains\Site\Public\Providers\HouseholdEventsProvider;
+use App\Domains\Site\Public\Providers\RsvpDeadlineProvider;
 use App\Models\User;
 use App\Support\Blocks\BlockValidator;
 use App\Support\Blocks\GuestViewer;
@@ -39,10 +40,10 @@ function hdBlock(string $type, string $id, array $props): array
     return ['type' => $type, 'props' => ['id' => $id, 'enabled' => true, 'audience' => ['kind' => 'public', 'groups' => []], 'reveal' => 'none', ...$props]];
 }
 
-function hdDocument(): stdClass
+function hdDocument(bool $showVenues = true): stdClass
 {
     $blocks = [
-        hdBlock('programme', 'programme', ['title' => 'Programme', 'intro' => '', 'showVenues' => true, 'mapUrl' => '']),
+        hdBlock('programme', 'programme', ['title' => 'Programme', 'intro' => '', 'showVenues' => $showVenues, 'mapUrl' => '']),
         hdBlock('repondre', 'repondre', ['title' => 'Répondre', 'intro' => '', 'buttonLabel' => 'Répondre']),
     ];
     $section = ['type' => 'section', 'props' => [
@@ -208,4 +209,39 @@ it('takes the wedding of the viewer from the session household, not from the con
     hdSignIn($this->ab->a, $this->householdA);
 
     $this->get(hdHost($this->ab->a).'/demo/viewer')->assertOk()->assertJson(['weddingId' => $this->ab->a->id, 'householdId' => $this->householdA->id]);
+});
+
+it('keeps the venue and the address out of data-page when the block hides them (S8)', function (): void {
+    $this->ab->inA(fn () => $this->ceremony->update(['venue' => 'Chez Tante Lise', 'address' => 'Rue Secrète 7']));
+    app()->instance('tests.site-document', hdDocument(showVenues: false));
+    hdSignIn($this->ab->a, $this->householdA);
+
+    $response = $this->get(hdHost($this->ab->a).'/demo/session')->assertOk();
+    $event = hdData($response)['programme']['events'][0];
+
+    expect($event['name'])->toBe('Cérémonie')
+        ->and($event['venueName'])->toBe('')
+        ->and($event['venueAddress'])->toBe('')
+        ->and((string) $response->getContent())->not->toContain('Chez Tante Lise')->not->toContain('Rue Secrète');
+
+    $page = hdPage($response);
+    $headers = ['X-Inertia' => 'true', 'X-Inertia-Version' => $page['version'], 'X-Inertia-Partial-Component' => 'site', 'X-Inertia-Partial-Data' => 'blocks'];
+    $reload = $this->withHeaders($headers)->get(hdHost($this->ab->a).'/demo/session')->assertOk();
+
+    expect((string) $reload->getContent())->not->toContain('Chez Tante Lise')->not->toContain('Rue Secrète');
+});
+
+it('sends the venue and the address when the block shows them', function (): void {
+    $this->ab->inA(fn () => $this->ceremony->update(['venue' => 'Chez Tante Lise', 'address' => 'Rue Secrète 7']));
+    hdSignIn($this->ab->a, $this->householdA);
+
+    $event = hdData($this->get(hdHost($this->ab->a).'/demo/session'))['programme']['events'][0];
+
+    expect($event['venueName'])->toBe('Chez Tante Lise')->and($event['venueAddress'])->toBe('Rue Secrète 7');
+});
+
+it('refuses a viewer of another wedding on the reply block too (m181)', function (): void {
+    $viewer = new GuestViewer($this->ab->b->id, $this->householdA->id, []);
+
+    expect(fn () => app(RsvpDeadlineProvider::class)->provide($viewer, []))->toThrow(WeddingContextMismatch::class);
 });
