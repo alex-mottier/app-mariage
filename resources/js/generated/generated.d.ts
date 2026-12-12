@@ -305,6 +305,9 @@ emailVerified: boolean,
 }
 }
 namespace Support {
+namespace Blocks {
+export type SiteLocale = 'fr' | 'en' | 'de' | 'it';
+}
 namespace Hosts {
 export type HostGroup = 'app' | 'admin' | 'guest';
 }
