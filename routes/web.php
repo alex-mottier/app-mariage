@@ -6,6 +6,7 @@ use App\Http\Controllers\AccountHomeController;
 use App\Http\Controllers\DesignReferenceController;
 use App\Http\Controllers\EventController;
 use App\Http\Controllers\EventInvitationController;
+use App\Http\Controllers\EventResponsesController;
 use App\Http\Controllers\GroupController;
 use App\Http\Controllers\GuestImportController;
 use App\Http\Controllers\GuestListController;
@@ -117,6 +118,9 @@ Route::prefix('w/{wedding}')
                 Route::delete('{event}/people/{person}', [PersonEventExceptionController::class, 'clear'])->whereUuid(['event', 'person'])->name('wedding.events.people.clear');
             });
         });
+
+        // Réponses par événement (tâche 35a) : lecture seule, `rsvp.manage` (S9). Route non nommée (poids de l'entrée, comme `people`).
+        Route::get('events/{event}/responses', [EventResponsesController::class, 'show'])->middleware('can:rsvp.manage')->whereUuid('event');
 
         // Épinglés du compte (tâche 18e) : POST seulement ; le compte est celui de la session, le mariage celui du contexte.
         Route::post('pin', [WeddingPinController::class, 'store'])->name('wedding.pin');
