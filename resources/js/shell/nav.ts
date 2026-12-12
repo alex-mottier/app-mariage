@@ -1,10 +1,10 @@
 import {
     CalendarDays,
+    Check,
     Globe,
     House,
     ListChecks,
     Settings,
-    UserRoundCog,
     Users,
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
@@ -86,7 +86,7 @@ const planned: readonly PlannedEntry[] = [
     },
     {
         key: 'team',
-        icon: UserRoundCog,
+        icon: Check,
         href: (slug) => (slug === null ? null : team(slug).url),
         primary: false,
         shortcut: 'q',
