@@ -100,10 +100,27 @@ kind: number | null,
 email: number | null,
 phone: number | null,
 };
+export type CompanionChangeKind = 'added' | 'renamed' | 'removed';
 export type EventInvitationGridData = {
 events: App.Domains.Core.Public.Data.EventData[],
 groups: App.Domains.Guests.Public.Data.InvitedGroupRowData[],
 invited: Record<string, string[]>,
+};
+export type EventResponseRowData = {
+personId: string,
+name: string,
+householdId: string,
+householdName: string,
+status: App.Domains.Guests.Public.Data.EventResponseStatus,
+answeredAt: string | null,
+};
+export type EventResponseStatus = 'yes' | 'no' | 'pending';
+export type EventResponsesData = {
+event: App.Domains.Core.Public.Data.EventData,
+yes: number,
+no: number,
+pending: number,
+rows: App.Domains.Guests.Public.Data.EventResponseRowData[],
 };
 export type GuestFilterOptionData = {
 id: string,
@@ -193,12 +210,23 @@ plusOneAllowed: boolean,
 plusOneName: string | null,
 plusOneOfName: string | null,
 };
+export type HouseholdResponseLogData = {
+householdId: string,
+householdName: string,
+submissions: App.Domains.Guests.Public.Data.HouseholdSubmissionData[],
+};
 export type HouseholdRsvpData = {
 deadline: string | null,
 open: boolean,
 events: App.Domains.Core.Public.Data.EventData[],
 people: App.Domains.Guests.Public.Data.RsvpPersonData[],
 companions: App.Domains.Guests.Public.Data.RsvpCompanionData[],
+};
+export type HouseholdSubmissionData = {
+id: string,
+sentAt: string,
+answers: App.Domains.Guests.Public.Data.SubmissionAnswerData[],
+companions: App.Domains.Guests.Public.Data.SubmissionCompanionData[],
 };
 export type InvitedEventsData = {
 events: App.Domains.Core.Public.Data.EventData[],
@@ -246,6 +274,15 @@ isChild: boolean,
 answers: App.Domains.Guests.Public.Data.RsvpEventAnswerData[],
 };
 export type RsvpRefusal = 'closed' | 'refused' | 'full' | 'invalid_name';
+export type SubmissionAnswerData = {
+personName: string | null,
+eventName: string | null,
+status: App.Domains.Guests.Public.Data.AttendanceStatus,
+};
+export type SubmissionCompanionData = {
+kind: App.Domains.Guests.Public.Data.CompanionChangeKind,
+personName: string | null,
+};
 }
 }
 }

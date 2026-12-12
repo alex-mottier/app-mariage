@@ -186,8 +186,13 @@ it('seeds an RSVP deadline and the answers of one demo household, idempotently, 
         expect($form?->deadline)->toBe('2027-05-01')
             ->and($form?->open)->toBeTrue()
             ->and(Attendance::query()->count())->toBeGreaterThan(1)
-            ->and(RsvpSubmission::query()->count())->toBe(1)
-            ->and(Attendance::query()->where('status', 'no')->count())->toBe(1);
+            ->and(RsvpSubmission::query()->count())->toBe(3)
+            ->and(RsvpSubmission::query()->where('household_id', $household->id)->count())->toBe(1)
+            ->and(Attendance::query()->where('status', 'no')->count())->toBe(2);
+
+        // 35a : le foyer Martin a répondu deux fois (Paul change d'avis pour son dernier événement) ; Hugo et les Nguyen n'ont rien envoyé.
+        $martin = Household::query()->where('name', 'Famille Martin')->firstOrFail();
+        expect(RsvpSubmission::query()->where('household_id', $martin->id)->count())->toBe(2);
 
         $other = Household::query()->where('name', 'Famille Nguyen')->firstOrFail();
         expect(collect(app(ShowHouseholdRsvp::class)($other->id)?->people)->flatMap(fn ($person) => $person->answers)->every(fn ($answer) => $answer->status === null))->toBeTrue();
