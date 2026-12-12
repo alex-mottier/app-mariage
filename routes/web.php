@@ -14,6 +14,8 @@ use App\Http\Controllers\InvitationLinkController;
 use App\Http\Controllers\PersonController;
 use App\Http\Controllers\PersonEventExceptionController;
 use App\Http\Controllers\QrPdfController;
+use App\Http\Controllers\TeamController;
+use App\Http\Controllers\TeamMemberController;
 use App\Http\Controllers\WeddingHomeController;
 use App\Http\Controllers\WeddingPinController;
 use Illuminate\Support\Facades\Route;
@@ -116,6 +118,12 @@ Route::prefix('w/{wedding}')
                 Route::put('{event}/people/{person}', [PersonEventExceptionController::class, 'set'])->whereUuid(['event', 'person'])->name('wedding.events.people.except');
                 Route::delete('{event}/people/{person}', [PersonEventExceptionController::class, 'clear'])->whereUuid(['event', 'person'])->name('wedding.events.people.clear');
             });
+        });
+
+        // Équipe (tâche 55b2b) : lecture et retrait réservés à `team.manage` ; le retrait est limité (`team-write`, m45).
+        Route::middleware('can:team.manage')->prefix('team')->group(function (): void {
+            Route::get('/', [TeamController::class, 'index'])->name('wedding.team');
+            Route::delete('{membership}', [TeamMemberController::class, 'destroy'])->middleware('throttle:team-write')->whereUuid('membership');
         });
 
         // Épinglés du compte (tâche 18e) : POST seulement ; le compte est celui de la session, le mariage celui du contexte.
