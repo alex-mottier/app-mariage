@@ -14,9 +14,13 @@ afterEach(unmount);
 const can = (...granted: string[]) => ({
     can: {
         permissions: Object.fromEntries(
-            ['guests.view', 'guests.edit', 'budget.view', 'events.manage'].map(
-                (permission) => [permission, granted.includes(permission)],
-            ),
+            [
+                'guests.view',
+                'guests.edit',
+                'budget.view',
+                'events.manage',
+                'team.manage',
+            ].map((permission) => [permission, granted.includes(permission)]),
         ),
     },
 });
@@ -94,5 +98,37 @@ describe('menu entries and permissions (m36)', () => {
 
         expect(document.body.innerHTML).not.toContain('/events');
         expect(document.body.textContent).not.toContain('Événements');
+    });
+});
+
+describe('team entry and team.manage (m36)', () => {
+    it('shows Équipe in the sidebar with team.manage', () => {
+        setPage('/w/lea-marc', [lea], can('team.manage'));
+        mount(
+            <ShellProvider>
+                <Sidebar />
+            </ShellProvider>,
+        );
+
+        expect(links(document.querySelector('aside')!)).toContain(
+            '/w/lea-marc/team',
+        );
+    });
+
+    it.each([
+        ['without any permission', can()],
+        ['with other permissions only', can('guests.view', 'events.manage')],
+        ['without the shared can prop', {}],
+    ])('hides Équipe %s (hidden, never greyed out)', (_label, extra) => {
+        setPage('/w/lea-marc', [lea], extra);
+        mount(
+            <ShellProvider>
+                <Sidebar />
+                <BottomBar />
+            </ShellProvider>,
+        );
+
+        expect(document.body.innerHTML).not.toContain('/team');
+        expect(document.body.textContent).not.toContain('Équipe');
     });
 });
