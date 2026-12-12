@@ -56,7 +56,7 @@ export default function WeddingTeam() {
                             key={member.membershipId}
                             className="flex min-h-14 flex-wrap items-center gap-x-4 gap-y-2 border-b border-border py-3 first:border-t"
                         >
-                            <div className="min-w-0 flex-1 basis-56">
+                            <div className="min-w-0 basis-full sm:flex-1 sm:basis-56">
                                 <p className="truncate font-medium">
                                     {displayName(member)}
                                 </p>
