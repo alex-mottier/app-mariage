@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Controllers;
 
 use App\Domains\Core\Internal\Wedding;
+use App\Domains\Core\Public\Data\EventData;
 use App\Domains\Core\Public\Queries\ListEvents;
 use App\Domains\Guests\Public\Queries\ListHouseholdResponses;
 use App\Domains\Guests\Public\Queries\ShowEventResponses;
@@ -27,7 +28,8 @@ final class EventResponsesController extends Controller
 
         return Inertia::render('wedding/event-responses', [
             'responses' => $responses($event) ?? abort(404),
-            'events' => $events(),
+            // Only the id and the name feed the tab bar: no venue, address or map link goes to the page (least data).
+            'events' => array_map(static fn (EventData $event): array => ['id' => $event->id, 'name' => $event->name], $events()->events),
             'history' => is_string($household) ? ($history($household) ?? abort(404)) : null,
         ]);
     }

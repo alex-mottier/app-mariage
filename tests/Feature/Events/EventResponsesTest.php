@@ -229,7 +229,16 @@ describe('screen and permission (S9)', function (): void {
                 ->where('responses.yes', 1)
                 ->where('responses.event.name', 'Cérémonie')
                 ->where('history.householdName', 'Famille Martin')
-                ->has('events.events', 3));
+                ->has('events', 3));
+    });
+
+    it('shares only the id and the name of the events with the page', function (): void {
+        $this->actingAs($this->user)->get(erUrl('alpha', $this->ceremony->id))->assertOk()
+            ->assertInertia(function ($page): void {
+                foreach ($page->toArray()['props']['events'] as $event) {
+                    expect(array_keys($event))->toEqualCanonicalizing(['id', 'name']);
+                }
+            });
     });
 
     it('has no history without a household', function (): void {

@@ -18,6 +18,16 @@ export type InvitationLinkData = {
 active: boolean,
 createdAt: string | null,
 };
+export type TeamData = {
+members: App.Domains.Access.Public.Data.TeamMemberData[],
+};
+export type TeamMemberData = {
+membershipId: string,
+role: string,
+accountName: string | null,
+accountEmail: string | null,
+personName: string | null,
+};
 export type UserWeddingData = {
 slug: string,
 partnerOne: string | null,

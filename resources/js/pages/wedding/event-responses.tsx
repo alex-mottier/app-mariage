@@ -13,7 +13,7 @@ type Responses = App.Domains.Guests.Public.Data.EventResponsesData;
 type Row = App.Domains.Guests.Public.Data.EventResponseRowData;
 type EventResponsesProps = {
     responses: Responses;
-    events: App.Domains.Core.Public.Data.EventListData;
+    events: { id: string; name: string }[];
     history: App.Domains.Guests.Public.Data.HouseholdResponseLogData | null;
 };
 
@@ -55,7 +55,7 @@ export default function EventResponses() {
                         aria-label={t('responses.events.label')}
                         className="mt-3 flex flex-wrap gap-2"
                     >
-                        {events.events.map((event) => (
+                        {events.map((event) => (
                             <Link
                                 key={event.id}
                                 href={show.url({

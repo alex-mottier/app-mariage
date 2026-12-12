@@ -62,7 +62,9 @@ function unthrottled(array $routes): array
 }
 
 it('puts throttle:team-write on every route that reaches a team write', function (): void {
-    expect(unthrottled(teamWriteRoutes()))->toBe([]);
+    // m193 : sans route trouvée, le test passerait à vide.
+    expect(teamWriteRoutes())->not->toBeEmpty()
+        ->and(unthrottled(teamWriteRoutes()))->toBe([]);
 });
 
 it('finds a route by the action it calls, whatever its name, and flags it without the limiter', function (): void {
