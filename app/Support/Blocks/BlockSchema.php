@@ -15,6 +15,9 @@ use stdClass;
  */
 final readonly class BlockSchema
 {
+    /** Champs stockés qui ne partent jamais au navigateur. */
+    private const array PRIVATE_PROPS = ['enabled', 'audience', 'name'];
+
     public function __construct(private string $path) {}
 
     public static function default(): self
@@ -63,6 +66,60 @@ final readonly class BlockSchema
         ksort($blocks);
 
         return $blocks;
+    }
+
+    /**
+     * Réglages publics de chaque type de bloc (S8) : les champs de la définition du bloc (schéma généré) moins ceux qui ne
+     * quittent jamais le serveur (`enabled`, `audience`, `name` : libellé interne de l'éditeur) et les colonnes d'un conteneur,
+     * rendues à part. Tout autre champ stocké est ignoré à l'envoi.
+     *
+     * @return array<string, list<string>>
+     */
+    public function publicProps(): array
+    {
+        $document = $this->document();
+        $public = [];
+        $this->collectProps($document, $document, $public);
+        ksort($public);
+
+        return $public;
+    }
+
+    /** @param  array<string, list<string>>  $public */
+    private function collectProps(mixed $node, stdClass $document, array &$public): void
+    {
+        if (is_array($node)) {
+            foreach ($node as $child) {
+                $this->collectProps($child, $document, $public);
+            }
+
+            return;
+        }
+
+        if (! $node instanceof stdClass) {
+            return;
+        }
+
+        $meta = $node->{'x-block'} ?? null;
+
+        if ($meta instanceof stdClass && is_string($meta->type ?? null)) {
+            $props = $this->resolve($node->properties->props ?? null, $document);
+            $fields = $props instanceof stdClass && $props->properties instanceof stdClass ? array_map(strval(...), array_keys(get_object_vars($props->properties))) : [];
+            $public[$meta->type] = array_values(array_diff($fields, self::PRIVATE_PROPS, SiteLayout::COLUMN_KEYS));
+        }
+
+        foreach (get_object_vars($node) as $child) {
+            $this->collectProps($child, $document, $public);
+        }
+    }
+
+    private function resolve(mixed $node, stdClass $document): mixed
+    {
+        if ($node instanceof stdClass && is_string($node->{'$ref'} ?? null) && str_starts_with($node->{'$ref'}, '#/$defs/')) {
+            return $document->{'$defs'}->{substr($node->{'$ref'}, 8)} ?? null;
+        }
+
+        return $node;
     }
 
     /** @param  array<string, array{version: int, dataProvider: ?string}>  $blocks */
