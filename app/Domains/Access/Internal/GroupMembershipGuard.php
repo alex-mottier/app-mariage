@@ -31,7 +31,8 @@ use Closure;
  * Course entre l'équipe et les groupes (m190) : `guarded()` prend d'abord le verrou d'équipe du mariage, celui de
  * `GrantPermission`, `RevokePermission` et `RemoveMember`. Sans lui, A qui retire B de l'équipe et B qui retire A d'un groupe
  * porteur de `team.manage` lisaient chacun des droits encore entiers et se coupaient mutuellement. Le verrou est réentrant
- * sous `UpdateHousehold` (qui prend `guests`, puis `team` : l'ordre est toujours celui-là, jamais l'inverse). Chaque refus est journalisé **après** l'annulation de la transaction, avec la
+ * sous `UpdateHousehold` et sous `CreateGroup`. Ordre unique de tous les chemins : `guests` > `team` > `groups`, jamais
+ * l'inverse (`CreateGroup` prend `team` avant `groups`), sans quoi deux écritures croisées s'interbloqueraient. Chaque refus est journalisé **après** l'annulation de la transaction, avec la
  * règle seulement : jamais la personne ni le groupe visés (m37, m45).
  */
 final readonly class GroupMembershipGuard
