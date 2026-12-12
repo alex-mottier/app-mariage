@@ -114,28 +114,44 @@ describe('removable (m200)', function (): void {
             ->and($removable[$this->coOrganizerMembership->id])->toBeTrue();
     });
 
-    it('agrees with RemoveMember: a row marked not removable is refused and kept', function (): void {
+    it('agrees with RemoveMember: a row marked not removable is refused with 403 and kept, a removable one is removed', function (): void {
         $manager = User::factory()->create();
-        $this->ab->inA(function () use ($manager): void {
+        $secondCouple = User::factory()->create();
+        $this->ab->inA(function () use ($manager, $secondCouple): void {
             $person = Person::factory()->create();
             Membership::factory()->coOrganizer()->create(['user_id' => $manager->id, 'person_id' => $person->id]);
             Grant::factory()->forPerson($person)->permission(Permission::TeamManage)->create();
+            // A second couple, so that `last_couple` (a form error) never masks `own_rights` and `not_held` (403).
+            Membership::factory()->create(['user_id' => $secondCouple->id, 'person_id' => Person::factory()->create()->id]);
         });
+
+        $refused = 0;
+        $removedIds = [];
 
         foreach ([$this->couple, $manager] as $viewer) {
             $members = $this->ab->inA(fn () => app(ListTeamMembers::class)($viewer)->toArray()['members']);
 
             foreach ($members as $member) {
+                $url = teamUrl('alpha', '/'.$member['membershipId']);
+
                 if ($member['removable']) {
+                    if ($viewer === $this->couple && $member['membershipId'] === $this->coOrganizerMembership->id) {
+                        $this->actingAs($viewer)->delete($url)->assertRedirect(teamUrl('alpha'));
+                        $removedIds[] = $member['membershipId'];
+                    }
+
                     continue;
                 }
 
-                // `own_rights` and `not_held` answer 403, `last_couple` is a form error (302 back).
-                expect($this->actingAs($viewer)->delete(teamUrl('alpha', '/'.$member['membershipId']))->status())->toBeIn([302, 403]);
-
+                $refused++;
+                $this->actingAs($viewer)->delete($url)->assertForbidden();
                 expect($this->ab->inA(fn () => Membership::query()->whereKey($member['membershipId'])->exists()))->toBeTrue();
             }
         }
+
+        expect($refused)->toBeGreaterThanOrEqual(2)
+            ->and($removedIds)->toBe([$this->coOrganizerMembership->id])
+            ->and($this->ab->inA(fn () => Membership::query()->whereKey($this->coOrganizerMembership->id)->exists()))->toBeFalse();
     });
 });
 
