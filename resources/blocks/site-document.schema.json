@@ -682,7 +682,8 @@
             "additionalProperties": false,
             "x-block": {
                 "type": "repondre",
-                "version": 1
+                "version": 1,
+                "dataProvider": "rsvp_deadline"
             }
         },
         "__schema24": {

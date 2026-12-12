@@ -60,5 +60,7 @@ export const guest = {
     'guest.programme.when': '{day} à {hour}',
     'guest.programme.venue': '{name} · {address}',
     'guest.programme.map': 'Voir le plan d’accès',
+    'guest.repondre.deadline': 'Réponse attendue avant le {day}.',
+    'guest.repondre.closed': 'Les réponses sont closes.',
     'guest.site.title': 'Notre mariage',
 } as const;
