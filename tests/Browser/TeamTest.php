@@ -1,0 +1,82 @@
+<?php
+
+declare(strict_types=1);
+
+use App\Domains\Access\Internal\Grant;
+use App\Domains\Access\Internal\Membership;
+use App\Domains\Access\Public\Permission;
+use App\Domains\Core\Internal\Person;
+use App\Models\User;
+use Tests\Support\Tenancy\TenantAB;
+
+/*
+ * Tâche 55b2c : l'écran Équipe dans un vrai navigateur, à 375 px et 1280 px : la liste, la confirmation de retrait, le retrait,
+ * et le refus « dernier marié » quand l'équipe a changé entre l'affichage et le clic. Lancé par `composer test:browser`.
+ */
+
+beforeEach(function (): void {
+    pest()->browser()->withHost(config('hosts.app'));
+
+    $this->ab = TenantAB::fresh();
+    $this->ab->actAsA();
+
+    $this->couple = User::factory()->create(['name' => 'Léa Morel', 'email' => 'lea@example.test']);
+    Membership::factory()->create(['user_id' => $this->couple->id, 'person_id' => Person::factory()->create(['first_name' => 'Léa', 'last_name' => 'Morel'])->id]);
+    $this->partner = User::factory()->create(['name' => 'Marc Dupont', 'email' => 'marc@example.test']);
+    $this->partnerMembership = Membership::factory()->create(['user_id' => $this->partner->id]);
+    $this->witness = User::factory()->create(['name' => 'Chris Témoin', 'email' => 'chris@example.test']);
+    Membership::factory()->coOrganizer()->create(['user_id' => $this->witness->id]);
+    $this->ab->actAsA();
+});
+
+it('lists the team, asks for confirmation and removes a member without sideways scrolling', function (int $width, int $height): void {
+    $this->actingAs($this->couple);
+
+    $page = visit('/w/alpha/team')->on()->desktop()->resize($width, $height);
+
+    $page->assertSee('Chris Témoin')
+        ->assertSee('chris@example.test')
+        ->assertSee('Co-organisateur')
+        ->assertNoJavaScriptErrors()
+        ->screenshot(true, 'team-liste-'.$width);
+
+    expect($page->script('() => document.documentElement.scrollWidth <= window.innerWidth'))->toBeTrue();
+
+    $page->click('[aria-label="Retirer Chris Témoin de l’équipe"]')
+        ->assertSee('Retirer Chris Témoin de l’équipe ?')
+        ->screenshot(true, 'team-confirmation-'.$width)
+        ->click('Retirer de l’équipe')
+        ->assertDontSee('chris@example.test')
+        ->assertNoJavaScriptErrors();
+
+    expect($this->ab->inA(fn () => Membership::query()->where('user_id', $this->witness->id)->exists()))->toBeFalse();
+})->with([[1280, 900], [375, 812]]);
+
+it('shows the last-couple refusal when the other couple left after the page was loaded', function (int $width, int $height): void {
+    $manager = User::factory()->create(['name' => 'Gestionnaire Démo', 'email' => 'gestion@example.test']);
+    $this->ab->inA(function () use ($manager): void {
+        $person = Person::factory()->create();
+        Membership::factory()->coOrganizer()->create(['user_id' => $manager->id, 'person_id' => $person->id]);
+        // Only an account that holds every right (through grants) can remove a couple account, and so reach the last-couple refusal.
+        foreach (Permission::cases() as $permission) {
+            Grant::factory()->forPerson($person)->permission($permission)->create();
+        }
+    });
+    $this->actingAs($manager);
+
+    $page = visit('/w/alpha/team')->on()->desktop()->resize($width, $height);
+
+    $page->assertSee('Marc Dupont')->assertSee('Léa Morel');
+
+    // The other couple account leaves after the page was loaded: Léa is now the last one.
+    $this->ab->inA(fn () => Membership::query()->whereKey($this->partnerMembership->id)->delete());
+
+    $page->click('[aria-label="Retirer Léa Morel de l’équipe"]')
+        ->click('Retirer de l’équipe')
+        ->assertSee('Retrait impossible')
+        ->assertSee('Le dernier compte des mariés')
+        ->assertNoJavaScriptErrors()
+        ->screenshot(true, 'team-erreur-dernier-marie-'.$width);
+
+    expect($page->script('() => document.documentElement.scrollWidth <= window.innerWidth'))->toBeTrue();
+})->with([[1280, 900], [375, 812]]);
