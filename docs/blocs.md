@@ -16,5 +16,5 @@ Règles détaillées des blocs, de la mise en page en arbre et du rendu serveur.
 - Langues : liste fermée `LOCALES` (`fr` obligatoire).
 - Texte riche = texte à paragraphes (`richText()`), jamais de HTML ni `dangerouslySetInnerHTML` ; `happy-dom` ne sert qu'aux tests.
 - Brouillon d'un mariage : domaine `Site` (`site_pages`, `SaveSiteDraft`/`ReadSiteDraft`, `schema_version` + `ContentMigrator`) ; document lu en texte JSON puis `json_decode(…, false)`, jamais un cast `array`.
-- Les fournisseurs de données (`DataProviders`) sont vides tant que les tâches 24, 27 et 38 n'ont pas livré ; les tests montent `Tests\Support\Blocks\DemoSite::register(app())`.
+- Fournisseurs de données (`DataProviders`, tâche 38b) : `household_events` (Programme) et `rsvp_deadline` (Répondre), dans `app/Domains/Site/Public/Providers/`. Ils lisent le foyer de la SESSION (`GuestViewer`, mariage compris : m181), jamais la requête ; un anonyme ne reçoit rien. Un nouveau fournisseur s'enregistre dans `BlocksServiceProvider`. `DemoSite::register(app())` ne sert plus qu'aux tests de rendu sur données fictives.
 - SSR : un bundle et un serveur Node par hôte (`pnpm build:ssr:guest`, port 13715, `HostBoundSsrGateway`).

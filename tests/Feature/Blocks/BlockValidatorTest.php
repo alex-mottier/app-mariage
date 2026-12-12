@@ -185,7 +185,7 @@ it('exposes the block metadata from the generated schema, including the data pro
             'image' => ['version' => 1, 'dataProvider' => null],
             'infos' => ['version' => 1, 'dataProvider' => null],
             'programme' => ['version' => 1, 'dataProvider' => 'household_events'],
-            'repondre' => ['version' => 1, 'dataProvider' => null],
+            'repondre' => ['version' => 1, 'dataProvider' => 'rsvp_deadline'],
             'section' => ['version' => 1, 'dataProvider' => null],
             'sous-section' => ['version' => 1, 'dataProvider' => null],
             'texte' => ['version' => 1, 'dataProvider' => null],
