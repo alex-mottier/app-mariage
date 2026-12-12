@@ -3,9 +3,11 @@
 declare(strict_types=1);
 
 use App\Domains\Access\Internal\Membership;
+use App\Domains\Access\Public\MembershipPreset;
 use App\Domains\Access\Public\Permission;
 use App\Domains\Core\Internal\Wedding;
 use App\Models\User;
+use Illuminate\Support\Facades\Gate;
 use Inertia\Inertia;
 use Tests\Support\Tenancy\TenantAB;
 
@@ -148,3 +150,24 @@ it('shares only the app name and errors on the admin host', function (): void {
 
     expect(shellKeys($props))->toBe(['errors', 'name']);
 });
+
+it('shares `can.permissions` equal to the gate decision of every permission, for every preset (m59, S9)', function (MembershipPreset $preset): void {
+    $ab = TenantAB::fresh();
+    $user = $ab->inA(fn () => Membership::factory()->create(['preset' => $preset])->user);
+
+    $shared = inertiaProps('https://'.config('hosts.app').'/w/alpha', $user)['can']['permissions'];
+
+    $decided = $ab->inA(function () use ($user): array {
+        $decided = [];
+
+        foreach (Permission::cases() as $permission) {
+            $decided[$permission->value] = Gate::forUser($user)->allows($permission->value);
+        }
+
+        return $decided;
+    });
+
+    // The menu (`guests.view` first) shows exactly what the gate lets through, for each permission of the catalogue.
+    expect($shared)->toBe($decided)
+        ->and($shared['guests.view'])->toBe(in_array(Permission::GuestsView, $preset->permissions(), true));
+})->with(MembershipPreset::cases());
