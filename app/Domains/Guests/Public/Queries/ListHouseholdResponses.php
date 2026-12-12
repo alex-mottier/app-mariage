@@ -51,7 +51,10 @@ final readonly class ListHouseholdResponses
             $answers = [];
             $companions = [];
 
-            foreach ($submission->answers as $entry) {
+            foreach ($submission->answers as $line) {
+                /** @var array<string, string> $entry une réponse ou un changement d'accompagnant, selon ses clés */
+                $entry = $line;
+
                 if (isset($entry['companion'])) {
                     $kind = CompanionChangeKind::tryFrom($entry['companion']);
 

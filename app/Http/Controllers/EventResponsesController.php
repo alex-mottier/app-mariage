@@ -23,7 +23,7 @@ final class EventResponsesController extends Controller
 {
     public function show(Request $request, Wedding $wedding, string $event, ShowEventResponses $responses, ListHouseholdResponses $history, ListEvents $events): Response
     {
-        $household = $request->query('household');
+        $household = $request->input('household');
 
         return Inertia::render('wedding/event-responses', [
             'responses' => $responses($event) ?? abort(404),

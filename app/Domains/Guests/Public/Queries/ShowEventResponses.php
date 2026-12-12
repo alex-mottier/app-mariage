@@ -40,7 +40,12 @@ final readonly class ShowEventResponses
         $people = Person::query()->whereIn('household_id', $households->keys()->all())->get();
         $personIds = array_values($people->map(fn (Person $person): string => $person->id)->all());
 
-        $invitedGroups = array_flip(EventGroupInvitation::query()->where('event_id', $eventId)->pluck('group_id')->all());
+        $invitedGroups = [];
+
+        foreach (EventGroupInvitation::query()->where('event_id', $eventId)->get() as $invitation) {
+            $invitedGroups[$invitation->group_id] = true;
+        }
+
         $exceptions = EventPersonException::query()->where('event_id', $eventId)->pluck('invited', 'person_id')->all();
         $groupsOf = ($this->groups)($personIds);
 
