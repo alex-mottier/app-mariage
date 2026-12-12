@@ -5,10 +5,10 @@ declare(strict_types=1);
 namespace App\Domains\Access\Public\Actions;
 
 use App\Domains\Access\Internal\Grant;
+use App\Domains\Access\Internal\MemberRemovalRules;
 use App\Domains\Access\Internal\Membership;
 use App\Domains\Access\Internal\PermissionResolver;
 use App\Domains\Access\Public\Exceptions\GrantRefused;
-use App\Domains\Access\Public\MembershipPreset;
 use App\Domains\Access\Public\Permission;
 use App\Domains\Compliance\Public\Actions\RecordAuditEvent;
 use App\Domains\Compliance\Public\AuditAction;
@@ -40,7 +40,7 @@ use Illuminate\Database\Eloquent\ModelNotFoundException;
  */
 final readonly class RemoveMember
 {
-    public function __construct(private PermissionResolver $resolver, private RecordAuditEvent $audit, private SerializedPerWedding $serialized) {}
+    public function __construct(private PermissionResolver $resolver, private MemberRemovalRules $rules, private RecordAuditEvent $audit, private SerializedPerWedding $serialized) {}
 
     public function __invoke(User $actor, string $membershipId): void
     {
@@ -64,22 +64,10 @@ final readonly class RemoveMember
 
         $membership = Membership::query()->whereKey($membershipId)->lockForUpdate()->firstOrFail();
 
-        if ($membership->user_id === $actor->id) {
-            throw GrantRefused::ownRights();
-        }
+        $refusal = $this->rules->refusal($actor, $held, $membership, $this->rules->coupleCount());
 
-        if ($membership->preset === MembershipPreset::Couple && Membership::query()->where('preset', MembershipPreset::Couple->value)->count() === 1) {
-            throw GrantRefused::lastCouple();
-        }
-
-        $target = $membership->user;
-
-        if ($target !== null) {
-            foreach ($this->resolver->for($target)->all() as $permission) {
-                if (! $held->has($permission)) {
-                    throw GrantRefused::notHeld();
-                }
-            }
+        if ($refusal !== null) {
+            throw $refusal;
         }
 
         if ($membership->person_id !== null) {

@@ -27,6 +27,7 @@ role: string,
 accountName: string | null,
 accountEmail: string | null,
 personName: string | null,
+removable: boolean,
 };
 export type UserWeddingData = {
 slug: string,
