@@ -23,6 +23,7 @@ export const events = {
     'events.panel.details': 'Le moment',
     'events.panel.place': 'Le lieu',
     'events.panel.replies': 'Réponses',
+    'events.panel.seeResponses': 'Voir qui a répondu',
     'events.field.name': 'Nom',
     'events.field.venue': 'Lieu',
     'events.field.venueHint': 'Par exemple : Église Saint-Martin.',

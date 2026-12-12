@@ -72,6 +72,13 @@ export default defineConfig({
               // Les routes Wayfinder sont générées (et ignorées par git) : les tests utilisent de petits remplaçants.
               alias: [
                   {
+                      find: /^@\/actions\/(.*)$/,
+                      replacement: new URL(
+                          './resources/js/test/actions/$1.ts',
+                          import.meta.url,
+                      ).pathname,
+                  },
+                  {
                       find: /^@\/routes\/(.*)$/,
                       replacement: new URL(
                           './resources/js/test/routes/$1.ts',

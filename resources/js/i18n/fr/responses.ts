@@ -1,0 +1,32 @@
+/** Textes de l'écran « Réponses » d'un événement (tâche 35a) et de l'historique d'un foyer. Aucun contact, aucune santé. */
+export const responses = {
+    'responses.pageTitle': 'Réponses · {event}',
+    'responses.title': 'Réponses',
+    'responses.events.label': 'Événements',
+    'responses.counts.label': 'Compteurs des réponses',
+    'responses.yes': 'Viennent',
+    'responses.no': 'Ne viennent pas',
+    'responses.pending': 'Sans réponse',
+    'responses.filter.label': 'Filtrer les réponses',
+    'responses.filter.all': 'Tous ({count})',
+    'responses.list.label': 'Personnes invitées à {event}',
+    'responses.empty':
+        'Personne n’est encore invité à cet événement. Invitez un groupe depuis l’écran Événements.',
+    'responses.emptyFilter': 'Personne dans cette catégorie.',
+    'responses.status.yes': 'Vient',
+    'responses.status.no': 'Ne vient pas',
+    'responses.status.pending': 'Sans réponse',
+    'responses.answeredOn': 'Réponse du {date}',
+    'responses.history.open': 'Historique de {household}',
+    'responses.history.title': 'Historique de {household}',
+    'responses.history.close': 'Fermer l’historique',
+    'responses.history.empty':
+        'Ce foyer n’a encore envoyé aucune réponse. Les envois apparaîtront ici avec leur date.',
+    'responses.history.via': 'Envoyé depuis le lien d’invitation',
+    'responses.history.answer': '{person} · {event} : {status}',
+    'responses.history.removedPerson': 'Personne retirée',
+    'responses.history.removedEvent': 'Événement supprimé',
+    'responses.history.companion.added': 'Accompagnant ajouté',
+    'responses.history.companion.renamed': 'Accompagnant renommé',
+    'responses.history.companion.removed': 'Accompagnant retiré',
+} as const;

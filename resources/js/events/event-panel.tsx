@@ -1,8 +1,9 @@
-import { router, usePage } from '@inertiajs/react';
-import { MapPin, Trash2 } from 'lucide-react';
+import { Link, router, usePage } from '@inertiajs/react';
+import { MapPin, Trash2, Users } from 'lucide-react';
 import { useRef, useState, type FormEvent, type ReactNode } from 'react';
 import InputError from '@/components/input-error';
-import { Button } from '@/components/ui/button';
+import { show as showResponses } from '@/actions/App/Http/Controllers/EventResponsesController';
+import { Button, buttonVariants } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import {
     Dialog,
@@ -17,6 +18,7 @@ import {
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Spinner } from '@/components/ui/spinner';
+import { useCan } from '@/hooks/use-can';
 import {
     blankEvent,
     fieldsOf,
@@ -57,6 +59,7 @@ export function EventPanel({ id }: { id: string | null }) {
 
 function EventForm({ event }: { event: EventData | null }) {
     const { url } = usePage();
+    const can = useCan();
     const slug = currentWeddingSlug(url) ?? '';
     const [fields, setFields] = useState<EventFields>(
         event === null ? blankEvent() : fieldsOf(event),
@@ -226,6 +229,21 @@ function EventForm({ event }: { event: EventData | null }) {
                         </p>
                     </div>
                 </div>
+                {event !== null && can('rsvp.manage') && (
+                    <Link
+                        href={showResponses.url({
+                            wedding: slug,
+                            event: event.id,
+                        })}
+                        className={buttonVariants({
+                            variant: 'outline',
+                            size: 'sm',
+                        })}
+                    >
+                        <Users aria-hidden="true" />
+                        {t('events.panel.seeResponses')}
+                    </Link>
+                )}
             </fieldset>
         </form>
     );
