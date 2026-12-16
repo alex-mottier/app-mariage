@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Domains\Guests\Public\Queries;
 
 use App\Domains\Access\Public\Data\GroupData;
+use App\Domains\Access\Public\Data\GroupMembershipsData;
 use App\Domains\Access\Public\Queries\ListGroupMemberships;
 use App\Domains\Core\Internal\Person;
 use App\Domains\Guests\Internal\PlusOneLinks;
@@ -20,7 +21,7 @@ final readonly class ShowPerson
 {
     public function __construct(private ListGroupMemberships $groups, private PlusOneLinks $plusOnes) {}
 
-    public function __invoke(string $personId): ?PersonData
+    public function __invoke(string $personId, ?GroupMembershipsData $memberships = null): ?PersonData
     {
         $personId = strtolower($personId);
 
@@ -34,7 +35,7 @@ final readonly class ShowPerson
             return null;
         }
 
-        $memberships = ($this->groups)();
+        $memberships ??= ($this->groups)();
         $ids = array_flip($memberships->groupIdsByPerson[$person->id] ?? []);
         $links = ($this->plusOnes)();
 

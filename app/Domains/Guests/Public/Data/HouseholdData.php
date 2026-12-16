@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Domains\Guests\Public\Data;
 
-use App\Domains\Access\Public\Data\GroupData;
 use Spatie\LaravelData\Data;
 use Spatie\TypeScriptTransformer\Attributes\TypeScript;
 
@@ -16,7 +15,6 @@ final class HouseholdData extends Data
 {
     /**
      * @param  list<HouseholdMemberData>  $members
-     * @param  list<GroupData>  $groups  groupes des membres (sans doublon)
      */
     public function __construct(
         public string $id,
@@ -24,6 +22,5 @@ final class HouseholdData extends Data
         public ?string $email,
         public ?string $phone,
         public array $members,
-        public array $groups,
     ) {}
 }
