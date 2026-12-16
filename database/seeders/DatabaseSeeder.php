@@ -106,6 +106,24 @@ class DatabaseSeeder extends Seeder
         $this->rsvp($demo, '2027-05-01', 'Famille Rochat');
         $this->plusOneAllowanceForHugo($demo, $user);
         $this->changedAnswersForMartin($demo);
+        $this->platformAdmin();
+    }
+
+    /**
+     * Un compte de l'équipe pour la console `admin.` (tâche 22a) : `admin@example.com`, mot de passe de la fabrique, sans
+     * aucune appartenance à un mariage (la console est sa seule porte, S11). `is_platform_admin` n'est pas assignable en masse :
+     * posé par `forceFill`, comme tout ce qui sort de la console. Idempotent.
+     */
+    private function platformAdmin(): void
+    {
+        $admin = User::query()->firstOrCreate(
+            ['email' => 'admin@example.com'],
+            User::factory()->make(['name' => 'Équipe Démo', 'email' => 'admin@example.com'])->getAttributes(),
+        );
+
+        if (! $admin->is_platform_admin) {
+            $admin->forceFill(['is_platform_admin' => true])->save();
+        }
     }
 
     /**
