@@ -119,7 +119,7 @@ jobs:
       # Binaire FrankenPHP des tests sur le vrai worker (tests/Feature/Tenancy/OctaneWorkerTest.php) : version et
       # SHA-256 épinglés, comme gitleaks et Trivy. Même version que l'image du Dockerfile (ARG FRANKENPHP_IMAGE) :
       # les changer ensemble. SHA-256 de l'asset frankenphp-linux-x86_64-gnu (gh api repos/php/frankenphp/releases/tags/v<version> --jq '.assets[] | .name + " " + .digest').
-      FRANKENPHP_VERSION: 1.14.0
+      FRANKENPHP_VERSION: 1.14.1
       FRANKENPHP_SHA256: 9154bbb7ee3e861e46cd43e46040808bd7102dc2f9d20acb1c0ab3397671592a
     steps:
       - name: Checkout
