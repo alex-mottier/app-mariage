@@ -146,7 +146,7 @@ it('does not leak back-office props (auth) to guest sites even for a signed-in u
 });
 
 it('shares only the app name and errors on the admin host', function (): void {
-    $props = inertiaProps('https://'.config('hosts.admin').'/');
+    $props = inertiaProps('https://'.config('hosts.admin').'/login');
 
     expect(shellKeys($props))->toBe(['errors', 'name']);
 });

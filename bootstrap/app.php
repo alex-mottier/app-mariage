@@ -15,6 +15,7 @@ use App\Http\Middleware\ResolveGuestWedding;
 use App\Http\Middleware\StartHostBoundSession;
 use App\Http\Middleware\ThrottleGuestInvitation;
 use App\Http\Middleware\ThrottleGuestSite;
+use App\Support\Hosts\HostGroup;
 use Illuminate\Contracts\Auth\Middleware\AuthenticatesRequests;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
@@ -38,7 +39,8 @@ return Application::configure(basePath: dirname(__DIR__))
                 ->group(base_path('routes/web.php'));
 
             if (is_string($admin = config('hosts.admin'))) {
-                Route::middleware('web')
+                // Console : jamais mise en cache non plus (S8).
+                Route::middleware(['web', NoStoreResponses::class])
                     ->domain($admin)
                     ->group(base_path('routes/admin.php'));
             }
@@ -80,6 +82,11 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->prependToPriorityList(before: ResolveGuestWedding::class, prepend: ThrottleGuestSite::class);
         // Liens d'invitation (31b) : limite plus stricte, juste après celle du groupe (avant contexte et session).
         $middleware->prependToPriorityList(before: ResolveGuestWedding::class, prepend: ThrottleGuestInvitation::class);
+
+        // Un visiteur sans session va à la connexion de SON hôte : la console n'envoie jamais vers celle du back-office (S11).
+        $middleware->redirectGuestsTo(fn (Request $request): string => HostGroup::fromHost($request->getHost()) === HostGroup::Admin
+            ? route('admin.login')
+            : route('login'));
 
         $middleware->encryptCookies(except: ['appearance']);
 
