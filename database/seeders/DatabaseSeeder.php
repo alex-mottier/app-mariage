@@ -106,6 +106,7 @@ class DatabaseSeeder extends Seeder
         $this->rsvp($demo, '2027-05-01', 'Famille Rochat');
         $this->plusOneAllowanceForHugo($demo, $user);
         $this->changedAnswersForMartin($demo);
+        $this->partialAnswersForNguyen($demo);
     }
 
     /**
@@ -284,6 +285,41 @@ class DatabaseSeeder extends Seeder
                 if ($send !== []) {
                     app(SubmitRsvp::class)($household->id, $send);
                 }
+            }
+        });
+    }
+
+    /**
+     * Réponses partielles (tâche 35b) : dans la famille Nguyen, Anh répond oui à ses événements, pas Mai ;
+     * la liste des invités montre « 1/2 » et le foyer reste en attente. Idempotent : un foyer qui a déjà une réponse n'est pas
+     * retouché. Passe par l'Action publique `SubmitRsvp`, donc ne fait rien une fois la date limite passée.
+     */
+    private function partialAnswersForNguyen(Wedding $wedding): void
+    {
+        app(WeddingContext::class)->run($wedding, function (): void {
+            $household = Household::query()->where('name', 'Famille Nguyen')->first();
+            $form = $household === null ? null : app(ShowHouseholdRsvp::class)($household->id);
+
+            if ($household === null || $form === null || ! $form->open) {
+                return;
+            }
+
+            $answers = [];
+
+            foreach ($form->people as $person) {
+                foreach ($person->answers as $answer) {
+                    if ($answer->status !== null) {
+                        return;
+                    }
+
+                    if ($person->firstName === 'Anh') {
+                        $answers[] = new RsvpAnswerInput($person->id, $answer->eventId, true);
+                    }
+                }
+            }
+
+            if ($answers !== []) {
+                app(SubmitRsvp::class)($household->id, $answers);
             }
         });
     }
