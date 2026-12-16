@@ -4,7 +4,11 @@ import { lazy, Suspense, useMemo, useState } from 'react';
 import { buttonVariants } from '@/components/ui/button';
 import { GuestFilters } from '@/guests/guest-filters';
 import { HouseholdsTable, PeopleTable } from '@/guests/guest-table';
-import { queryParams, type GuestQuery } from '@/guests/filters';
+import {
+    queryParams,
+    responseFilterOf,
+    type GuestQuery,
+} from '@/guests/filters';
 import {
     emptySelection,
     keepVisible,
@@ -53,6 +57,7 @@ export default function WeddingGuests() {
         view: guests.view,
         household: guests.householdFilter,
         group: guests.groupFilter,
+        response: responseFilterOf(guests.responseFilter),
     };
     const rows = guests.view === 'people' ? guests.people : guests.households;
     const shownIds = useMemo(

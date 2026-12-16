@@ -46,7 +46,6 @@ const martin: App.Domains.Guests.Public.Data.HouseholdData = {
             groups: [{ id: 'g1', name: 'Amis Tom' }],
         },
     ],
-    groups: [{ id: 'g1', name: 'Amis Tom' }],
 };
 
 function open(

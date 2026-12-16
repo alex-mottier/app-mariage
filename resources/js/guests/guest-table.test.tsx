@@ -116,6 +116,8 @@ describe('guest list on a phone (stacked rows)', () => {
                         members: ['Marie'],
                         groups: [],
                         response: 'pending',
+                        answered: 1,
+                        total: 2,
                     },
                 ]}
                 url={url}
@@ -129,5 +131,43 @@ describe('guest list on a phone (stacked rows)', () => {
         expect(link.getAttribute('href')).toContain(
             `panel=household%3A${householdId}`,
         );
+    });
+
+    it('shows the answered over total of a household, and the status of a person', () => {
+        mount(
+            <>
+                <HouseholdsTable
+                    rows={[
+                        {
+                            id: householdId,
+                            name: 'Famille Martin',
+                            members: ['Marie', 'Paul', 'Zoé'],
+                            groups: [],
+                            response: 'pending',
+                            answered: 2,
+                            total: 3,
+                        },
+                    ]}
+                    url={url}
+                />
+                <PeopleTable
+                    rows={[
+                        person({ response: 'answered' }),
+                        person({ id: 'p2', response: 'none' }),
+                    ]}
+                    url={url}
+                />
+            </>,
+        );
+
+        const badges = [...document.querySelectorAll('[data-slot="badge"]')];
+        const texts = badges.map((badge) => badge.textContent);
+
+        expect(texts).toContain('2/3');
+        expect(texts).toContain('Répondu');
+        expect(texts).toContain('Sans événement');
+        expect(
+            document.querySelector('[aria-label*="2 réponse(s) sur 3"]'),
+        ).not.toBeNull();
     });
 });

@@ -5,6 +5,7 @@ import {
     GroupChips,
     type GroupChoice,
 } from '@/guests/group-controls';
+import { groupRefusal, onGone } from '@/guests/group-refusal';
 import { t } from '@/guests/t';
 import { store } from '@/routes/wedding/groups';
 import { add, remove } from '@/routes/wedding/groups/people';
@@ -47,6 +48,7 @@ export function PersonGroups({ member }: { member: Member }) {
         },
         onFinish: () => setBusy(false),
         onError: (received: Record<string, string>) => setErrors(received),
+        onHttpException: onGone(setErrors),
         onSuccess: () => {
             setDone(true);
             setErrors({});
@@ -113,7 +115,7 @@ export function PersonGroups({ member }: { member: Member }) {
                 label={t('guests.groups.addLabel', { person })}
                 available={available}
                 busy={busy}
-                error={errors.name ?? errors.group ?? errors.person_ids}
+                error={errors.name ?? groupRefusal(errors)}
                 onSubmit={submit}
             />
             <p role="status" className="text-xs text-muted-foreground">
