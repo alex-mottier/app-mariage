@@ -46,7 +46,7 @@ final readonly class InvitedEvents
         $events = ($events ?? ($this->events)())->events;
         $eventIds = array_map(fn (EventData $event): string => $event->id, $events);
 
-        $byPerson = ($this->invitations)($people, $eventIds, $memberships?->groupIdsByPerson ?? ($this->groups)($personIds));
+        $byPerson = ($this->invitations)($people, $eventIds, $memberships === null ? ($this->groups)($personIds) : $memberships->groupIdsByPerson);
         $invitedAnywhere = array_fill_keys(array_merge([], ...array_values($byPerson)), true);
 
         $ordered = [];

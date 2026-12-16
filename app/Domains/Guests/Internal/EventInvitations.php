@@ -33,7 +33,7 @@ final readonly class EventInvitations
             }
         }
 
-        $groupIds = array_values(array_unique(array_merge([], ...array_values(array_map(fn (string $id): array => $groupsOfPeople[$id] ?? [], $personIds)))));
+        $groupIds = array_values(array_unique(array_merge([], ...array_map(fn (string $id): array => $groupsOfPeople[$id] ?? [], $personIds))));
 
         /** @var array<string, array<string, true>> $eventsOfGroup */
         $eventsOfGroup = [];

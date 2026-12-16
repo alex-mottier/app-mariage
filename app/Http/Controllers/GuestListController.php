@@ -79,16 +79,13 @@ final class GuestListController extends Controller
      */
     private function once(Closure $read): Closure
     {
-        $done = false;
-        $value = null;
+        /** @var list<T> $memo */
+        $memo = [];
 
-        return function () use (&$done, &$value, $read) {
-            if (! $done) {
-                $value = $read();
-                $done = true;
-            }
+        return function () use (&$memo, $read) {
+            $memo[0] ??= $read();
 
-            return $value;
+            return $memo[0];
         };
     }
 }
