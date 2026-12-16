@@ -22,3 +22,8 @@ export const unpin = (wedding: string | { wedding: string }) => ({
     url: `/w/${typeof wedding === 'string' ? wedding : wedding.wedding}/unpin`,
     method: 'post' as const,
 });
+
+export const team = (wedding: string | { wedding: string }) => ({
+    url: `/w/${typeof wedding === 'string' ? wedding : wedding.wedding}/team`,
+    method: 'get' as const,
+});

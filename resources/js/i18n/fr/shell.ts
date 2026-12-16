@@ -8,6 +8,7 @@ export const shell = {
     'shell.nav.events': 'Événements',
     'shell.nav.site': 'Site',
     'shell.nav.planning': 'Planning',
+    'shell.nav.team': 'Équipe',
     'shell.nav.settings': 'Réglages',
     'shell.nav.weddings': 'Mes mariages',
     'shell.nav.more': 'Plus',

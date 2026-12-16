@@ -1,5 +1,6 @@
 import {
     CalendarDays,
+    Check,
     Globe,
     House,
     ListChecks,
@@ -8,7 +9,7 @@ import {
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { dashboard } from '@/routes';
-import { events, guests, home } from '@/routes/wedding';
+import { events, guests, home, team } from '@/routes/wedding';
 
 /**
  * Entrées du back-office (ux.md, « Architecture de l'information »). Une entrée sans route n'est PAS affichée (« caché,
@@ -23,6 +24,7 @@ export type ShellNavKey =
     | 'events'
     | 'site'
     | 'planning'
+    | 'team'
     | 'settings';
 
 export type ShellNavItem = {
@@ -81,6 +83,14 @@ const planned: readonly PlannedEntry[] = [
         primary: false,
         shortcut: 'p',
         permission: null,
+    },
+    {
+        key: 'team',
+        icon: Check,
+        href: (slug) => (slug === null ? null : team(slug).url),
+        primary: false,
+        shortcut: 'q',
+        permission: 'team.manage',
     },
     {
         key: 'settings',

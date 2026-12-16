@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Domains\Access\Internal\Group;
 use App\Domains\Access\Internal\InvitationLink;
 use App\Domains\Access\Public\Permission;
+use App\Domains\Access\Public\Queries\ListTeamMembers;
 use App\Domains\Access\Public\Queries\ListUserWeddings;
 use App\Domains\Access\Public\Queries\ResolvePermissions;
 use App\Domains\Core\Internal\Event;
@@ -72,6 +73,18 @@ it('seeds one removable member in the demo wedding, idempotently (55b1)', functi
     $user = User::query()->where('email', 'membre-retirable@example.com')->firstOrFail();
 
     expect(array_map(fn ($wedding) => $wedding->slug, app(ListUserWeddings::class)($user)))->toBe(['demo']);
+});
+
+it('seeds a team of several members in the demo wedding, a second couple account included, idempotently (55b2c)', function (): void {
+    $this->seed(DatabaseSeeder::class);
+    $this->seed(DatabaseSeeder::class);
+
+    $demo = Wedding::query()->where('slug', 'demo')->firstOrFail();
+    $team = app(WeddingContext::class)->run($demo, fn () => app(ListTeamMembers::class)(User::query()->where('email', 'test@example.com')->firstOrFail()));
+    $roles = array_map(fn ($member) => $member->role, $team->members);
+
+    expect($team->members)->toHaveCount(5)
+        ->and(array_count_values($roles))->toBe(['couple' => 2, 'co_organizer' => 2, 'co_organizer_budget' => 1]);
 });
 
 it('gives the demo weddings couple names, a date and a venue, and fills them on an already seeded database', function (): void {

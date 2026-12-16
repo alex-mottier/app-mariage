@@ -61,6 +61,7 @@ class DatabaseSeeder extends Seeder
         $this->soloGuest($demo, $user);
         $this->coOrganizer($demo);
         $this->removableMember($demo);
+        $this->demoTeam($demo);
         $this->guests($autre, [
             'Famille Dubois' => [['Élise', 'Dubois', PersonKind::Adult], ['Karim', 'Dubois', PersonKind::Adult], ['Lina', 'Dubois', PersonKind::Child]],
             'Thomas Blanc' => [['Thomas', 'Blanc', PersonKind::Adult]],
@@ -194,6 +195,23 @@ class DatabaseSeeder extends Seeder
         );
 
         app(EnsureMembership::class)($wedding, $user, MembershipPreset::CoOrganizer);
+    }
+
+    /**
+     * Complète l'équipe du mariage `demo` pour l'écran Équipe (tâche 55b2c) : un second compte des mariés (`marc@example.com`,
+     * on peut alors retirer un marié) et un co-organisateur avec le budget (`budget@example.com`), qui s'ajoutent aux deux
+     * co-organisateurs déjà semés. Idempotent, par `EnsureMembership`.
+     */
+    private function demoTeam(Wedding $wedding): void
+    {
+        foreach ([
+            ['marc@example.com', 'Marc Démo', MembershipPreset::Couple],
+            ['budget@example.com', 'Organisateur Budget Démo', MembershipPreset::CoOrganizerWithBudget],
+        ] as [$email, $name, $preset]) {
+            $user = User::query()->firstOrCreate(['email' => $email], User::factory()->make(['name' => $name, 'email' => $email])->getAttributes());
+
+            app(EnsureMembership::class)($wedding, $user, $preset);
+        }
     }
 
     /**

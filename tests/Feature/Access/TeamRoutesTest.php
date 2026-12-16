@@ -52,11 +52,11 @@ describe('list', function (): void {
     });
 
     it('exposes exactly the whitelisted keys of a member, never pinned_at, last_opened_at or a secret', function (): void {
-        $members = $this->ab->inA(fn () => app(ListTeamMembers::class)()->toArray()['members']);
+        $members = $this->ab->inA(fn () => app(ListTeamMembers::class)($this->couple)->toArray()['members']);
         $json = json_encode($members, JSON_THROW_ON_ERROR);
 
         foreach ($members as $member) {
-            expect(array_keys($member))->toBe(['membershipId', 'role', 'accountName', 'accountEmail', 'personName']);
+            expect(array_keys($member))->toBe(['membershipId', 'role', 'accountName', 'accountEmail', 'personName', 'removable']);
         }
 
         expect($json)->not->toContain('pinned_at')->not->toContain('last_opened_at')->not->toContain('password')->not->toContain('remember_token');
@@ -71,7 +71,7 @@ describe('list', function (): void {
         $this->actingAs($this->couple)->get(teamUrl('alpha'))->assertOk()
             ->assertInertia(fn ($page) => $page->has('team.members', 2));
 
-        $json = json_encode($this->ab->inA(fn () => app(ListTeamMembers::class)()->toArray()), JSON_THROW_ON_ERROR);
+        $json = json_encode($this->ab->inA(fn () => app(ListTeamMembers::class)($this->couple)->toArray()), JSON_THROW_ON_ERROR);
 
         expect($json)->not->toContain($this->membershipB->id)->not->toContain('zoe-b@example.test');
 
@@ -82,6 +82,84 @@ describe('list', function (): void {
     it('is refused to a member without team.manage and to a member of another wedding', function (): void {
         $this->actingAs($this->coOrganizer)->get(teamUrl('alpha'))->assertForbidden();
         $this->actingAs($this->userB)->get(teamUrl('alpha'))->assertNotFound();
+    });
+});
+
+describe('removable (m200)', function (): void {
+    function removableById(array $members): array
+    {
+        return collect($members)->mapWithKeys(fn (array $member): array => [$member['membershipId'] => $member['removable']])->all();
+    }
+
+    it('marks the own row and the last couple as not removable, and the others as removable', function (): void {
+        $this->actingAs($this->couple)->get(teamUrl('alpha'))->assertOk()
+            ->assertInertia(fn ($page) => $page
+                ->where('team.members.0.removable', false)
+                ->where('team.members.1.removable', true));
+    });
+
+    it('marks a member who holds more rights than the viewer as not removable, without naming a right', function (): void {
+        $manager = User::factory()->create();
+        $this->ab->inA(function () use ($manager): void {
+            $person = Person::factory()->create();
+            Membership::factory()->coOrganizer()->create(['user_id' => $manager->id, 'person_id' => $person->id]);
+            Grant::factory()->forPerson($person)->permission(Permission::TeamManage)->create();
+        });
+
+        $members = $this->ab->inA(fn () => app(ListTeamMembers::class)($manager)->toArray()['members']);
+        $removable = removableById($members);
+
+        // The couple holds every right (not_held) and is the last couple (last_couple): neither can be removed by a co-organizer.
+        expect($removable[$this->coupleMembership->id])->toBeFalse()
+            ->and($removable[$this->coOrganizerMembership->id])->toBeTrue();
+    });
+
+    it('agrees with RemoveMember: a row marked not removable is refused with 403 and kept, a removable one is removed', function (): void {
+        $manager = User::factory()->create();
+        $secondCouple = User::factory()->create();
+        $this->ab->inA(function () use ($manager, $secondCouple): void {
+            $person = Person::factory()->create();
+            Membership::factory()->coOrganizer()->create(['user_id' => $manager->id, 'person_id' => $person->id]);
+            Grant::factory()->forPerson($person)->permission(Permission::TeamManage)->create();
+            // A second couple, so that `last_couple` (a form error) never masks `own_rights` and `not_held` (403).
+            Membership::factory()->create(['user_id' => $secondCouple->id, 'person_id' => Person::factory()->create()->id]);
+        });
+
+        $refused = 0;
+        $removedIds = [];
+
+        foreach ([$this->couple, $manager] as $viewer) {
+            $members = $this->ab->inA(fn () => app(ListTeamMembers::class)($viewer)->toArray()['members']);
+
+            foreach ($members as $member) {
+                $url = teamUrl('alpha', '/'.$member['membershipId']);
+
+                if ($member['removable']) {
+                    if ($viewer === $this->couple && $member['membershipId'] === $this->coOrganizerMembership->id) {
+                        $this->actingAs($viewer)->delete($url)->assertRedirect(teamUrl('alpha'));
+                        $removedIds[] = $member['membershipId'];
+                    }
+
+                    continue;
+                }
+
+                $refused++;
+                $this->actingAs($viewer)->delete($url)->assertForbidden();
+                expect($this->ab->inA(fn () => Membership::query()->whereKey($member['membershipId'])->exists()))->toBeTrue();
+            }
+        }
+
+        expect($refused)->toBeGreaterThanOrEqual(2)
+            ->and($removedIds)->toBe([$this->coOrganizerMembership->id])
+            ->and($this->ab->inA(fn () => Membership::query()->whereKey($this->coOrganizerMembership->id)->exists()))->toBeFalse();
+    });
+});
+
+describe('history', function (): void {
+    it('asks Inertia to encrypt the browser history on the team page (m201)', function (): void {
+        $this->actingAs($this->couple)->get(teamUrl('alpha'))->assertOk()->assertInertia(fn ($page) => $page->component('wedding/team'));
+
+        expect($this->actingAs($this->couple)->get(teamUrl('alpha'))->viewData('page')['encryptHistory'] ?? null)->toBeTrue();
     });
 });
 
