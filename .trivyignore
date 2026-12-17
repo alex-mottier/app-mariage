@@ -1,2 +1,9 @@
 # Exceptions Trivy, une par ligne : identifiant CVE + commentaire de justification (qui, pourquoi, revue avant le ...).
-# Vide : aucune exception. Le scan ne retient que les CRITICAL et HIGH ayant un correctif disponible (--ignore-unfixed).
+# Le scan ne retient que les CRITICAL et HIGH ayant un correctif disponible (--ignore-unfixed).
+
+# Alex, 2026-12-17 : deux avis sur golang.org/x/net v0.63.0 embarqué dans le binaire FrankenPHP 1.14.1 (corrigé en 0.64.0, aucune image
+# FrankenPHP corrigée publiée). La part stdlib est corrigée par l'image (Go 1.27.5). Risques : déni de service (conversion des noms
+# d'hôte Unicode ; backend qui renvoie un très grand nombre de trailers). Revue avant le 2026-12-31 ; retirer dès qu'une image FrankenPHP embarque x/net >= 0.64.0
+# (`frankenphp build-info | grep x/net`).
+CVE-2026-97044
+CVE-2026-97047
