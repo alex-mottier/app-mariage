@@ -22,9 +22,10 @@ use Illuminate\Database\Eloquent\ModelNotFoundException;
  *
  * - il faut `team.manage` (vérifié ici, défense en profondeur, m34) ;
  * - on ne retire jamais sa propre appartenance ;
- * - on ne retire que quelqu'un dont tous les droits sont aussi les siens (miroir de l'octroi : un co-organisateur ne retire pas
- *   un marié) ;
- * - on ne retire jamais le dernier marié.
+ * - on ne retire jamais le dernier marié ;
+ * - on ne retire un marié que si l'on en est un soi-même (`couple_only`, décision d'Alex 2026-12-17) : un co-organisateur ne
+ *   retire jamais un marié, même avec tous les droits ;
+ * - on ne retire que quelqu'un dont tous les droits sont aussi les siens (miroir de l'octroi).
  *
  * L'appartenance est supprimée avec les grants directs de sa personne : l'accès au mariage est relu à chaque requête
  * (`CanAccessWedding`), donc le compte est coupé dès sa prochaine requête, sur tous ses appareils, sans toucher à ses
@@ -64,7 +65,7 @@ final readonly class RemoveMember
 
         $membership = Membership::query()->whereKey($membershipId)->lockForUpdate()->firstOrFail();
 
-        $refusal = $this->rules->refusal($actor, $held, $membership, $this->rules->coupleCount());
+        $refusal = $this->rules->refusal($actor, $held, $membership, $this->rules->coupleCount(), $this->rules->isCouple($actor));
 
         if ($refusal !== null) {
             throw $refusal;

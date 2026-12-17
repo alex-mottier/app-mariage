@@ -66,5 +66,5 @@ enum AuditAction: string
     }
 
     /** Règles de refus connues des Actions de droits. */
-    private const array REFUSAL_RULES = ['not_held', 'own_rights', 'not_allowed', 'last_couple'];
+    private const array REFUSAL_RULES = ['not_held', 'own_rights', 'not_allowed', 'last_couple', 'couple_only'];
 }
