@@ -65,7 +65,7 @@ it('serves the admin home only on the admin host, to a signed in platform admin'
 
     ConsoleTotp::enrol($admin);
 
-    $this->actingAs($admin, 'admin')->withSession(ConsoleTotp::verifiedSession())->get(adminUrl('/'))->assertOk()->assertInertia(fn ($page) => $page->component('home', false));
+    $this->actingAs($admin, 'admin')->withSession(ConsoleTotp::verifiedSession($admin))->get(adminUrl('/'))->assertOk()->assertInertia(fn ($page) => $page->component('home', false));
 });
 
 it('serves a guest site on the slug of an existing wedding and binds the slug', function (): void {

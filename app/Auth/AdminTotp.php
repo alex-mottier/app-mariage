@@ -71,6 +71,23 @@ final readonly class AdminTotp
         return $credential !== null && $this->provider->verify($credential->secret, $code);
     }
 
+    /**
+     * Empreinte du mot de passe et de l'état du code à deux étapes (23a2, m250, modèle `AuthenticateSession`) : gardée dans la
+     * session à l'ouverture, revérifiée à chaque requête. Un changement de mot de passe, ou un secret remplacé, retiré ou
+     * non confirmé, change l'empreinte et ferme la session. HMAC avec la clé de l'application : ni le hash ni le secret
+     * ne sont écrits tels quels dans la table `sessions`.
+     */
+    public function sessionFingerprint(User $user): string
+    {
+        $credential = AdminTotpCredential::query()->where('user_id', $user->id)->whereNotNull('confirmed_at')->first();
+
+        return hash_hmac('sha256', json_encode([
+            $user->getAuthPassword(),
+            $credential?->id,
+            $credential?->secret,
+        ], JSON_THROW_ON_ERROR), config()->string('app.key'));
+    }
+
     /** QR en image SVG (`data:`) : l'interface l'affiche dans une balise `img`, jamais comme du HTML. */
     private function qrDataUri(User $user, string $secret): string
     {
