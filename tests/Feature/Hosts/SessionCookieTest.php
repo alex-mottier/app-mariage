@@ -34,7 +34,7 @@ function groupUrl(string $group, string $scheme = 'https'): string
 {
     return match ($group) {
         'back-office' => "{$scheme}://".config('hosts.app').'/login',
-        'admin' => "{$scheme}://".config('hosts.admin').'/',
+        'admin' => "{$scheme}://".config('hosts.admin').'/login',
         default => "{$scheme}://demo.".config('hosts.guest_domain').'/',
     };
 }

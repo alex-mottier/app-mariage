@@ -45,6 +45,12 @@ return [
             'provider' => 'users',
         ],
 
+        // Console plateforme (22a, S11) : session propre, jamais `web`, sans « se souvenir de moi » (AdminGuard).
+        'admin' => [
+            'driver' => 'admin-session',
+            'provider' => 'users',
+        ],
+
         // Site du mariage (31a, S3) : le foyer reconnu par son lien, jamais le garde `web`.
         'guest' => [
             'driver' => 'household-session',
