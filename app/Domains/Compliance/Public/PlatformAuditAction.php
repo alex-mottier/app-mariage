@@ -6,7 +6,7 @@ namespace App\Domains\Compliance\Public;
 
 /**
  * Actions du journal de la plateforme (S11), en code : une valeur par intention, jamais une chaîne libre. Les valeurs
- * `Totp*` sont déclarées pour la tâche 23a2 (session de la console durcie), qui les écrira.
+ * `Totp*` sont écrites par `AdminTotpController` (23a2).
  */
 enum PlatformAuditAction: string
 {

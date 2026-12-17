@@ -19,6 +19,12 @@ use Symfony\Component\HttpFoundation\Response;
  */
 final readonly class EnsurePlatformAdmin
 {
+    /** Inactivité maximale de la console (23a2, m255) ; le back-office garde la durée de `session.lifetime`. */
+    public const int IDLE_SECONDS = 1800;
+
+    /** Durée absolue d'une session de la console : au-delà, le code à deux étapes est redemandé. */
+    public const int ABSOLUTE_SECONDS = 28800;
+
     public function handle(Request $request, Closure $next): Response
     {
         $guard = Auth::guard('admin');
@@ -28,7 +34,8 @@ final readonly class EnsurePlatformAdmin
         // revérifiés ici, pour qu'une ouverture du garde par un autre chemin ne suffise pas.
         $verified = $request->session()->get(AdminTotpController::VERIFIED) === true
             && $user instanceof User
-            && app(AdminTotp::class)->isEnrolled($user);
+            && app(AdminTotp::class)->isEnrolled($user)
+            && $this->bound($request, $user);
 
         if (! $user instanceof User || ! $user->is_platform_admin || ! $verified) {
             if ($user !== null) {
@@ -40,9 +47,29 @@ final readonly class EnsurePlatformAdmin
             return redirect()->guest(route('admin.login'));
         }
 
+        $request->session()->put(AdminTotpController::LAST_ACTIVITY, now()->getTimestamp());
+
         // Compte de la console pour le reste de la requête : `$request->user()` lit le garde par défaut, pas `admin`.
         Auth::shouldUse('admin');
 
         return $next($request);
+    }
+
+    /**
+     * Session liée au mot de passe et au code à deux étapes d'ouverture (m250), pas inactive depuis plus de 30 minutes ni
+     * ouverte depuis plus de 8 heures (m255). Un repère absent (session antérieure à 23a2) vaut refus.
+     */
+    private function bound(Request $request, User $user): bool
+    {
+        $session = $request->session();
+        $now = now()->getTimestamp();
+        $fingerprint = $session->get(AdminTotpController::FINGERPRINT);
+        $opened = $session->get(AdminTotpController::OPENED_AT);
+        $last = $session->get(AdminTotpController::LAST_ACTIVITY);
+
+        return is_string($fingerprint)
+            && hash_equals($fingerprint, app(AdminTotp::class)->sessionFingerprint($user))
+            && is_int($opened) && $opened > $now - self::ABSOLUTE_SECONDS
+            && is_int($last) && $last > $now - self::IDLE_SECONDS;
     }
 }

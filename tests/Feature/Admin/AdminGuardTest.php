@@ -34,7 +34,7 @@ function consolePlatformAdmin(string $password = 'correct-horse-battery-9'): Use
 function consoleSignedIn(mixed $test, User $admin): void
 {
     ConsoleTotp::enrol($admin);
-    $test->actingAs($admin, 'admin')->withSession(ConsoleTotp::verifiedSession());
+    $test->actingAs($admin, 'admin')->withSession(ConsoleTotp::verifiedSession($admin));
 }
 
 it('sends a visitor of the console to the admin login, never to the back-office login', function (): void {

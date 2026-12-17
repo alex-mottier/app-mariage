@@ -35,13 +35,19 @@ final class ConsoleTotp
     }
 
     /**
-     * Session de `admin.` ouverte comme après un défi réussi : à passer à `actingAs($user, 'admin')->withSession(...)`.
+     * Session de `admin.` ouverte comme après un défi réussi (23a2 : avec l'empreinte du mot de passe et du code, et les
+     * horodatages) : à passer à `actingAs($user, 'admin')->withSession(...)`, après `enrol()`.
      *
-     * @return array<string, bool>
+     * @return array<string, bool|int|string>
      */
-    public static function verifiedSession(): array
+    public static function verifiedSession(User $user): array
     {
-        return [AdminTotpController::VERIFIED => true];
+        return [
+            AdminTotpController::VERIFIED => true,
+            AdminTotpController::FINGERPRINT => self::totp()->sessionFingerprint($user),
+            AdminTotpController::OPENED_AT => now()->getTimestamp(),
+            AdminTotpController::LAST_ACTIVITY => now()->getTimestamp(),
+        ];
     }
 
     public static function totp(): AdminTotp

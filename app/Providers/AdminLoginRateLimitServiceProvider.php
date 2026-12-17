@@ -19,7 +19,7 @@ use Illuminate\Support\ServiceProvider;
  * mariage (entrée de la liste blanche de `TenancyRuntimeTest`). Closure statique, aucun état capturé (Octane).
  *
  * L'adresse n'est lue que si c'est une chaîne (`email[]=x` ne doit pas donner une 500). Un blocage est journalisé (tâche 23a3,
- * m252), au plus une fois par minute et par IP : une attaque ne remplit pas le journal.
+ * m252), avec une valeur `admin-login.totp` à l'étape du code (m289 : mot de passe déjà juste, signe d'un compte compromis), au plus une fois par minute et par IP : une attaque ne remplit pas le journal.
  */
 final class AdminLoginRateLimitServiceProvider extends ServiceProvider
 {
@@ -31,7 +31,7 @@ final class AdminLoginRateLimitServiceProvider extends ServiceProvider
             $email = is_string($email) ? mb_strtolower($email) : '';
             $blocked = static function (Request $request, array $headers) use ($ip): never {
                 RateLimiter::attempt('admin-login-audit|'.$ip, 1, static function () use ($request): void {
-                    app(RecordPlatformAuditEvent::class)(PlatformAuditAction::LoginThrottled, $request, null, ['limiter' => 'admin-login']);
+                    app(RecordPlatformAuditEvent::class)(PlatformAuditAction::LoginThrottled, $request, null, ['limiter' => $request->routeIs('admin.totp.store') ? 'admin-login.totp' : 'admin-login']);
                 }, 60);
 
                 throw new ThrottleRequestsException('Too Many Attempts.', null, $headers);
