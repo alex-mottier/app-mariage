@@ -155,6 +155,44 @@ it('encrypts the Inertia history on the enrolment page, where the secret is show
     expect($page->json('encryptHistory'))->toBeTrue();
 });
 
+/** Réponse Inertia suivante sur `/login` : le drapeau `clearHistory` posé par la réponse précédente doit y figurer. */
+function hardenedNextPage(mixed $test): mixed
+{
+    return $test->withHeaders(['X-Inertia' => 'true', 'X-Inertia-Version' => (string) Inertia::getVersion()])->get(hardenedUrl('/login'));
+}
+
+it('asks the browser to clear its history after the right code (A1, m281)', function (): void {
+    $admin = hardenedAdmin();
+    $secret = ConsoleTotp::enrol($admin);
+
+    // La clé de l'historique chiffré de `/two-factor` (secret, QR) doit disparaître au code juste.
+    $this->post(hardenedUrl('/login'), ['email' => $admin->email, 'password' => 'correct-horse-battery-9']);
+    $this->post(hardenedUrl('/two-factor'), ['code' => ConsoleTotp::code($secret)])->assertRedirect(route('admin.home'));
+
+    $page = $this->withHeaders(['X-Inertia' => 'true', 'X-Inertia-Version' => (string) Inertia::getVersion()])->get(hardenedUrl('/'));
+    expect($page->json('clearHistory'))->toBeTrue();
+});
+
+it('asks the browser to clear its history on logout (A1, m281)', function (): void {
+    $admin = hardenedAdmin();
+    hardenedSignIn($this, $admin, ConsoleTotp::enrol($admin));
+
+    $this->post(hardenedUrl('/logout'))->assertRedirect(route('admin.login'));
+
+    expect(hardenedNextPage($this)->json('clearHistory'))->toBeTrue();
+});
+
+it('asks the browser to clear its history when the session is closed by force (A1, m281)', function (): void {
+    $admin = hardenedAdmin();
+    hardenedSignIn($this, $admin, ConsoleTotp::enrol($admin));
+
+    $admin->forceFill(['password' => Hash::make('another-long-password-77')])->save();
+    Auth::forgetGuards();
+    $this->get(hardenedUrl('/'))->assertRedirect(hardenedUrl('/login'));
+
+    expect(hardenedNextPage($this)->json('clearHistory'))->toBeTrue();
+});
+
 it('logs a rate limit on the second step apart from the one on the password (m289)', function (): void {
     $admin = hardenedAdmin();
     $this->post(hardenedUrl('/login'), ['email' => $admin->email, 'password' => 'correct-horse-battery-9']);

@@ -78,6 +78,9 @@ final readonly class AdminSessionController
         $request->session()->invalidate();
         $request->session()->regenerateToken();
 
+        // Après `invalidate()` : le drapeau vit dans la nouvelle session (A1, comme LogoutResponse).
+        Inertia::clearHistory();
+
         return redirect()->route('admin.login');
     }
 }

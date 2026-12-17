@@ -10,6 +10,7 @@ use App\Models\User;
 use Closure;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Inertia\Inertia;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
@@ -42,6 +43,7 @@ final readonly class EnsurePlatformAdmin
                 $guard->logout();
                 $request->session()->invalidate();
                 $request->session()->regenerateToken();
+                Inertia::clearHistory(); // après `invalidate()` (A1)
             }
 
             return redirect()->guest(route('admin.login'));

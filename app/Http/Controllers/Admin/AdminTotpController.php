@@ -117,6 +117,9 @@ final readonly class AdminTotpController
         $request->session()->put(self::OPENED_AT, now()->getTimestamp());
         $request->session()->put(self::LAST_ACTIVITY, now()->getTimestamp());
 
+        // A1 : la clé de l'historique chiffré de `/two-factor` (secret, QR) ne survit pas au code juste.
+        Inertia::clearHistory();
+
         return redirect()->intended(route('admin.home'));
     }
 
