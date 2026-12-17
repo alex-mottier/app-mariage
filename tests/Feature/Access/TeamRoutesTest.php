@@ -185,6 +185,26 @@ describe('removal', function (): void {
         expect($this->ab->inA(fn () => Membership::query()->whereKey($this->coupleMembership->id)->exists()))->toBeTrue();
     });
 
+    it('answers 403 to a co-organizer holding every permission who removes a spouse, and marks the row not removable (55b3)', function (): void {
+        $powerful = User::factory()->create();
+        $second = $this->ab->inA(function () use ($powerful): Membership {
+            $person = Person::factory()->create();
+            Membership::factory()->coOrganizer()->create(['user_id' => $powerful->id, 'person_id' => $person->id]);
+            foreach (Permission::cases() as $permission) {
+                Grant::factory()->forPerson($person)->permission($permission)->create();
+            }
+
+            return Membership::factory()->create(['user_id' => User::factory()->create()->id, 'person_id' => Person::factory()->create()->id]);
+        });
+
+        $members = $this->ab->inA(fn () => app(ListTeamMembers::class)($powerful)->toArray()['members']);
+        expect(removableById($members)[$second->id])->toBeFalse();
+
+        $this->actingAs($powerful)->delete(teamUrl('alpha', '/'.$second->id))->assertForbidden();
+
+        expect($this->ab->inA(fn () => Membership::query()->whereKey($second->id)->exists()))->toBeTrue();
+    });
+
     it('answers 403 to a member without team.manage and 404 to a membership of another wedding', function (): void {
         $this->actingAs($this->coOrganizer)->delete(teamUrl('alpha', '/'.$this->coupleMembership->id))->assertForbidden();
         $this->actingAs($this->couple)->delete(teamUrl('alpha', '/'.$this->membershipB->id))->assertNotFound();

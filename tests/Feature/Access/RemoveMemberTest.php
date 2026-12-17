@@ -115,6 +115,29 @@ describe('RemoveMember', function (): void {
         expect($this->ab->inA(fn () => Membership::query()->whereKey($second->id)->exists()))->toBeFalse();
     });
 
+    it('refuses a co-organizer holding every permission the removal of a spouse, audited by rule only (55b3)', function (): void {
+        [, , $second] = makeMember($this, couple: true);
+        [$powerful, $powerfulPerson] = makeMember($this, manager: true);
+        $this->ab->inA(function () use ($powerfulPerson): void {
+            foreach (Permission::cases() as $permission) {
+                if (! Grant::query()->where('person_id', $powerfulPerson->id)->where('permission', $permission->value)->exists()) {
+                    Grant::factory()->forPerson($powerfulPerson)->permission($permission)->create();
+                }
+            }
+        });
+
+        $this->ab->inA(function () use ($powerful, $second): void {
+            expect(fn () => app(RemoveMember::class)($powerful, $second->id))
+                ->toThrow(GrantRefused::class, 'Only a spouse can remove a spouse.');
+
+            expect(Membership::query()->whereKey($second->id)->exists())->toBeTrue();
+
+            $event = AuditEvent::query()->sole();
+            expect($event->action)->toBe(AuditAction::GrantRefused)
+                ->and($event->meta)->toBe(['rule' => 'couple_only']);
+        });
+    });
+
     it('refuses to remove oneself', function (): void {
         $this->ab->inA(fn () => expect(fn () => app(RemoveMember::class)($this->manager, $this->managerMembership->id))
             ->toThrow(GrantRefused::class, 'own permissions'));
