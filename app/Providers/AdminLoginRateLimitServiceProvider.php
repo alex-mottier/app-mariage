@@ -6,6 +6,7 @@ namespace App\Providers;
 
 use App\Domains\Compliance\Public\Actions\RecordPlatformAuditEvent;
 use App\Domains\Compliance\Public\PlatformAuditAction;
+use App\Support\Hosts\ClientKey;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Exceptions\ThrottleRequestsException;
 use Illuminate\Http\Request;
@@ -14,7 +15,7 @@ use Illuminate\Support\ServiceProvider;
 
 /**
  * `admin-login` (tâche 22a, S11, S19) : limite de débit de la connexion de la console, par adresse e-mail et IP (5 par minute)
- * et par IP seule (20 par minute, tous comptes). Fournisseur à part : la clé est un compteur de requêtes, jamais une donnée de
+ * et par IP seule (20 par minute, tous comptes). L'IP est ramenée par `ClientKey` (IPv6 sur son /64, A1 de 23a3). Fournisseur à part : la clé est un compteur de requêtes, jamais une donnée de
  * mariage (entrée de la liste blanche de `TenancyRuntimeTest`). Closure statique, aucun état capturé (Octane).
  *
  * L'adresse n'est lue que si c'est une chaîne (`email[]=x` ne doit pas donner une 500). Un blocage est journalisé (tâche 23a3,
@@ -25,7 +26,7 @@ final class AdminLoginRateLimitServiceProvider extends ServiceProvider
     public function boot(): void
     {
         RateLimiter::for('admin-login', static function (Request $request): array {
-            $ip = (string) $request->ip();
+            $ip = ClientKey::of((string) $request->ip());
             $email = $request->input('email');
             $email = is_string($email) ? mb_strtolower($email) : '';
             $blocked = static function (Request $request, array $headers) use ($ip): never {

@@ -91,6 +91,20 @@ it('records a sign in blocked by the rate limit, once per minute and IP', functi
     expect($blocked->context)->toBe(['limiter' => 'admin-login']);
 });
 
+it('counts an IPv6 client by its /64, not by full address, but keeps separate /64 apart', function (): void {
+    $attempt = fn (string $ip) => $this->withServerVariables(['REMOTE_ADDR' => $ip])
+        ->post(auditUrl('/login'), ['email' => 'x@example.test', 'password' => 'wrong-password-12345']);
+
+    foreach (['2001:db8:aaaa:1::1', '2001:db8:aaaa:1::2', '2001:db8:aaaa:1:ffff::3', '2001:db8:aaaa:1::4', '2001:db8:aaaa:1::5'] as $ip) {
+        $attempt($ip)->assertStatus(302);
+    }
+    $attempt('2001:db8:aaaa:1::99')->assertTooManyRequests();
+    $attempt('2001:db8:aaaa:1::100')->assertTooManyRequests();
+    $attempt('2001:db8:bbbb:2::1')->assertStatus(302);
+
+    expect(PlatformAuditEvent::query()->where('action', PlatformAuditAction::LoginThrottled->value)->count())->toBe(1);
+});
+
 it('declares the TOTP actions for the hardened console session', function (): void {
     expect(array_map(static fn (PlatformAuditAction $a): string => $a->value, PlatformAuditAction::cases()))
         ->toContain('totp.enabled', 'totp.challenge_succeeded', 'totp.challenge_failed');
