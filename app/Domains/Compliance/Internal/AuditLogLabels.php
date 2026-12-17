@@ -68,14 +68,14 @@ final class AuditLogLabels
         switch ($alias) {
             case 'person':
                 foreach ($class::query()->whereKey($ids)->get(['id', 'first_name', 'last_name']) as $model) {
-                    $names[(string) $model->getKey()] = trim($this->text($model, 'first_name').' '.$this->text($model, 'last_name'));
+                    $names[$this->keyOf($model)] = trim($this->text($model, 'first_name').' '.$this->text($model, 'last_name'));
                 }
 
                 break;
             case 'household':
             case 'group':
                 foreach ($class::query()->whereKey($ids)->get(['id', 'name']) as $model) {
-                    $names[(string) $model->getKey()] = $this->text($model, 'name');
+                    $names[$this->keyOf($model)] = $this->text($model, 'name');
                 }
 
                 break;
@@ -83,7 +83,7 @@ final class AuditLogLabels
                 foreach ($class::query()->whereKey($ids)->with(['user:id,name', 'person:id,first_name,last_name'])->get() as $model) {
                     $user = $model->getRelation('user');
                     $person = $model->getRelation('person');
-                    $names[(string) $model->getKey()] = $user instanceof Model && $this->text($user, 'name') !== ''
+                    $names[$this->keyOf($model)] = $user instanceof Model && $this->text($user, 'name') !== ''
                         ? $this->text($user, 'name')
                         : ($person instanceof Model ? trim($this->text($person, 'first_name').' '.$this->text($person, 'last_name')) : '');
                 }
@@ -94,6 +94,13 @@ final class AuditLogLabels
         }
 
         return $names;
+    }
+
+    private function keyOf(Model $model): string
+    {
+        $key = $model->getKey();
+
+        return is_string($key) || is_int($key) ? (string) $key : '';
     }
 
     private function text(Model $model, string $attribute): string
