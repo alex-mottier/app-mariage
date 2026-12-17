@@ -80,3 +80,17 @@ it('shows the last-couple refusal when the other couple left after the page was 
 
     expect($page->script('() => document.documentElement.scrollWidth <= window.innerWidth'))->toBeTrue();
 })->with([[1280, 900], [375, 812]]);
+
+it('shows the team menu entry with a group icon, in the sidebar and in the phone sheet', function (int $width, int $height): void {
+    $this->actingAs($this->couple);
+
+    $page = visit('/w/alpha/team')->on()->desktop()->resize($width, $height);
+
+    if ($width < 768) {
+        $page->click('Plus')->wait(0.4);
+    }
+
+    $page->assertSee('Équipe')->assertNoJavaScriptErrors()->screenshot(true, 'team-menu-icone-'.$width);
+
+    expect($page->script('() => [...document.querySelectorAll("a[href$=\"/team\"] svg")].some((svg) => svg.classList.contains("lucide-users-round"))'))->toBeTrue();
+})->with([[1280, 900], [375, 812]]);
