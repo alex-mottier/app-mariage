@@ -2,7 +2,7 @@
 # Image unique pour app, worker et ssr (ADR 004). Cibles : dev (local) et prod (JD).
 # Images de base épinglées par tag ET digest (reproductible) ; Renovate les mettra à jour (tâche 6).
 
-ARG FRANKENPHP_IMAGE=dunglas/frankenphp:1.14.1-php8.5-trixie@sha256:5d79780df5aabf790f6812481b2515a209a5a9a16d6a9515b7e727f3a1dc30f7
+ARG FRANKENPHP_IMAGE=dunglas/frankenphp:1.14.1-php8.5-trixie@sha256:94e4b93b374810913d093166f516a04622bb93129808e6fa7ebbe1f20a2e6a7b
 ARG NODE_IMAGE=node:26.14.0-trixie-slim@sha256:0266f6c9d930c7e62881a56f737231ea23fc02b0e96703da0784a09032f71389
 ARG COMPOSER_IMAGE=composer:2.11.3@sha256:5b2137f112f939a92788ceb5e55f54859d9dbf467a44037cf7760bdda949f365
 
