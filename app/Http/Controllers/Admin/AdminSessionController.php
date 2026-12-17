@@ -8,6 +8,7 @@ use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Timebox;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -39,9 +40,15 @@ final readonly class AdminSessionController
 
         $provider = Auth::guard('admin')->getProvider();
         $lookup = ['email' => $credentials['email'], 'is_platform_admin' => true];
-        $user = $provider->retrieveByCredentials($lookup);
 
-        if (! $user instanceof User || ! $provider->validateCredentials($user, ['password' => $credentials['password']])) {
+        // Temps de réponse constant (A2) : compte inconnu, ordinaire ou mauvais mot de passe ne se distinguent pas au chrono.
+        $user = app(Timebox::class)->call(function () use ($provider, $lookup, $credentials): ?User {
+            $user = $provider->retrieveByCredentials($lookup);
+
+            return $user instanceof User && $provider->validateCredentials($user, ['password' => $credentials['password']]) ? $user : null;
+        }, 200_000);
+
+        if (! $user instanceof User) {
             throw ValidationException::withMessages(['email' => __('auth.failed')]);
         }
 

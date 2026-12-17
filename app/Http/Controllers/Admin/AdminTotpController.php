@@ -9,6 +9,7 @@ use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -30,6 +31,11 @@ final readonly class AdminTotpController
     private const PENDING_TTL_SECONDS = 600;
 
     private const MAX_ATTEMPTS = 5;
+
+    /** Limite par compte (A1) : indépendante de la session et de l'IP, elle survit à une nouvelle saisie du mot de passe. */
+    private const ACCOUNT_MAX_FAILURES = 5;
+
+    private const ACCOUNT_DECAY_SECONDS = 900;
 
     public function __construct(private AdminTotp $totp) {}
 
@@ -58,6 +64,17 @@ final readonly class AdminTotpController
 
         $code = $request->validate(['code' => ['required', 'string', 'regex:/^\d{6}$/']])['code'];
 
+        // Compteur atomique (cache) par compte, incrémenté avant la vérification : des requêtes parallèles ne gagnent
+        // pas d'essais, et un compte verrouillé refuse même le bon code.
+        $key = 'admin-totp|'.$user->id;
+
+        if (RateLimiter::hit($key, self::ACCOUNT_DECAY_SECONDS) > self::ACCOUNT_MAX_FAILURES) {
+            $request->session()->forget(self::PENDING);
+
+            throw ValidationException::withMessages(['email' => __('auth.failed')])
+                ->redirectTo(route('admin.login'));
+        }
+
         $valid = $this->totp->isEnrolled($user) ? $this->totp->verify($user, $code) : $this->totp->confirm($user, $code);
 
         if (! $valid) {
@@ -75,6 +92,7 @@ final readonly class AdminTotpController
             throw ValidationException::withMessages(['code' => __('auth.failed')]);
         }
 
+        RateLimiter::clear($key);
         Auth::guard('admin')->login($user);
         $request->session()->forget(self::PENDING);
         $request->session()->regenerate();

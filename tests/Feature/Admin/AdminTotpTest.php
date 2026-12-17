@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Models\AdminTotpCredential;
 use App\Models\User;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\RateLimiter;
 use Tests\Support\Admin\ConsoleTotp;
@@ -33,7 +34,10 @@ function passwordStep(mixed $test, User $user): void
         ->assertRedirect(route('admin.totp'));
 }
 
-afterEach(fn () => RateLimiter::clear('admin-login-ip|127.0.0.1'));
+afterEach(function (): void {
+    RateLimiter::clear('admin-login-ip|127.0.0.1');
+    Cache::flush();
+});
 
 it('keeps the console closed after the password alone and asks for the second step', function (): void {
     $admin = totpAdmin();
@@ -107,6 +111,26 @@ it('drops the pending sign in after five wrong codes', function (): void {
     $this->post(totpConsoleUrl('/two-factor'), ['code' => '111111'])->assertRedirect(totpConsoleUrl('/login'));
 
     $this->get(totpConsoleUrl('/two-factor'))->assertRedirect(totpConsoleUrl('/login'));
+});
+
+it('limits wrong codes per account whatever the session or the IP (A1)', function (): void {
+    $admin = totpAdmin();
+    $secret = ConsoleTotp::enrol($admin);
+
+    foreach (['10.0.0.1', '10.0.0.2', '10.0.0.3', '10.0.0.4'] as $ip) {
+        $client = test()->withServerVariables(['REMOTE_ADDR' => $ip]);
+        foreach (range(1, 4) as $_) {
+            $client->post(totpConsoleUrl('/login'), ['email' => $admin->email, 'password' => 'correct-horse-battery-9']);
+            $client->post(totpConsoleUrl('/two-factor'), ['code' => '111111']);
+        }
+    }
+
+    $client = test()->withServerVariables(['REMOTE_ADDR' => '10.0.0.5']);
+    $client->post(totpConsoleUrl('/login'), ['email' => $admin->email, 'password' => 'correct-horse-battery-9'])
+        ->assertRedirect(route('admin.totp'));
+    $client->post(totpConsoleUrl('/two-factor'), ['code' => ConsoleTotp::code($secret)])
+        ->assertRedirect(totpConsoleUrl('/login'));
+    $client->get(totpConsoleUrl('/'))->assertRedirect(totpConsoleUrl('/login'));
 });
 
 it('does not take the second step without a right password first', function (): void {

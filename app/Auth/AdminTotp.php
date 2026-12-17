@@ -36,17 +36,14 @@ final readonly class AdminTotp
      */
     public function pendingEnrollment(User $user): ?array
     {
-        $credential = AdminTotpCredential::query()->where('user_id', $user->id)->first();
+        // firstOrCreate : deux ouvertures simultanées ne donnent pas de 500 (clé unique), la seconde relit la ligne.
+        $credential = AdminTotpCredential::unguarded(fn (): AdminTotpCredential => AdminTotpCredential::query()->firstOrCreate(
+            ['user_id' => $user->id],
+            ['secret' => $this->provider->generateSecretKey()],
+        ));
 
-        if ($credential?->confirmed_at !== null) {
+        if ($credential->confirmed_at !== null) {
             return null;
-        }
-
-        if ($credential === null) {
-            $credential = new AdminTotpCredential;
-            $credential->user_id = $user->id;
-            $credential->secret = $this->provider->generateSecretKey();
-            $credential->save();
         }
 
         return ['secret' => $credential->secret, 'qr' => $this->qrDataUri($user, $credential->secret)];

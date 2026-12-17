@@ -8,6 +8,7 @@ use App\Domains\Access\Public\MembershipPreset;
 use App\Models\User;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\Timebox;
 use Tests\Support\Admin\ConsoleTotp;
 use Tests\Support\Tenancy\TenantAB;
 
@@ -147,6 +148,30 @@ it('does not expose the web sign in routes, nor the console, on the back-office 
     $this->get('https://'.config('hosts.app').'/login')->assertOk();
     $this->get('https://'.config('hosts.app').'/admin')->assertNotFound();
     $this->post(consoleUrl('/register'))->assertNotFound();
+});
+
+it('runs the account lookup and password check inside a 200 ms Timebox (A2)', function (): void {
+    $calls = [];
+    app()->bind(Timebox::class, function () use (&$calls): Timebox {
+        return new class($calls) extends Timebox
+        {
+            /** @param array<int, int> $calls */
+            public function __construct(private array &$calls) {}
+
+            public function call(callable $callback, int $microseconds): mixed
+            {
+                $this->calls[] = $microseconds;
+
+                return $callback($this);
+            }
+        };
+    });
+
+    $admin = consolePlatformAdmin();
+    test()->post(consoleUrl('/login'), ['email' => $admin->email, 'password' => 'wrong-password-123']);
+    test()->post(consoleUrl('/login'), ['email' => 'nobody@example.test', 'password' => 'wrong-password-123']);
+
+    expect($calls)->toBe([200_000, 200_000]);
 });
 
 it('throttles admin sign in attempts', function (): void {
