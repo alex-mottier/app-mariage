@@ -8,6 +8,7 @@ use App\Domains\Access\Public\Permission;
 use App\Domains\Access\Public\Queries\ListTeamMembers;
 use App\Domains\Access\Public\Queries\ListUserWeddings;
 use App\Domains\Access\Public\Queries\ResolvePermissions;
+use App\Domains\Compliance\Internal\PlatformAuditEvent;
 use App\Domains\Core\Internal\Event;
 use App\Domains\Core\Internal\Household;
 use App\Domains\Core\Internal\Person;
@@ -228,4 +229,11 @@ it('seeds one platform admin without any wedding membership, once (22a)', functi
     expect($admin->is_platform_admin)->toBeTrue()
         ->and(User::query()->where('is_platform_admin', true)->count())->toBe(1)
         ->and(app(ListUserWeddings::class)($admin))->toBe([]);
+});
+
+it('seeds two platform audit lines for the demo console, once (23a3)', function (): void {
+    $this->seed(DatabaseSeeder::class);
+    $this->seed(DatabaseSeeder::class);
+
+    expect(PlatformAuditEvent::query()->count())->toBe(2);
 });

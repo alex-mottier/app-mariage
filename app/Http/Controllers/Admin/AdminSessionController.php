@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers\Admin;
 
+use App\Domains\Compliance\Public\Actions\RecordPlatformAuditEvent;
+use App\Domains\Compliance\Public\PlatformAuditAction;
 use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -22,6 +24,8 @@ use Inertia\Response;
  */
 final readonly class AdminSessionController
 {
+    public function __construct(private RecordPlatformAuditEvent $audit) {}
+
     public function create(): Response|RedirectResponse
     {
         if (Auth::guard('admin')->check()) {
@@ -49,8 +53,16 @@ final readonly class AdminSessionController
         }, 200_000);
 
         if (! $user instanceof User) {
+            // Sans `attempt()`, les événements `Attempting`/`Failed` du garde ne partent pas : l'audit se fait ici (m284).
+            // Jamais le mot de passe ni l'adresse en clair (compte inconnu) : empreinte seulement.
+            ($this->audit)(PlatformAuditAction::LoginFailed, $request, null, ['email_fp' => RecordPlatformAuditEvent::fingerprint($credentials['email'])]);
+
             throw ValidationException::withMessages(['email' => __('auth.failed')]);
         }
+
+        // Sans `attempt()`, le ré-hachage du mot de passe (coût, algorithme) ne se fait plus tout seul (m284).
+        $provider->rehashPasswordIfRequired($user, ['password' => $credentials['password']]);
+        ($this->audit)(PlatformAuditAction::LoginSucceeded, $request, $user);
 
         // Fixation de session (S3) : nouvel identifiant dès le mot de passe ; le garde reste fermé jusqu'au code.
         $request->session()->regenerate();

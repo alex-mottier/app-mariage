@@ -10,6 +10,9 @@ use App\Domains\Access\Public\Actions\EnsureMembership;
 use App\Domains\Access\Public\Actions\IssueInvitationLink;
 use App\Domains\Access\Public\MembershipPreset;
 use App\Domains\Access\Public\Queries\ListGroupMemberships;
+use App\Domains\Compliance\Public\Actions\RecordPlatformAuditEvent;
+use App\Domains\Compliance\Public\PlatformAuditAction;
+use App\Domains\Compliance\Public\Queries\CountPlatformAuditEvents;
 use App\Domains\Core\Internal\Household;
 use App\Domains\Core\Internal\Person;
 use App\Domains\Core\Internal\Wedding;
@@ -108,6 +111,7 @@ class DatabaseSeeder extends Seeder
         $this->changedAnswersForMartin($demo);
         $this->partialAnswersForNguyen($demo);
         $this->platformAdmin();
+        $this->platformAuditSample();
     }
 
     /**
@@ -125,6 +129,23 @@ class DatabaseSeeder extends Seeder
         if (! $admin->is_platform_admin) {
             $admin->forceFill(['is_platform_admin' => true])->save();
         }
+    }
+
+    /**
+     * Quelques lignes du journal de la plateforme (tâche 23a3), par l'Action publique, pour voir une connexion réussie et une
+     * échouée de l'équipe de démo. Idempotent : rien n'est ajouté si le journal contient déjà des lignes.
+     */
+    private function platformAuditSample(): void
+    {
+        $admin = User::query()->where('email', 'admin@example.com')->first();
+
+        if (! $admin instanceof User || app(CountPlatformAuditEvents::class)() > 0) {
+            return;
+        }
+
+        $record = app(RecordPlatformAuditEvent::class);
+        $record(PlatformAuditAction::LoginFailed, null, null, ['email_fp' => RecordPlatformAuditEvent::fingerprint('inconnu@example.com')]);
+        $record(PlatformAuditAction::LoginSucceeded, null, $admin);
     }
 
     /**
