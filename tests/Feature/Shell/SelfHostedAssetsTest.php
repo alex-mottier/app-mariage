@@ -18,7 +18,7 @@ function shellEntryUrls(): array
 {
     return [
         'back-office' => 'https://'.config('hosts.app').'/',
-        'admin' => 'https://'.config('hosts.admin').'/',
+        'admin' => 'https://'.config('hosts.admin').'/login',
         'guest' => 'https://demo.'.config('hosts.guest_domain').'/',
     ];
 }

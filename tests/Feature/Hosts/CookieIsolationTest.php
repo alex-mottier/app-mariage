@@ -47,7 +47,7 @@ function jarHosts(): array
 {
     return [
         'app' => 'https://'.config('hosts.app').'/login',
-        'admin' => 'https://'.config('hosts.admin').'/',
+        'admin' => 'https://'.config('hosts.admin').'/login',
         'demo' => 'https://demo.'.config('hosts.guest_domain').'/',
         'other' => 'https://autre.'.config('hosts.guest_domain').'/',
     ];

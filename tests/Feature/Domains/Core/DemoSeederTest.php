@@ -211,3 +211,14 @@ it('seeds an RSVP deadline and the answers of one demo household, idempotently, 
         expect(collect(app(ShowHouseholdRsvp::class)($other->id)?->people)->flatMap(fn ($person) => $person->answers)->every(fn ($answer) => $answer->status === null))->toBeTrue();
     });
 });
+
+it('seeds one platform admin without any wedding membership, once (22a)', function (): void {
+    $this->seed(DatabaseSeeder::class);
+    $this->seed(DatabaseSeeder::class);
+
+    $admin = User::query()->where('email', 'admin@example.com')->sole();
+
+    expect($admin->is_platform_admin)->toBeTrue()
+        ->and(User::query()->where('is_platform_admin', true)->count())->toBe(1)
+        ->and(app(ListUserWeddings::class)($admin))->toBe([]);
+});

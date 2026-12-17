@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Domains\Core\Internal\Wedding;
+use App\Models\User;
 use App\Support\Hosts\Slug;
 use Illuminate\Support\Facades\Process;
 use Illuminate\Support\Facades\Route;
@@ -55,8 +56,13 @@ it('serves the Passkeys routes under the back-office host only', function (): vo
     $this->get(guestUrl('demo', '/passkeys/login/options'))->assertNotFound();
 });
 
-it('serves the admin home only on the admin host', function (): void {
-    $this->get(adminUrl('/'))->assertOk()->assertInertia(fn ($page) => $page->component('home', false));
+it('serves the admin home only on the admin host, to a signed in platform admin', function (): void {
+    $this->get(adminUrl('/'))->assertRedirect(adminUrl('/login'));
+
+    $admin = User::factory()->create();
+    $admin->forceFill(['is_platform_admin' => true])->save();
+
+    $this->actingAs($admin, 'admin')->get(adminUrl('/'))->assertOk()->assertInertia(fn ($page) => $page->component('home', false));
 });
 
 it('serves a guest site on the slug of an existing wedding and binds the slug', function (): void {
@@ -68,7 +74,11 @@ it('serves a guest site on the slug of an existing wedding and binds the slug', 
 });
 
 it('does not serve back-office or authentication routes on the admin host or on guest sites', function (string $path): void {
-    $this->get(adminUrl($path))->assertNotFound();
+    // `/login` existe sur l'hôte admin (connexion de la console, tâche 22a), mais pas celle du back-office : voir AdminGuardTest.
+    if ($path !== '/login') {
+        $this->get(adminUrl($path))->assertNotFound();
+    }
+
     $this->get(guestUrl('demo', $path))->assertNotFound();
 })->with([
     '/login',
@@ -83,7 +93,7 @@ it('does not serve back-office or authentication routes on the admin host or on 
 it('does not serve admin or guest pages on the other hosts', function (): void {
     // « / » existe sur les trois hôtes : chaque hôte répond sa propre page, jamais celle d'un autre groupe.
     $this->get(backOfficeUrl('/'))->assertInertia(fn ($page) => $page->component('welcome')->missing('wedding'));
-    $this->get(adminUrl('/'))->assertInertia(fn ($page) => $page->component('home', false)->missing('wedding'));
+    $this->get(adminUrl('/login'))->assertInertia(fn ($page) => $page->component('login', false)->missing('wedding'));
 
     Wedding::factory()->published()->create(['slug' => 'demo', 'partner_one' => 'Demo']);
     $this->get(guestUrl('demo'))->assertInertia(fn ($page) => $page->where('wedding.partnerOne', 'Demo'));
@@ -150,13 +160,10 @@ it('centralises the slug rules for the route constraint and for wedding creation
     }
 });
 
-it('protects no admin or guest route with the shared web guard (known limit, ADR 003)', function (): void {
-    // LIMITE CONNUE : le garde `web` est commun aux trois hôtes et le cookie « se souvenir de moi » (`remember_web_*`)
-    // n'est lié à aucun hôte : avec « Se souvenir de moi » sur `app.`, ce cookie seul connecterait l'utilisateur sur
-    // `admin.` à la première route `auth`. Inexploitable tant qu'aucune route admin ou invitée n'utilise `auth`.
-    // Ce test impose cet état ; la tâche S11 (garde `admin` dédié, sans « se souvenir de moi », TOTP dans la session
-    // de `admin.`, test de rejeu de `remember_web_*`) et la tâche 31 (jamais le garde `web` sur un site invité)
-    // le remplaceront.
+it('protects no admin or guest route with the shared web guard (ADR 003)', function (): void {
+    // Le garde `web` est commun aux hôtes et son cookie « se souvenir de moi » (`remember_web_*`) n'est lié à aucun hôte :
+    // la console a donc son garde `admin` (tâche 22a, `platform.admin`, voir AdminGuardTest) et aucune route de `admin.` ni
+    // d'un site du mariage n'utilise `auth` (garde `web`) ni `Authenticate`.
     $domains = [config('hosts.admin'), '{slug}.'.config('hosts.guest_domain')];
 
     foreach (Route::getRoutes()->getRoutes() as $route) {
