@@ -120,7 +120,7 @@ jobs:
       # SHA-256 épinglés, comme gitleaks et Trivy. Même version que l'image du Dockerfile (ARG FRANKENPHP_IMAGE) :
       # les changer ensemble. SHA-256 de l'asset frankenphp-linux-x86_64-gnu (gh api repos/php/frankenphp/releases/tags/v<version> --jq '.assets[] | .name + " " + .digest').
       FRANKENPHP_VERSION: 1.14.1
-      FRANKENPHP_SHA256: 89b3c68c1114e0a6ece414427a472c414decae5f78a27557ff603662933c14d5
+      FRANKENPHP_SHA256: 1b381aae706f6c39c0c3f10d195c7a35a93c423e0c8890be35460789672b5c30
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
