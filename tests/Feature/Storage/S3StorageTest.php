@@ -127,11 +127,12 @@ it('rejects a tampered signed GET URL', function (): void {
 it('rejects an expired signed GET URL', function (): void {
     $this->disk->put("{$this->prefix}/expiring.txt", 'short lived');
 
-    $url = $this->disk->temporaryUrl("{$this->prefix}/expiring.txt", now()->addSecond());
+    $url = $this->disk->temporaryUrl("{$this->prefix}/expiring.txt", now()->addSeconds(3));
 
+    // Marge de 3 s : un runner CI lent dépassait la validité d'une seconde avant le premier GET.
     expect(Http::get($url)->status())->toBe(200);
 
-    sleep(3);
+    sleep(5);
 
     expect(Http::get($url)->status())->toBeIn([401, 403]);
 });
