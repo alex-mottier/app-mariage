@@ -22,9 +22,10 @@ ENV PHP_OPCACHE_VALIDATE_TIMESTAMPS=1 \
 # « docker base images » (vérifier avec `dpkg -s libzstd1` dans l'image de base).
 # 2026-12-09 : glibc (libc6, libc-bin, libc6-dev, libc-dev-bin : HIGH, corrigée en 2.41-12+deb13u6) et linux-libc-dev
 # (CRITICAL, corrigé en 6.12.121-1) ne sont pas encore dans FrankenPHP 1.14.1 : même retrait à prévoir.
+# 2026-12-17 : shadow (passwd, login.defs : CVE-2026-150246, HIGH, corrigée en 1:4.17.5-0+deb13u1) : même retrait à prévoir.
 RUN apt-get update \
     && apt-get install -y --no-install-recommends --only-upgrade libzstd1 libssl3t64 openssl openssl-provider-legacy \
-       libc6 libc-bin libc6-dev libc-dev-bin linux-libc-dev \
+       libc6 libc-bin libc6-dev libc-dev-bin linux-libc-dev passwd login.defs \
     && install-php-extensions pdo_pgsql pcntl intl zip bcmath gd opcache \
     && rm -rf /var/lib/apt/lists/*
 
