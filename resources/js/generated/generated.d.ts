@@ -143,6 +143,8 @@ name: string,
 members: string[],
 groups: string[],
 response: App.Domains.Guests.Public.Data.GuestResponseStatus,
+answered: number,
+total: number,
 };
 export type GuestImportData = {
 id: string,
@@ -173,6 +175,7 @@ export type GuestListData = {
 view: App.Domains.Guests.Public.Data.GuestListView,
 householdFilter: string | null,
 groupFilter: string | null,
+responseFilter: App.Domains.Guests.Public.Data.GuestResponseStatus | null,
 people: App.Domains.Guests.Public.Data.GuestPersonRowData[],
 households: App.Domains.Guests.Public.Data.GuestHouseholdRowData[],
 total: number,
@@ -192,14 +195,13 @@ plusOneAllowed: boolean,
 plusOneName: string | null,
 plusOneOfName: string | null,
 };
-export type GuestResponseStatus = 'pending';
+export type GuestResponseStatus = 'pending' | 'answered' | 'none';
 export type HouseholdData = {
 id: string,
 name: string,
 email: string | null,
 phone: string | null,
 members: App.Domains.Guests.Public.Data.HouseholdMemberData[],
-groups: App.Domains.Access.Public.Data.GroupData[],
 };
 export type HouseholdEventsData = {
 events: App.Domains.Core.Public.Data.EventData[],

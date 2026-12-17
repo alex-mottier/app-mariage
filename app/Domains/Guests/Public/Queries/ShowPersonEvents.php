@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Domains\Guests\Public\Queries;
 
+use App\Domains\Access\Public\Data\GroupMembershipsData;
+use App\Domains\Core\Public\Data\EventListData;
 use App\Domains\Guests\Public\Data\HouseholdEventsData;
 use App\Domains\Guests\Public\Data\PersonEventExceptionData;
 
@@ -16,9 +18,9 @@ final readonly class ShowPersonEvents
 {
     public function __construct(private ShowHouseholdEvents $household) {}
 
-    public function __invoke(string $householdId, string $personId): ?HouseholdEventsData
+    public function __invoke(string $householdId, string $personId, ?EventListData $events = null, ?GroupMembershipsData $memberships = null): ?HouseholdEventsData
     {
-        $data = ($this->household)($householdId);
+        $data = ($this->household)($householdId, $events, $memberships);
 
         if ($data === null || ! array_key_exists($personId, $data->eventIdsByPerson)) {
             return null;

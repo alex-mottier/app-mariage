@@ -115,13 +115,44 @@ function rowOpener(url: string, personId: string) {
     };
 }
 
-/** Réponse résumée : « en attente » tant que le RSVP n'existe pas (tâche 35) ; jamais un faux « oui ». */
+/**
+ * Réponse résumée (tâche 35b) : « répondu », « en attente » ou « sans événement » pour une personne ; pour un foyer, « 2/3 » (les
+ * personnes invitées qui ont répondu), avec le statut dit aussi à voix haute et par la couleur.
+ */
 function ResponseBadge({
     response,
+    summary,
 }: {
     response: App.Domains.Guests.Public.Data.GuestResponseStatus;
+    summary?: { answered: number; total: number };
 }) {
-    return <Badge variant="warning">{t(`guests.response.${response}`)}</Badge>;
+    const status = t(`guests.response.${response}`);
+    const variant =
+        response === 'answered'
+            ? 'success'
+            : response === 'pending'
+              ? 'warning'
+              : 'outline';
+
+    if (summary === undefined || response === 'none') {
+        return <Badge variant={variant}>{status}</Badge>;
+    }
+
+    return (
+        <Badge
+            variant={variant}
+            aria-label={t('guests.response.summaryLabel', {
+                answered: String(summary.answered),
+                total: String(summary.total),
+                status,
+            })}
+        >
+            {t('guests.response.summary', {
+                answered: String(summary.answered),
+                total: String(summary.total),
+            })}
+        </Badge>
+    );
 }
 
 /**
@@ -270,7 +301,9 @@ function HouseholdList({
                         </HouseholdLink>
                     }
                     details={[joinNames(row.members), ...row.groups]}
-                    status={<ResponseBadge response={row.response} />}
+                    status={
+                        <ResponseBadge response={row.response} summary={row} />
+                    }
                 />
             ))}
         </StackedList>
@@ -448,7 +481,10 @@ export function HouseholdsTable({
                                     {joinNames(row.groups)}
                                 </TableCell>
                                 <TableCell>
-                                    <ResponseBadge response={row.response} />
+                                    <ResponseBadge
+                                        response={row.response}
+                                        summary={row}
+                                    />
                                 </TableCell>
                             </TableRow>
                         ))}

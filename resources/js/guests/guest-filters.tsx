@@ -11,6 +11,7 @@ import {
     ALL,
     fromSelectValue,
     hasFilter,
+    type ResponseFilter,
     toSelectValue,
     withView,
     type GuestQuery,
@@ -29,7 +30,7 @@ type Props = {
 };
 
 /**
- * Barre d'outils de la liste : vue Personnes ou Foyers, filtre par foyer (vue Personnes) et par groupe. Chaque changement
+ * Barre d'outils de la liste : vue Personnes ou Foyers, filtre par foyer (vue Personnes), par groupe et par réponse (tâche 35b). Chaque changement
  * rejoue la requête (adresse partageable) ; le serveur ignore un identifiant qui n'est pas de ce mariage.
  */
 export function GuestFilters({
@@ -82,6 +83,36 @@ export function GuestFilters({
                     onChange={(group) => onChange({ ...query, group })}
                 />
             )}
+            <Select
+                value={toSelectValue(query.response)}
+                onValueChange={(next) =>
+                    onChange({
+                        ...query,
+                        response: fromSelectValue(
+                            next,
+                        ) as ResponseFilter | null,
+                    })
+                }
+            >
+                <SelectTrigger
+                    size="sm"
+                    aria-label={t('guests.filter.response')}
+                    className="min-w-40 max-md:data-[size=sm]:h-9"
+                >
+                    <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                    <SelectItem value={ALL}>
+                        {t('guests.filter.allResponses')}
+                    </SelectItem>
+                    <SelectItem value="answered">
+                        {t('guests.response.answered')}
+                    </SelectItem>
+                    <SelectItem value="pending">
+                        {t('guests.response.pending')}
+                    </SelectItem>
+                </SelectContent>
+            </Select>
             {selecting && query.view === 'people' && (
                 <Button
                     type="button"
@@ -102,7 +133,12 @@ export function GuestFilters({
                     size="sm"
                     className="max-md:h-9"
                     onClick={() =>
-                        onChange({ ...query, household: null, group: null })
+                        onChange({
+                            ...query,
+                            household: null,
+                            group: null,
+                            response: null,
+                        })
                     }
                 >
                     {t('guests.filter.clear')}
