@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers\Admin;
 
+use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -14,8 +15,9 @@ use Inertia\Response;
 /**
  * Connexion de la console plateforme (tâche 22a, S11). Garde `admin` seul, jamais `web` ; la condition
  * `is_platform_admin` fait partie de la recherche du compte, donc un compte ordinaire, un mauvais mot de passe et un
- * compte inconnu reçoivent exactement la même réponse. Pas de « Se souvenir de moi » (AdminGuard). Le second facteur
- * (TOTP) arrive avec la tâche 23a.
+ * compte inconnu reçoivent exactement la même réponse. Pas de « Se souvenir de moi » (AdminGuard). Le mot de passe seul
+ * n'ouvre jamais la console (tâche 23a1) : il met le compte « en attente » dans la session de `admin.`, et seul le code
+ * à deux étapes (AdminTotpController) ouvre le garde.
  */
 final readonly class AdminSessionController
 {
@@ -35,20 +37,19 @@ final readonly class AdminSessionController
             'password' => ['required', 'string', 'max:1024'],
         ]);
 
-        $attempt = Auth::guard('admin')->attempt([
-            'email' => $credentials['email'],
-            'password' => $credentials['password'],
-            'is_platform_admin' => true,
-        ]);
+        $provider = Auth::guard('admin')->getProvider();
+        $lookup = ['email' => $credentials['email'], 'is_platform_admin' => true];
+        $user = $provider->retrieveByCredentials($lookup);
 
-        if (! $attempt) {
+        if (! $user instanceof User || ! $provider->validateCredentials($user, ['password' => $credentials['password']])) {
             throw ValidationException::withMessages(['email' => __('auth.failed')]);
         }
 
-        // Fixation de session (S3) : nouvel identifiant à la connexion.
+        // Fixation de session (S3) : nouvel identifiant dès le mot de passe ; le garde reste fermé jusqu'au code.
         $request->session()->regenerate();
+        $request->session()->put(AdminTotpController::PENDING, ['user_id' => $user->id, 'at' => time(), 'attempts' => 0]);
 
-        return redirect()->intended(route('admin.home'));
+        return redirect()->route('admin.totp');
     }
 
     public function destroy(Request $request): RedirectResponse

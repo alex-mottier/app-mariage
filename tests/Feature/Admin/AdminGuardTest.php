@@ -8,6 +8,7 @@ use App\Domains\Access\Public\MembershipPreset;
 use App\Models\User;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\RateLimiter;
+use Tests\Support\Admin\ConsoleTotp;
 use Tests\Support\Tenancy\TenantAB;
 
 /*
@@ -28,6 +29,13 @@ function consolePlatformAdmin(string $password = 'correct-horse-battery-9'): Use
     return $user;
 }
 
+/** Ouvre la console comme après mot de passe et code à deux étapes (le détail du parcours : AdminTotpTest). */
+function consoleSignedIn(mixed $test, User $admin): void
+{
+    ConsoleTotp::enrol($admin);
+    $test->actingAs($admin, 'admin')->withSession(ConsoleTotp::verifiedSession());
+}
+
 it('sends a visitor of the console to the admin login, never to the back-office login', function (): void {
     $this->get(consoleUrl('/'))->assertRedirect(consoleUrl('/login'));
 });
@@ -45,9 +53,11 @@ it('registers a dedicated session guard `admin`, distinct from `web` and without
 
 it('lets a platform admin sign in and reach the console home', function (): void {
     $admin = consolePlatformAdmin();
+    $secret = ConsoleTotp::enrol($admin);
 
     $this->post(consoleUrl('/login'), ['email' => $admin->email, 'password' => 'correct-horse-battery-9'])
-        ->assertRedirect(route('admin.home'));
+        ->assertRedirect(route('admin.totp'));
+    $this->post(consoleUrl('/two-factor'), ['code' => ConsoleTotp::code($secret)])->assertRedirect(route('admin.home'));
 
     $this->get(consoleUrl('/'))->assertOk()->assertInertia(fn ($page) => $page->component('home', false));
 });
@@ -78,8 +88,9 @@ it('does not open the console to a platform admin signed in on the back-office (
 
 it('rejects the console to an account whose platform admin flag was removed after sign in', function (): void {
     $admin = consolePlatformAdmin();
+    consoleSignedIn($this, $admin);
 
-    $this->actingAs($admin, 'admin')->get(consoleUrl('/'))->assertOk();
+    $this->get(consoleUrl('/'))->assertOk();
 
     $admin->forceFill(['is_platform_admin' => false])->save();
 
@@ -102,9 +113,11 @@ it('does not connect on admin with a remember_web cookie or a back-office sessio
 
 it('never issues a remember me cookie on admin, even when asked', function (): void {
     $admin = consolePlatformAdmin();
+    $secret = ConsoleTotp::enrol($admin);
     $token = $admin->remember_token;
 
-    $response = $this->post(consoleUrl('/login'), ['email' => $admin->email, 'password' => 'correct-horse-battery-9', 'remember' => '1']);
+    $this->post(consoleUrl('/login'), ['email' => $admin->email, 'password' => 'correct-horse-battery-9', 'remember' => '1']);
+    $response = $this->post(consoleUrl('/two-factor'), ['code' => ConsoleTotp::code($secret), 'remember' => '1']);
 
     $names = array_map(fn ($cookie) => $cookie->getName(), $response->baseResponse->headers->getCookies());
 
@@ -114,12 +127,17 @@ it('never issues a remember me cookie on admin, even when asked', function (): v
 
 it('regenerates the session on sign in and ends it on sign out', function (): void {
     $admin = consolePlatformAdmin();
+    $secret = ConsoleTotp::enrol($admin);
 
     $this->get(consoleUrl('/login'));
     $before = session()->getId();
 
     $this->post(consoleUrl('/login'), ['email' => $admin->email, 'password' => 'correct-horse-battery-9']);
-    expect(session()->getId())->not->toBe($before);
+    $afterPassword = session()->getId();
+    expect($afterPassword)->not->toBe($before);
+
+    $this->post(consoleUrl('/two-factor'), ['code' => ConsoleTotp::code($secret)]);
+    expect(session()->getId())->not->toBe($afterPassword);
 
     $this->post(consoleUrl('/logout'))->assertRedirect(consoleUrl('/login'));
     $this->get(consoleUrl('/'))->assertRedirect(consoleUrl('/login'));

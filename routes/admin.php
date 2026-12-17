@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Http\Controllers\Admin\AdminSessionController;
+use App\Http\Controllers\Admin\AdminTotpController;
 use App\Http\Middleware\EnsurePlatformAdmin;
 use Illuminate\Support\Facades\Route;
 
@@ -11,11 +12,15 @@ use Illuminate\Support\Facades\Route;
  * invité n'y est servie. Page rendue par l'entrée Vite admin (resources/js/admin.tsx).
  *
  * Garde `admin` dédié (tâche 22a, S11), jamais `web` ni `auth` : seule la connexion est publique ; tout le reste passe par
- * `platform.admin` (garde `admin` + `is_platform_admin` revérifié à chaque requête). TOTP obligatoire : tâche 23a.
+ * `platform.admin` (garde `admin` + `is_platform_admin` revérifié à chaque requête). Le code à deux étapes (23a1) est obligatoire :
+ * le mot de passe met le compte en attente (`two-factor`), seul le code ouvre le garde.
  */
 
 Route::get('login', [AdminSessionController::class, 'create'])->name('admin.login');
 Route::post('login', [AdminSessionController::class, 'store'])->middleware('throttle:admin-login')->name('admin.login.store');
+
+Route::get('two-factor', [AdminTotpController::class, 'show'])->name('admin.totp');
+Route::post('two-factor', [AdminTotpController::class, 'store'])->middleware('throttle:admin-login')->name('admin.totp.store');
 
 Route::middleware(EnsurePlatformAdmin::class)->group(function (): void {
     Route::inertia('/', 'home')->name('admin.home');
