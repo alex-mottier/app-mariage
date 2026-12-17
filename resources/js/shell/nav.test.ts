@@ -1,3 +1,4 @@
+import { Check, UsersRound } from 'lucide-react';
 import { describe, expect, it } from 'vite-plus/test';
 import { pagesFor, shellNavFor } from './nav';
 
@@ -15,6 +16,17 @@ describe('shellNavFor', () => {
         );
 
         expect(keys).toEqual(['home', 'guests', 'events', 'team']);
+    });
+
+    it('gives the team entry a distinct group-of-people icon', () => {
+        const items = shellNavFor('lea-marc', everything);
+        const icon = items.find((item) => item.key === 'team')?.icon;
+
+        expect(icon).toBe(UsersRound);
+        expect(icon).not.toBe(Check);
+        expect(icon).not.toBe(
+            items.find((item) => item.key === 'guests')?.icon,
+        );
     });
 
     it('points home at the wedding when one is open, at the dashboard otherwise', () => {
