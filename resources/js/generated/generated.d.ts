@@ -56,6 +56,20 @@ readonly subjectId: string | null,
 readonly meta: Record<string | number, any>,
 readonly createdAt: string,
 };
+export type AuditLogEntryData = {
+readonly id: string,
+readonly action: App.Domains.Compliance.Public.AuditAction,
+readonly actorName: string | null,
+readonly byPlatformAdmin: boolean,
+readonly subjectType: string | null,
+readonly subjectName: string | null,
+readonly personName: string | null,
+readonly permission: string | null,
+readonly rule: string | null,
+readonly count: number | null,
+readonly allowed: boolean | null,
+readonly createdAt: string,
+};
 export type RetentionAnchor = 'wedding_date' | 'created_at' | 'deleted_at';
 export type RetentionRuleData = {
 readonly key: string,

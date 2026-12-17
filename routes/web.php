@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Http\Controllers\AccountHomeController;
+use App\Http\Controllers\AuditLogController;
 use App\Http\Controllers\DesignReferenceController;
 use App\Http\Controllers\EventController;
 use App\Http\Controllers\EventInvitationController;
@@ -129,6 +130,9 @@ Route::prefix('w/{wedding}')
             Route::get('/', [TeamController::class, 'index'])->name('wedding.team');
             Route::delete('{membership}', [TeamMemberController::class, 'destroy'])->middleware('throttle:team-write')->whereUuid('membership');
         });
+
+        // Journal d'audit (tâche 55d) : lecture seule, mariés seulement (`AuditEventPolicy::viewAny`, vérifiée par la Query : refus 403).
+        Route::get('audit-log', [AuditLogController::class, 'index'])->name('wedding.audit-log');
 
         // Épinglés du compte (tâche 18e) : POST seulement ; le compte est celui de la session, le mariage celui du contexte.
         Route::post('pin', [WeddingPinController::class, 'store'])->name('wedding.pin');
