@@ -8,6 +8,7 @@ use App\Domains\Access\Public\Permission;
 use App\Domains\Access\Public\Queries\ListTeamMembers;
 use App\Domains\Core\Internal\Person;
 use App\Models\User;
+use Illuminate\Support\Facades\DB;
 use Tests\Support\Tenancy\TenantAB;
 
 /*
@@ -203,6 +204,25 @@ describe('removal', function (): void {
         $this->actingAs($powerful)->delete(teamUrl('alpha', '/'.$second->id))->assertForbidden();
 
         expect($this->ab->inA(fn () => Membership::query()->whereKey($second->id)->exists()))->toBeTrue();
+    });
+
+    it('checks whether the viewer is a spouse once per request, not once per row (55b3)', function (): void {
+        $powerful = User::factory()->create();
+        $this->ab->inA(function () use ($powerful): void {
+            Membership::factory()->coOrganizer()->create(['user_id' => $powerful->id, 'person_id' => Person::factory()->create()->id]);
+            Membership::factory()->count(3)->create();
+        });
+
+        $spouseChecks = 0;
+        DB::listen(function ($query) use (&$spouseChecks, $powerful): void {
+            if (str_contains($query->sql, 'select exists') && in_array($powerful->id, $query->bindings, true)) {
+                $spouseChecks++;
+            }
+        });
+
+        $this->ab->inA(fn () => app(ListTeamMembers::class)($powerful));
+
+        expect($spouseChecks)->toBe(1);
     });
 
     it('answers 403 to a member without team.manage and 404 to a membership of another wedding', function (): void {

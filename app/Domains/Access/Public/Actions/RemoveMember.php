@@ -65,7 +65,7 @@ final readonly class RemoveMember
 
         $membership = Membership::query()->whereKey($membershipId)->lockForUpdate()->firstOrFail();
 
-        $refusal = $this->rules->refusal($actor, $held, $membership, $this->rules->coupleCount());
+        $refusal = $this->rules->refusal($actor, $held, $membership, $this->rules->coupleCount(), $this->rules->isCouple($actor));
 
         if ($refusal !== null) {
             throw $refusal;

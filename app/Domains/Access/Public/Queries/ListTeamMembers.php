@@ -24,6 +24,7 @@ final readonly class ListTeamMembers
     {
         $held = $this->resolver->for($viewer);
         $coupleCount = $this->rules->coupleCount();
+        $viewerIsCouple = $this->rules->isCouple($viewer);
         $members = [];
 
         foreach (Membership::query()->with(['user', 'person'])->orderBy('created_at')->orderBy('id')->get() as $membership) {
@@ -33,7 +34,7 @@ final readonly class ListTeamMembers
                 $membership->user?->name,
                 $membership->user?->email,
                 $membership->person === null ? null : trim($membership->person->first_name.' '.($membership->person->last_name ?? '')),
-                $this->rules->refusal($viewer, $held, $membership, $coupleCount) === null,
+                $this->rules->refusal($viewer, $held, $membership, $coupleCount, $viewerIsCouple) === null,
             );
         }
 

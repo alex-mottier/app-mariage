@@ -27,7 +27,7 @@ final readonly class MemberRemovalRules
     }
 
     /** Le refus qui s'applique, ou `null` si `$actor` (aux droits `$held`) peut retirer `$membership`. */
-    public function refusal(User $actor, PermissionSet $held, Membership $membership, int $coupleCount): ?GrantRefused
+    public function refusal(User $actor, PermissionSet $held, Membership $membership, int $coupleCount, bool $actorIsCouple): ?GrantRefused
     {
         if ($membership->user_id === $actor->id) {
             return GrantRefused::ownRights();
@@ -37,7 +37,7 @@ final readonly class MemberRemovalRules
             return GrantRefused::lastCouple();
         }
 
-        if ($membership->preset === MembershipPreset::Couple && ! $this->isCouple($actor)) {
+        if ($membership->preset === MembershipPreset::Couple && ! $actorIsCouple) {
             return GrantRefused::coupleOnly();
         }
 
@@ -54,7 +54,8 @@ final readonly class MemberRemovalRules
         return null;
     }
 
-    private function isCouple(User $actor): bool
+    /** Si `$actor` est marié dans le mariage du contexte (et non dans un autre : la requête suit le mariage courant). */
+    public function isCouple(User $actor): bool
     {
         return Membership::query()->where('user_id', $actor->id)->where('preset', MembershipPreset::Couple->value)->exists();
     }

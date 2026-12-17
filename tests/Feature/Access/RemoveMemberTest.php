@@ -10,6 +10,7 @@ use App\Domains\Access\Public\Actions\RevokePermission;
 use App\Domains\Access\Public\Exceptions\GrantRefused;
 use App\Domains\Access\Public\Permission;
 use App\Domains\Access\Public\Queries\CanAccessWedding;
+use App\Domains\Access\Public\Queries\ListTeamMembers;
 use App\Domains\Access\Public\Queries\ResolvePermissions;
 use App\Domains\Compliance\Internal\AuditEvent;
 use App\Domains\Compliance\Public\AuditAction;
@@ -135,6 +136,31 @@ describe('RemoveMember', function (): void {
             $event = AuditEvent::query()->sole();
             expect($event->action)->toBe(AuditAction::GrantRefused)
                 ->and($event->meta)->toBe(['rule' => 'couple_only']);
+        });
+    });
+
+    it('does not count a spouse of another wedding as a spouse here (55b3, A/B)', function (): void {
+        [, , $second] = makeMember($this, couple: true);
+        // Spouse in B, but only a co-organizer holding every permission in A.
+        [$powerful, $powerfulPerson] = makeMember($this, manager: true);
+        $this->ab->inB(fn () => Membership::factory()->create(['user_id' => $powerful->id, 'person_id' => Person::factory()->create()->id]));
+        $this->ab->inA(function () use ($powerfulPerson): void {
+            foreach (Permission::cases() as $permission) {
+                if (! Grant::query()->where('person_id', $powerfulPerson->id)->where('permission', $permission->value)->exists()) {
+                    Grant::factory()->forPerson($powerfulPerson)->permission($permission)->create();
+                }
+            }
+        });
+
+        $this->ab->inA(function () use ($powerful, $second): void {
+            $removable = app(ListTeamMembers::class)($powerful)->toArray()['members'];
+
+            expect(collect($removable)->firstWhere('membershipId', $second->id)['removable'])->toBeFalse();
+
+            expect(fn () => app(RemoveMember::class)($powerful, $second->id))->toThrow(GrantRefused::class, 'Only a spouse can remove a spouse.');
+
+            expect(Membership::query()->whereKey($second->id)->exists())->toBeTrue()
+                ->and(AuditEvent::query()->sole()->meta)->toBe(['rule' => 'couple_only']);
         });
     });
 
