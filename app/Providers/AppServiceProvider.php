@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Providers;
 
+use App\Auth\AdminGuard;
 use App\Auth\HouseholdGuard;
 use App\Auth\UuidUserProvider;
 use App\Console\Local\DemoInvitationUrl;
@@ -35,6 +36,7 @@ use Illuminate\Validation\Rules\Password;
 use Inertia\Inertia;
 use Inertia\Ssr\HttpGateway;
 use Laravel\Passkeys\Passkeys;
+use LogicException;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -66,6 +68,14 @@ class AppServiceProvider extends ServiceProvider
     {
         // Comptes à clé UUID : un identifiant non UUID (ancien cookie, ancienne session) est « inconnu », jamais un 500.
         Auth::provider('eloquent-uuid', fn ($app, array $config): UuidUserProvider => new UuidUserProvider($app['hash'], $config['model']));
+        Auth::extend('admin-session', function ($app, string $name, array $config): AdminGuard {
+            $guard = new AdminGuard($name, Auth::createUserProvider($config['provider']) ?? throw new LogicException("Le garde {$name} n'a pas de fournisseur de comptes."), $app['session.store'], $app['request']);
+            $guard->setCookieJar($app['cookie']);
+            $guard->setDispatcher($app['events']);
+            $guard->setRequest($app->refresh('request', $guard, 'setRequest'));
+
+            return $guard;
+        });
         Auth::extend('household-session', fn ($app): HouseholdGuard => $app->make(HouseholdGuard::class));
         $this->configureMorphMap();
         $this->configureDefaults();

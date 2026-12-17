@@ -218,3 +218,14 @@ it('seeds an RSVP deadline and the answers of one demo household, idempotently, 
         expect(Attendance::query()->where('person_id', $hugo->id)->count())->toBe(0);
     });
 });
+
+it('seeds one platform admin without any wedding membership, once (22a)', function (): void {
+    $this->seed(DatabaseSeeder::class);
+    $this->seed(DatabaseSeeder::class);
+
+    $admin = User::query()->where('email', 'admin@example.com')->sole();
+
+    expect($admin->is_platform_admin)->toBeTrue()
+        ->and(User::query()->where('is_platform_admin', true)->count())->toBe(1)
+        ->and(app(ListUserWeddings::class)($admin))->toBe([]);
+});

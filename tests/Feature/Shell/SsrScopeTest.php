@@ -48,7 +48,7 @@ it('sends guest pages to the guest SSR server only, never to the back-office one
 });
 
 it('never sends the admin console to any SSR server', function (): void {
-    $this->get('https://'.config('hosts.admin').'/')->assertOk();
+    $this->get('https://'.config('hosts.admin').'/login')->assertOk();
 
     Http::assertNothingSent();
 });
@@ -85,7 +85,7 @@ it('does not render guest or admin pages through the hot SSR endpoint of the bac
         // Preuve que le mode hot est bien actif : le back-office passe par le point d'accès de Vite.
         $this->get('https://'.config('hosts.app').'/')->assertOk();
         $this->get('https://demo.'.config('hosts.guest_domain').'/')->assertOk();
-        $this->get('https://'.config('hosts.admin').'/')->assertOk();
+        $this->get('https://'.config('hosts.admin').'/login')->assertOk();
 
         expect(ssrUrls())->toBe(['http://hot-vite.test:5173/__inertia_ssr']);
     } finally {
