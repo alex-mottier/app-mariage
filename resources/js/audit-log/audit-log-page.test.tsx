@@ -80,7 +80,9 @@ describe('audit log page', () => {
         const text = document.body.textContent ?? '';
 
         expect(text).toContain('L’équipe de la plateforme a affiché');
-        expect(text).toContain('Un compte supprimé a tenté de modifier un droit');
+        expect(text).toContain(
+            'Un compte supprimé a tenté de modifier un droit',
+        );
         expect(text).toContain('on ne modifie pas ses propres droits');
     });
 

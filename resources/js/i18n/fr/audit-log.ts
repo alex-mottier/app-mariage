@@ -4,7 +4,8 @@ export const auditLog = {
     'audit.title': 'Journal des actions',
     'audit.intro':
         'Les actions sensibles sur votre mariage : droits accordés ou retirés, liens d’invitation, exports. Seuls les mariés voient cette page ; aucune donnée de santé n’y figure.',
-    'audit.list.label': 'Actions récentes, de la plus récente à la plus ancienne',
+    'audit.list.label':
+        'Actions récentes, de la plus récente à la plus ancienne',
     'audit.empty': 'Aucune action sensible n’a encore été enregistrée.',
     'audit.actor.platform': 'L’équipe de la plateforme',
     'audit.actor.unknown': 'Un compte supprimé',
@@ -12,30 +13,48 @@ export const auditLog = {
     'audit.person.unknown': 'une personne supprimée',
     'audit.permission.unknown': 'un droit',
     'audit.refusedDetail': 'Refusé : {reason}.',
-    'audit.rule.not_held': 'vous ne pouvez accorder que les droits que vous avez',
+    'audit.rule.not_held':
+        'vous ne pouvez accorder que les droits que vous avez',
     'audit.rule.own_rights': 'on ne modifie pas ses propres droits',
     'audit.rule.not_allowed': 'action non autorisée',
     'audit.rule.last_couple': 'il faut toujours un compte pour les mariés',
     'audit.rule.couple_only': 'réservé aux mariés',
     'audit.rule.linked_account': 'le foyer est lié à un compte',
     'audit.rule.unknown': 'règle de protection',
-    'audit.sentence.grant.added': '{actor} a accordé le droit « {permission} » à {subject}.',
-    'audit.sentence.grant.removed': '{actor} a retiré le droit « {permission} » à {subject}.',
-    'audit.sentence.grant.refused': '{actor} a tenté de modifier un droit : la demande a été refusée.',
-    'audit.sentence.group.member_added': '{actor} a ajouté {person} au groupe {subject}.',
-    'audit.sentence.group.member_removed': '{actor} a retiré {person} du groupe {subject}.',
-    'audit.sentence.group.member_refused': '{actor} a tenté de modifier un groupe : la demande a été refusée.',
-    'audit.sentence.household.deleted': '{actor} a supprimé un foyer ({count} personnes).',
-    'audit.sentence.household.delete_refused': '{actor} a tenté de supprimer un foyer : la demande a été refusée.',
-    'audit.sentence.household.update_refused': '{actor} a tenté de modifier un foyer : la demande a été refusée.',
-    'audit.sentence.invitation_link.created': '{actor} a créé le lien d’invitation du foyer {subject}.',
-    'audit.sentence.invitation_link.regenerated': '{actor} a régénéré le lien d’invitation du foyer {subject}.',
-    'audit.sentence.invitation_link.revoked': '{actor} a révoqué le lien d’invitation du foyer {subject}.',
-    'audit.sentence.invitation_link.revealed': '{actor} a affiché le lien d’invitation du foyer {subject}.',
-    'audit.sentence.qr_pdf.requested': '{actor} a demandé le PDF des QR codes ({count} foyers).',
-    'audit.sentence.qr_pdf.downloaded': '{actor} a téléchargé le PDF des QR codes.',
-    'audit.sentence.event.deleted': '{actor} a supprimé un événement ({count} réponses perdues).',
-    'audit.sentence.plus_one.allowed': '{actor} a accordé un +1 pour {subject}.',
+    'audit.sentence.grant.added':
+        '{actor} a accordé le droit « {permission} » à {subject}.',
+    'audit.sentence.grant.removed':
+        '{actor} a retiré le droit « {permission} » à {subject}.',
+    'audit.sentence.grant.refused':
+        '{actor} a tenté de modifier un droit : la demande a été refusée.',
+    'audit.sentence.group.member_added':
+        '{actor} a ajouté {person} au groupe {subject}.',
+    'audit.sentence.group.member_removed':
+        '{actor} a retiré {person} du groupe {subject}.',
+    'audit.sentence.group.member_refused':
+        '{actor} a tenté de modifier un groupe : la demande a été refusée.',
+    'audit.sentence.household.deleted':
+        '{actor} a supprimé un foyer ({count} personnes).',
+    'audit.sentence.household.delete_refused':
+        '{actor} a tenté de supprimer un foyer : la demande a été refusée.',
+    'audit.sentence.household.update_refused':
+        '{actor} a tenté de modifier un foyer : la demande a été refusée.',
+    'audit.sentence.invitation_link.created':
+        '{actor} a créé le lien d’invitation du foyer {subject}.',
+    'audit.sentence.invitation_link.regenerated':
+        '{actor} a régénéré le lien d’invitation du foyer {subject}.',
+    'audit.sentence.invitation_link.revoked':
+        '{actor} a révoqué le lien d’invitation du foyer {subject}.',
+    'audit.sentence.invitation_link.revealed':
+        '{actor} a affiché le lien d’invitation du foyer {subject}.',
+    'audit.sentence.qr_pdf.requested':
+        '{actor} a demandé le PDF des QR codes ({count} foyers).',
+    'audit.sentence.qr_pdf.downloaded':
+        '{actor} a téléchargé le PDF des QR codes.',
+    'audit.sentence.event.deleted':
+        '{actor} a supprimé un événement ({count} réponses perdues).',
+    'audit.sentence.plus_one.allowed':
+        '{actor} a accordé un +1 pour {subject}.',
     'audit.sentence.plus_one.denied': '{actor} a retiré le +1 pour {subject}.',
     'audit.sentence.member.removed': '{actor} a retiré {subject} de l’équipe.',
     'audit.permission.guests.view': 'voir les invités',
