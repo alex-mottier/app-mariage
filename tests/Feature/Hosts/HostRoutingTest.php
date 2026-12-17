@@ -7,6 +7,7 @@ use App\Models\User;
 use App\Support\Hosts\Slug;
 use Illuminate\Support\Facades\Process;
 use Illuminate\Support\Facades\Route;
+use Tests\Support\Admin\ConsoleTotp;
 
 /*
  * Trois groupes de routes, un par hôte (ADR 003) : back-office, admin, sites invités `{slug}`.
@@ -62,7 +63,9 @@ it('serves the admin home only on the admin host, to a signed in platform admin'
     $admin = User::factory()->create();
     $admin->forceFill(['is_platform_admin' => true])->save();
 
-    $this->actingAs($admin, 'admin')->get(adminUrl('/'))->assertOk()->assertInertia(fn ($page) => $page->component('home', false));
+    ConsoleTotp::enrol($admin);
+
+    $this->actingAs($admin, 'admin')->withSession(ConsoleTotp::verifiedSession())->get(adminUrl('/'))->assertOk()->assertInertia(fn ($page) => $page->component('home', false));
 });
 
 it('serves a guest site on the slug of an existing wedding and binds the slug', function (): void {
