@@ -1,0 +1,88 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Domains\Core\Public\Actions;
+
+use App\Domains\Core\Internal\Wedding;
+use App\Domains\Core\Public\Data\NewWeddingInput;
+use App\Domains\Core\Public\Exceptions\InvalidWeddingInput;
+use App\Domains\Core\Public\Exceptions\WeddingSlugTaken;
+use App\Support\Database\Atomically;
+use App\Support\Tenancy\WeddingContext;
+use DateTimeImmutable;
+use Illuminate\Database\UniqueConstraintViolationException;
+
+/**
+ * Action : crée un mariage (la ligne racine) et ses événements de base. Seule la ligne `weddings` est écrite hors contexte,
+ * faute de mariage où la poser ; tout le reste (événements) est écrit dans `WeddingContext::run` du mariage créé, par les
+ * Actions de 27a (`CreateEvents`, plafond compris), jamais avec un `wedding_id` donné. Tout est créé ou rien.
+ *
+ * Elle n'écrit aucun journal d'audit (Core ne dépend d'aucun autre domaine) : un appelant qui contourne le scope pour un
+ * compte de la plateforme passe par `CreateWeddingAsPlatformAdmin`. Les prénoms sont des prénoms (m44) : une ligne, 60 caractères
+ * au plus, sans caractère de contrôle. Le slug passe par `Slug` (modèle `Wedding`). Renvoie le mariage créé.
+ *
+ * @throws InvalidWeddingInput
+ * @throws WeddingSlugTaken
+ */
+final readonly class CreateWedding
+{
+    /** @var list<string> */
+    public const array BASE_EVENTS = ['Cérémonie', 'Repas'];
+
+    public const int NAME_MAX = 60;
+
+    public function __construct(private Atomically $atomically, private WeddingContext $context, private CreateEvents $events) {}
+
+    public function __invoke(NewWeddingInput $input): Wedding
+    {
+        $partnerOne = $this->firstName($input->partnerOne, 'first partner name');
+        $partnerTwo = $this->firstName($input->partnerTwo, 'second partner name');
+        $date = $this->date($input->weddingDate);
+
+        return ($this->atomically)(function () use ($input, $partnerOne, $partnerTwo, $date): Wedding {
+            $wedding = new Wedding;
+            $wedding->fill(['slug' => $input->slug, 'partner_one' => $partnerOne, 'partner_two' => $partnerTwo, 'wedding_date' => $date]);
+
+            try {
+                $wedding->save();
+            } catch (UniqueConstraintViolationException) {
+                throw WeddingSlugTaken::for($input->slug);
+            }
+
+            $names = $input->eventNames ?? self::BASE_EVENTS;
+
+            if ($names !== []) {
+                $this->context->run($wedding, fn (): array => ($this->events)($names));
+            }
+
+            return $wedding;
+        });
+    }
+
+    private function firstName(string $value, string $field): string
+    {
+        $name = trim($value);
+
+        if ($name === '' || mb_strlen($name) > self::NAME_MAX || preg_match('/[\p{C}\p{Zl}\p{Zp}]/u', $name) === 1) {
+            throw InvalidWeddingInput::for($field);
+        }
+
+        return $name;
+    }
+
+    private function date(?string $value): ?string
+    {
+        if ($value === null) {
+            return null;
+        }
+
+        $date = DateTimeImmutable::createFromFormat('!Y-m-d', $value);
+
+        if ($date === false || $date->format('Y-m-d') !== $value) {
+            throw InvalidWeddingInput::for('date');
+        }
+
+        return $value;
+    }
+}

@@ -69,6 +69,15 @@ trait BelongsToWedding
     }
 
     /**
+     * La ligne (telle qu'en base) est celle du mariage du contexte (m51 : un sujet d'audit d'un autre mariage est refusé).
+     * Sans contexte, `MissingWeddingContext`.
+     */
+    public function belongsToContextWedding(): bool
+    {
+        return ($this->getOriginal('wedding_id') ?? $this->getAttribute('wedding_id')) === app(WeddingContext::class)->id();
+    }
+
+    /**
      * @return BelongsTo<Wedding, $this>
      */
     public function wedding(): BelongsTo

@@ -31,6 +31,7 @@ enum AuditAction: string
     case EventDeleted = 'event.deleted';
     case PlusOneAllowanceSet = 'plus_one.allowance_set';
     case MemberRemoved = 'member.removed';
+    case WeddingCreatedByAdmin = 'wedding.created_by_admin';
 
     /**
      * Liste blanche des clés de `meta` de l'action (S12) : clé => type. Type = `'uuid'`, `'int'`, `'bool'`, le nom d'une
@@ -62,6 +63,8 @@ enum AuditAction: string
             self::PlusOneAllowanceSet => ['allowed' => 'bool'],
             // Un membre retiré de l'équipe : l'appartenance est le sujet, jamais le compte ni la personne.
             self::MemberRemoved => [],
+            // Un mariage créé depuis la console plateforme (S11) : le mariage est le sujet, jamais les prénoms ni la date.
+            self::WeddingCreatedByAdmin => [],
         };
     }
 

@@ -63,6 +63,12 @@ final class Wedding extends Model
         return ['wedding_date' => 'date', 'published_at' => 'datetime', 'rsvp_deadline' => 'date'];
     }
 
+    /** Ce mariage est celui du contexte (m51 : sujet d'un événement d'audit). Sans contexte, `MissingWeddingContext`. */
+    public function belongsToContextWedding(): bool
+    {
+        return $this->getKey() === app(WeddingContext::class)->id();
+    }
+
     public function isPublished(): bool
     {
         return $this->published_at !== null;
