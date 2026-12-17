@@ -9,6 +9,7 @@ use App\Domains\Access\Public\Queries\ListTeamMembers;
 use App\Domains\Access\Public\Queries\ListUserWeddings;
 use App\Domains\Access\Public\Queries\ResolvePermissions;
 use App\Domains\Compliance\Internal\PlatformAuditEvent;
+use App\Domains\Compliance\Public\Queries\ListAuditEvents;
 use App\Domains\Core\Internal\Event;
 use App\Domains\Core\Internal\Household;
 use App\Domains\Core\Internal\Person;
@@ -236,4 +237,18 @@ it('seeds two platform audit lines for the demo console, once (23a3)', function 
     $this->seed(DatabaseSeeder::class);
 
     expect(PlatformAuditEvent::query()->count())->toBe(2);
+});
+
+it('seeds a few audit log lines in the demo wedding, once (55d)', function (): void {
+    $this->seed(DatabaseSeeder::class);
+    $this->seed(DatabaseSeeder::class);
+
+    $user = User::query()->where('email', 'test@example.com')->firstOrFail();
+    $actions = app(WeddingContext::class)->run(
+        Wedding::query()->where('slug', 'demo')->firstOrFail(),
+        fn (): array => array_map(fn ($event): string => $event->action->value, app(ListAuditEvents::class)($user)),
+    );
+
+    expect(array_count_values($actions)['grant.added'] ?? 0)->toBe(1)
+        ->and(array_count_values($actions)['invitation_link.revealed'] ?? 0)->toBe(1);
 });
