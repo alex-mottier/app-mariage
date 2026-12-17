@@ -3,6 +3,10 @@
 declare(strict_types=1);
 
 use App\Auth\AdminTotp;
+use App\Domains\Compliance\Internal\PlatformAuditEvent;
+use App\Domains\Compliance\Internal\PlatformAuditEventBuilder;
+use App\Domains\Compliance\Public\Actions\RecordPlatformAuditEvent;
+use App\Domains\Compliance\Public\Queries\CountPlatformAuditEvents;
 use App\Http\Controllers\Admin\AdminTotpController;
 use App\Http\Middleware\EnsurePlatformAdmin;
 use App\Models\AdminTotpCredential;
@@ -19,3 +23,9 @@ arch('the console TOTP secret is reached only by the console code')
 arch('the console TOTP service is used only by the console')
     ->expect(AdminTotp::class)
     ->toOnlyBeUsedIn([AdminTotpController::class, EnsurePlatformAdmin::class]);
+
+/* Tâche 23a3 (S11) : le journal de la plateforme n'est écrit que par l'Action publique, lu que par son Query de comptage. */
+
+arch('the platform audit log is reached only by its Action and the Compliance domain')
+    ->expect(PlatformAuditEvent::class)
+    ->toOnlyBeUsedIn([RecordPlatformAuditEvent::class, PlatformAuditEventBuilder::class, CountPlatformAuditEvents::class]);
