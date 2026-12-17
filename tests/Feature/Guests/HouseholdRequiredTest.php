@@ -142,9 +142,12 @@ describe('constraint and Actions', function (): void {
             new HouseholdMemberInput(null, 'Cléo', 'Martin', PersonKind::Child, null, null),
         ], [$this->anna->id, $this->ben->id]);
 
+        // Les autres personnes du jeu ont un prénom aléatoire (factory) : on les écarte par id, pas par prénom.
+        $others = Person::query()->withTrashed()->whereNotIn('id', [$this->anna->id, $this->ben->id])->pluck('id');
+
         app(UpdateHousehold::class)($this->editor, $this->household->id, $input);
 
-        $people = Person::query()->withTrashed()->whereIn('first_name', ['Anna', 'Ben', 'Cléo'])->get();
+        $people = Person::query()->withTrashed()->whereNotIn('id', $others)->get();
 
         expect($people)->toHaveCount(3)
             ->and($people->pluck('household_id')->unique()->all())->toBe([$this->household->id])
