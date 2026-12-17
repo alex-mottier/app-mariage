@@ -61,7 +61,7 @@ describe('query', function (): void {
         $this->g = seedGuests();
     });
 
-    it('lists people by last name then first name, with household, groups and a pending response', function (): void {
+    it('lists people by last name then first name, with household, groups and no response to give', function (): void {
         $list = app(ListGuests::class)();
 
         expect($list->view)->toBe(GuestListView::People)
@@ -74,7 +74,7 @@ describe('query', function (): void {
         expect($marie->householdName)->toBe('Famille Martin')
             ->and($marie->householdId)->toBe($this->g->martin->id)
             ->and($marie->groups)->toBe(['Amis Tom', 'Famille Léa'])
-            ->and($marie->response)->toBe(GuestResponseStatus::Pending)
+            ->and($marie->response)->toBe(GuestResponseStatus::None)
             ->and($list->people[3]->kind)->toBe(PersonKind::Child)
             ->and($list->people[4]->householdId)->toBe($this->g->solo->household_id)
             ->and($list->people[4]->groups)->toBe([]);
@@ -88,7 +88,8 @@ describe('query', function (): void {
             ->and($list->households[1]->members)->toBe(['Marie Martin', 'Paul Martin', 'Zoé Martin'])
             ->and($list->households[1]->groups)->toBe(['Amis Tom', 'Famille Léa'])
             ->and($list->households[0]->members)->toBe(['Hugo Bernard'])
-            ->and($list->households[0]->response)->toBe(GuestResponseStatus::Pending);
+            ->and($list->households[0]->response)->toBe(GuestResponseStatus::None)
+            ->and([$list->households[0]->answered, $list->households[0]->total])->toBe([0, 0]);
     });
 
     it('does not list an empty household', function (): void {
@@ -185,7 +186,14 @@ describe('household sheet', function (): void {
             ->and($sheet?->email)->toBe('martin@example.test')
             ->and(array_map(fn ($member) => $member->firstName, $sheet->members ?? []))->toBe(['Marie', 'Paul', 'Zoé'])
             ->and($sheet?->members[2]->kind)->toBe(PersonKind::Child)
-            ->and(array_map(fn ($group) => $group->name, $sheet->groups ?? []))->toBe(['Amis Tom', 'Famille Léa']);
+            ->and(array_map(fn ($group) => $group->name, $sheet->members[0]->groups))->toBe(['Amis Tom', 'Famille Léa'])
+            ->and(property_exists($sheet, 'groups'))->toBeFalse();
+    });
+
+    it('sends no group of a member to a reader who cannot edit (m128, S8)', function (): void {
+        $sheet = app(ShowHousehold::class)($this->g->martin->id, null, false);
+
+        expect(array_map(fn ($member) => $member->groups, $sheet->members))->toBe([[], [], []]);
     });
 
     it('returns null for an unknown or malformed identifier', function (): void {
@@ -283,7 +291,7 @@ describe('route', function (): void {
     it('sends only whitelisted keys to the browser, never a contact or a health field (S8, S12)', function (): void {
         $props = guestsProps($this->user, 'alpha');
 
-        expect(array_keys($props))->toBe(['view', 'householdFilter', 'groupFilter', 'people', 'households', 'total', 'householdOptions', 'groupOptions'])
+        expect(array_keys($props))->toBe(['view', 'householdFilter', 'groupFilter', 'responseFilter', 'people', 'households', 'total', 'householdOptions', 'groupOptions'])
             ->and(array_keys($props['people'][0]))->toBe(['id', 'name', 'kind', 'householdId', 'householdName', 'groups', 'response', 'plusOneAllowed', 'plusOneName', 'plusOneOfName']);
     });
 

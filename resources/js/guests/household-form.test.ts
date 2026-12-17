@@ -39,7 +39,6 @@ const sheet: App.Domains.Guests.Public.Data.HouseholdData = {
             groups: [],
         },
     ],
-    groups: [],
 };
 
 describe('household form', () => {

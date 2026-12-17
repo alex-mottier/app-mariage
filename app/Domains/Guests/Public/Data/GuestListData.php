@@ -24,6 +24,7 @@ final class GuestListData extends Data
         public GuestListView $view,
         public ?string $householdFilter,
         public ?string $groupFilter,
+        public ?GuestResponseStatus $responseFilter,
         public array $people,
         public array $households,
         public int $total,

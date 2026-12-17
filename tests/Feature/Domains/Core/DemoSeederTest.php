@@ -17,7 +17,10 @@ use App\Domains\Guests\Internal\Attendance;
 use App\Domains\Guests\Internal\EventGroupInvitation;
 use App\Domains\Guests\Internal\EventPersonException;
 use App\Domains\Guests\Internal\RsvpSubmission;
+use App\Domains\Guests\Public\Data\GuestListView;
+use App\Domains\Guests\Public\Data\GuestResponseStatus;
 use App\Domains\Guests\Public\Queries\InvitedEvents;
+use App\Domains\Guests\Public\Queries\ListGuests;
 use App\Domains\Guests\Public\Queries\ShowHouseholdRsvp;
 use App\Models\User;
 use App\Support\Tenancy\WeddingContext;
@@ -199,16 +202,20 @@ it('seeds an RSVP deadline and the answers of one demo household, idempotently, 
         expect($form?->deadline)->toBe('2027-05-01')
             ->and($form?->open)->toBeTrue()
             ->and(Attendance::query()->count())->toBeGreaterThan(1)
-            ->and(RsvpSubmission::query()->count())->toBe(3)
+            ->and(RsvpSubmission::query()->count())->toBe(4)
             ->and(RsvpSubmission::query()->where('household_id', $household->id)->count())->toBe(1)
             ->and(Attendance::query()->where('status', 'no')->count())->toBe(2);
 
-        // 35a : le foyer Martin a répondu deux fois (Paul change d'avis pour son dernier événement) ; Hugo et les Nguyen n'ont rien envoyé.
+        // 35a : le foyer Martin a répondu deux fois (Paul change d'avis pour son dernier événement) ; Hugo n'a rien envoyé.
         $martin = Household::query()->where('name', 'Famille Martin')->firstOrFail();
         expect(RsvpSubmission::query()->where('household_id', $martin->id)->count())->toBe(2);
 
-        $other = Household::query()->where('name', 'Famille Nguyen')->firstOrFail();
-        expect(collect(app(ShowHouseholdRsvp::class)($other->id)?->people)->flatMap(fn ($person) => $person->answers)->every(fn ($answer) => $answer->status === null))->toBeTrue();
+        // 35b : la famille Nguyen a répondu à moitié (Anh, pas Mai) : « 1/2 », en attente ; Hugo n'a rien envoyé.
+        $nguyen = collect(app(ListGuests::class)(GuestListView::Households)->households)->firstWhere('name', 'Famille Nguyen');
+        expect([$nguyen?->response, $nguyen?->answered, $nguyen?->total])->toBe([GuestResponseStatus::Pending, 1, 2]);
+
+        $hugo = Person::query()->where('first_name', 'Hugo')->firstOrFail();
+        expect(Attendance::query()->where('person_id', $hugo->id)->count())->toBe(0);
     });
 });
 

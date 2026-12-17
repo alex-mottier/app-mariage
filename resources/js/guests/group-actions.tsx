@@ -24,6 +24,7 @@ import {
 import { Spinner } from '@/components/ui/spinner';
 import { NEW_GROUP } from '@/guests/groups';
 import { cn } from '@/lib/utils';
+import { groupRefusal, onGone } from '@/guests/group-refusal';
 import { t } from '@/guests/t';
 import { store } from '@/routes/wedding/groups';
 import { add } from '@/routes/wedding/groups/people';
@@ -137,6 +138,7 @@ function AddToGroupDialog({
             onStart: () => setSending(true),
             onFinish: () => setSending(false),
             onError: (received: Record<string, string>) => setErrors(received),
+            onHttpException: onGone(setErrors),
             onSuccess: () => {
                 setOpen(false);
                 setName('');
@@ -233,10 +235,7 @@ function AddToGroupDialog({
                             <InputError message={errors.name} role="alert" />
                         </div>
                     )}
-                    <InputError
-                        message={errors.group ?? errors.person_ids}
-                        role="alert"
-                    />
+                    <InputError message={groupRefusal(errors)} role="alert" />
                     <DialogFooter>
                         <Button
                             type="button"

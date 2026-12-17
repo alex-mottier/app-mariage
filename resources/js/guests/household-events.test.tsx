@@ -60,7 +60,6 @@ const household: App.Domains.Guests.Public.Data.HouseholdData = {
             groups: [],
         },
     ],
-    groups: [],
 };
 
 const event = (id: string, name: string, startsAt: string | null) => ({
