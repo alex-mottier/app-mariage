@@ -1,0 +1,34 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Domains\Compliance\Public;
+
+/**
+ * Actions du journal de la plateforme (S11), en code : une valeur par intention, jamais une chaîne libre. Les valeurs
+ * `Totp*` sont écrites par `AdminTotpController` (23a2).
+ */
+enum PlatformAuditAction: string
+{
+    /** Mot de passe juste : la console reste fermée jusqu'au code à deux étapes. */
+    case LoginSucceeded = 'login.succeeded';
+    case LoginFailed = 'login.failed';
+    case LoginThrottled = 'login.throttled';
+    case TotpEnabled = 'totp.enabled';
+    case TotpChallengeSucceeded = 'totp.challenge_succeeded';
+    case TotpChallengeFailed = 'totp.challenge_failed';
+
+    /**
+     * Clés admises dans `context` (toutes facultatives) : jamais de texte libre ni de donnée d'une personne.
+     *
+     * @return list<string>
+     */
+    public function contextKeys(): array
+    {
+        return match ($this) {
+            self::LoginFailed => ['email_fp'],
+            self::LoginThrottled => ['limiter'],
+            default => [],
+        };
+    }
+}

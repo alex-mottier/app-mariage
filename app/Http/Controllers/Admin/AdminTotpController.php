@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace App\Http\Controllers\Admin;
 
 use App\Auth\AdminTotp;
+use App\Domains\Compliance\Public\Actions\RecordPlatformAuditEvent;
+use App\Domains\Compliance\Public\PlatformAuditAction;
 use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -28,6 +30,13 @@ final readonly class AdminTotpController
     /** Clé de session : code validé dans cette session. */
     public const VERIFIED = 'admin.totp.verified';
 
+    /** Clés de session de la durée et de la liaison (23a2) : empreinte mot de passe + code, ouverture, dernière requête. */
+    public const FINGERPRINT = 'admin.session.fingerprint';
+
+    public const OPENED_AT = 'admin.session.opened_at';
+
+    public const LAST_ACTIVITY = 'admin.session.last_activity';
+
     private const PENDING_TTL_SECONDS = 600;
 
     private const MAX_ATTEMPTS = 5;
@@ -37,7 +46,7 @@ final readonly class AdminTotpController
 
     private const ACCOUNT_DECAY_SECONDS = 900;
 
-    public function __construct(private AdminTotp $totp) {}
+    public function __construct(private AdminTotp $totp, private RecordPlatformAuditEvent $audit) {}
 
     public function show(Request $request): Response|RedirectResponse
     {
@@ -46,6 +55,9 @@ final readonly class AdminTotpController
         if (! $user instanceof User) {
             return redirect()->route('admin.login');
         }
+
+        // Le secret d'activation ne reste pas dans `history.state` : le bouton retour d'un poste partagé ne le réaffiche pas (m281).
+        Inertia::encryptHistory();
 
         $enrollment = $this->totp->pendingEnrollment($user);
 
@@ -75,9 +87,12 @@ final readonly class AdminTotpController
                 ->redirectTo(route('admin.login'));
         }
 
-        $valid = $this->totp->isEnrolled($user) ? $this->totp->verify($user, $code) : $this->totp->confirm($user, $code);
+        $enrolled = $this->totp->isEnrolled($user);
+        $valid = $enrolled ? $this->totp->verify($user, $code) : $this->totp->confirm($user, $code);
 
         if (! $valid) {
+            ($this->audit)(PlatformAuditAction::TotpChallengeFailed, $request, $user);
+
             $attempts = ($this->pending($request)['attempts'] ?? 0) + 1;
 
             if ($attempts >= self::MAX_ATTEMPTS) {
@@ -93,10 +108,17 @@ final readonly class AdminTotpController
         }
 
         RateLimiter::clear($key);
+        ($this->audit)($enrolled ? PlatformAuditAction::TotpChallengeSucceeded : PlatformAuditAction::TotpEnabled, $request, $user);
         Auth::guard('admin')->login($user);
         $request->session()->forget(self::PENDING);
         $request->session()->regenerate();
         $request->session()->put(self::VERIFIED, true);
+        $request->session()->put(self::FINGERPRINT, $this->totp->sessionFingerprint($user));
+        $request->session()->put(self::OPENED_AT, now()->getTimestamp());
+        $request->session()->put(self::LAST_ACTIVITY, now()->getTimestamp());
+
+        // A1 : la clé de l'historique chiffré de `/two-factor` (secret, QR) ne survit pas au code juste.
+        Inertia::clearHistory();
 
         return redirect()->intended(route('admin.home'));
     }
