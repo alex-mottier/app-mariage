@@ -17,7 +17,7 @@ use Illuminate\Support\Str;
 
 function legacyUserTables(): void
 {
-    foreach (['memberships', 'passkeys', 'sessions', 'users'] as $table) {
+    foreach (['admin_totp_credentials', 'memberships', 'passkeys', 'sessions', 'users'] as $table) {
         Schema::dropIfExists($table);
     }
 
