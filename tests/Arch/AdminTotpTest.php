@@ -29,3 +29,13 @@ arch('the console TOTP service is used only by the console')
 arch('the platform audit log is reached only by its Action and the Compliance domain')
     ->expect(PlatformAuditEvent::class)
     ->toOnlyBeUsedIn([RecordPlatformAuditEvent::class, PlatformAuditEventBuilder::class, CountPlatformAuditEvents::class]);
+
+/* Tâche 22b2a (S5, S11, m293) : un mariage ne se crée qu'avec une trace, donc par l'Action de la console. */
+
+arch('CreateWedding is called only by the audited platform Action')
+    ->expect(App\Domains\Core\Public\Actions\CreateWedding::class)
+    ->toOnlyBeUsedIn([App\Domains\Access\Public\Actions\CreateWeddingAsPlatformAdmin::class]);
+
+arch('the audited platform Action is called only by the console controllers and the seeder')
+    ->expect(App\Domains\Access\Public\Actions\CreateWeddingAsPlatformAdmin::class)
+    ->toOnlyBeUsedIn([App\Http\Controllers\Admin\CreateWeddingController::class, Database\Seeders\DatabaseSeeder::class]);
