@@ -17,6 +17,8 @@ enum PlatformAuditAction: string
     case TotpEnabled = 'totp.enabled';
     case TotpChallengeSucceeded = 'totp.challenge_succeeded';
     case TotpChallengeFailed = 'totp.challenge_failed';
+    /** Lecture de la liste de tous les mariages par la console (S5, S11) : hors scope, donc journalisée. */
+    case WeddingsListed = 'weddings.listed';
 
     /**
      * Clés admises dans `context` (toutes facultatives) : jamais de texte libre ni de donnée d'une personne.
