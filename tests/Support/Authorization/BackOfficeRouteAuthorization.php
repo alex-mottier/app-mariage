@@ -31,6 +31,7 @@ final class BackOfficeRouteAuthorization
         'wedding.home' => ['method' => 'GET', 'uri' => 'w/{wedding}', 'reason' => 'accueil : prochaine action et compte à rebours, aucune donnée sensible (la tâche 66 filtrera chaque montant par budget.view)'],
         'wedding.pin' => ['method' => 'POST', 'uri' => 'w/{wedding}/pin', 'reason' => 'épingle le mariage pour le compte lui-même : préférence personnelle, aucune donnée du mariage'],
         'wedding.unpin' => ['method' => 'POST', 'uri' => 'w/{wedding}/unpin', 'reason' => 'désépingle le mariage pour le compte lui-même : préférence personnelle, aucune donnée du mariage'],
+        'wedding.audit-log' => ['method' => 'GET', 'uri' => 'w/{wedding}/audit-log', 'reason' => 'journal d\'audit : réservé aux mariés par AuditEventPolicy::viewAny (IsCoupleMember), appelée par la Query ListAuditLog (refus 403) ; aucune permission fine ne l\'ouvre (S9, S12)'],
     ];
 
     /**
