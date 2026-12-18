@@ -1,4 +1,4 @@
-import { Head } from '@inertiajs/react';
+import { Head, Link, usePage } from '@inertiajs/react';
 import { t } from '@/admin/i18n';
 type PlatformWeddingData = App.Domains.Access.Public.Data.PlatformWeddingData;
 
@@ -26,12 +26,33 @@ export default function Weddings({
 }: {
     weddings: PlatformWeddingData[];
 }) {
+    const { flash } = usePage();
+    const status = typeof flash.status === 'string' ? flash.status : null;
+
     return (
         <>
             <Head title={t('admin.weddings.title')} />
-            <h1 className="text-2xl font-semibold">
-                {t('admin.weddings.title')}
-            </h1>
+            <div className="flex flex-wrap items-center justify-between gap-3">
+                <h1 className="text-2xl font-semibold">
+                    {t('admin.weddings.title')}
+                </h1>
+                <Link
+                    href="/weddings/new"
+                    data-test="admin-wedding-new"
+                    className="inline-flex min-h-11 items-center rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground"
+                >
+                    {t('admin.weddings.new')}
+                </Link>
+            </div>
+            {status && (
+                <p
+                    role="status"
+                    data-test="admin-wedding-created"
+                    className="mt-4 rounded-md border border-border bg-accent px-4 py-2 text-sm text-accent-foreground"
+                >
+                    {status}
+                </p>
+            )}
             <p className="mt-2 text-muted-foreground">
                 {t('admin.weddings.intro')}
             </p>

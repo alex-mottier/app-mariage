@@ -44,4 +44,19 @@ export const admin = {
         'Tous les mariages de la plateforme, par prénoms du couple et date. Chaque consultation de cette liste est journalisée.',
     'admin.weddings.dateUndefined': 'À définir',
     'admin.weddings.empty': 'Aucun mariage pour l’instant.',
+    'admin.weddings.new': 'Nouveau mariage',
+    'admin.weddingForm.head': 'Nouveau mariage',
+    'admin.weddingForm.title': 'Nouveau mariage',
+    'admin.weddingForm.intro':
+        'Créez le site d’un couple : ses prénoms, la date de la fête (ou « à définir ») et l’adresse de son site. La création est journalisée.',
+    'admin.weddingForm.partnerOne': 'Premier prénom',
+    'admin.weddingForm.partnerTwo': 'Second prénom',
+    'admin.weddingForm.date': 'Date du mariage',
+    'admin.weddingForm.dateUndefined': 'Date à définir',
+    'admin.weddingForm.slug': 'Adresse du site',
+    'admin.weddingForm.slugHint':
+        'Lettres minuscules, chiffres et tirets (par exemple lea-et-marc).',
+    'admin.weddingForm.submit': 'Créer le mariage',
+    'admin.weddingForm.processing': 'Création…',
+    'admin.weddingForm.cancel': 'Annuler',
 } as const;
