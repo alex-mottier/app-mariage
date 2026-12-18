@@ -7,6 +7,7 @@ namespace App\Domains\Access\Public\Actions;
 use App\Domains\Access\Internal\AccountInvitation;
 use App\Domains\Access\Internal\AccountInvitationIndex;
 use App\Domains\Access\Internal\InvitationToken;
+use App\Domains\Access\Internal\Membership;
 use App\Domains\Access\Public\Exceptions\AccessLinkRefused;
 use App\Domains\Compliance\Public\Actions\RecordAuditEvent;
 use App\Domains\Compliance\Public\AuditAction;
@@ -24,8 +25,9 @@ use Illuminate\Support\Facades\Date;
  *
  * Consommation atomique : une seule instruction `UPDATE … WHERE consumed_at IS NULL AND expires_at > now`, dont le
  * nombre de lignes touchées dit qui a gagné ; deux acceptations simultanées, une seule réussit. L'appartenance, la
- * consommation et l'audit s'écrivent dans la même transaction. Un compte déjà membre garde son appartenance telle quelle
- * (aucune montée de droits par un lien) ; le lien est tout de même consommé. Le jeton n'est jamais journalisé. La limite de
+ * consommation et l'audit s'écrivent dans la même transaction. Un compte déjà membre est refusé
+ * (`AccessLinkRefused::alreadyMember`) sans consommer le lien ni écrire d'audit : aucune montée de droits, et le lien reste
+ * pour son destinataire. Le jeton n'est jamais journalisé. La limite de
  * débit, la session et la route sont à la charge de l'appelant (22c3, 55c).
  *
  * @throws AccessLinkRefused
@@ -60,6 +62,12 @@ final readonly class AcceptAccessLink
 
         ($this->atomically)(function () use ($user, $wedding, $ref): void {
             $this->context->run($wedding, function () use ($user, $wedding, $ref): void {
+                // Déjà membre : refus sans consommer, le lien reste utilisable par son vrai destinataire et le journal
+                // n'affirme pas une arrivée qui n'a pas eu lieu. Pas un oracle : la personne est déjà dans le mariage.
+                if (Membership::query()->where('user_id', $user->id)->exists()) {
+                    throw AccessLinkRefused::alreadyMember();
+                }
+
                 $now = Date::now();
                 $won = AccountInvitation::query()
                     ->whereKey($ref->id)

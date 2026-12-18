@@ -160,15 +160,34 @@ describe('accept', function (): void {
         expect(fn () => app(AcceptAccessLink::class)($this->newcomer, $token))->toThrow(AccessLinkRefused::class);
     })->with(['', 'short', str_repeat('A', 22), str_repeat('é', 22), "AAAAAAAAAAAAAAAAAAAAA'--"]);
 
-    it('keeps the membership of an account that is already a member (no escalation)', function (): void {
+    it('refuses a link from an account that is already a member, without consuming it or auditing an acceptance', function (): void {
         $issued = app(IssueAccessLink::class)($this->issuer, MembershipPreset::CoOrganizerWithBudget, $this->day);
         $this->ab->actAsA();
         $this->issuer = $this->issuer->fresh();
 
-        app(AcceptAccessLink::class)($this->issuer, $issued->token);
+        expect(fn () => app(AcceptAccessLink::class)($this->issuer, $issued->token))
+            ->toThrow(fn (AccessLinkRefused $e) => $e->rule() === 'already_member');
 
         $this->ab->actAsA();
-        expect(Membership::query()->where('user_id', $this->issuer->id)->sole()->preset)->toBe(MembershipPreset::Couple);
+        expect(Membership::query()->where('user_id', $this->issuer->id)->sole()->preset)->toBe(MembershipPreset::Couple)
+            ->and(AccountInvitation::query()->sole()->consumed_at)->toBeNull()
+            ->and(AuditEvent::query()->where('action', AuditAction::AccessLinkAccepted)->count())->toBe(0);
+    });
+
+    it('keeps a couple link usable by another account after a co-organizer was refused', function (): void {
+        $admin = User::factory()->platformAdmin()->create();
+        $issued = app(IssueAccessLinkAsPlatformAdmin::class)($admin, $this->ab->a, MembershipPreset::Couple, $this->day);
+        $this->ab->actAsA();
+        $coOrganizer = Membership::factory()->create(['preset' => MembershipPreset::CoOrganizer])->user;
+
+        expect(fn () => app(AcceptAccessLink::class)($coOrganizer, $issued->token))->toThrow(AccessLinkRefused::class);
+
+        app(AcceptAccessLink::class)($this->newcomer, $issued->token);
+
+        $this->ab->actAsA();
+        expect(Membership::query()->where('user_id', $this->newcomer->id)->sole()->preset)->toBe(MembershipPreset::Couple)
+            ->and(Membership::query()->where('user_id', $coOrganizer->id)->sole()->preset)->toBe(MembershipPreset::CoOrganizer)
+            ->and(AuditEvent::query()->where('action', AuditAction::AccessLinkAccepted)->count())->toBe(1);
     });
 });
 
