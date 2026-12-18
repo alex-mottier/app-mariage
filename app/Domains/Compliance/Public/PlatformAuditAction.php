@@ -17,6 +17,8 @@ enum PlatformAuditAction: string
     case TotpEnabled = 'totp.enabled';
     case TotpChallengeSucceeded = 'totp.challenge_succeeded';
     case TotpChallengeFailed = 'totp.challenge_failed';
+    /** Mariage créé depuis la console (m292) : le mariage pour sujet (`wedding`), jamais les prénoms. */
+    case WeddingCreated = 'wedding.created';
 
     /**
      * Clés admises dans `context` (toutes facultatives) : jamais de texte libre ni de donnée d'une personne.
@@ -28,6 +30,7 @@ enum PlatformAuditAction: string
         return match ($this) {
             self::LoginFailed => ['email_fp'],
             self::LoginThrottled => ['limiter'],
+            self::WeddingCreated => ['wedding'],
             default => [],
         };
     }
