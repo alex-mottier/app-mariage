@@ -103,6 +103,32 @@ describe('audit log page', () => {
         );
     });
 
+    it('tells an access link issued by the platform team and one accepted, without the token', () => {
+        open([
+            entry({
+                action: 'access_link.issued',
+                actorName: null,
+                byPlatformAdmin: true,
+                subjectType: null,
+                subjectName: null,
+                permission: null,
+            }),
+            entry({
+                action: 'access_link.accepted',
+                actorName: 'Léa',
+                subjectType: null,
+                subjectName: null,
+                permission: null,
+            }),
+        ]);
+
+        const text = document.body.textContent ?? '';
+        expect(text).toContain(
+            'L’équipe de la plateforme a créé un lien d’accès à ce mariage.',
+        );
+        expect(text).toContain('Léa a rejoint ce mariage par un lien d’accès.');
+    });
+
     it('distinguishes a granted from a withdrawn plus-one, and falls back for a missing subject', () => {
         open([
             entry({

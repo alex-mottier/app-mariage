@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Domains\Compliance\Public;
 
 use App\Domains\Access\Public\GrantSource;
+use App\Domains\Access\Public\MembershipPreset;
 use App\Domains\Access\Public\Permission;
 
 /**
@@ -32,6 +33,8 @@ enum AuditAction: string
     case PlusOneAllowanceSet = 'plus_one.allowance_set';
     case MemberRemoved = 'member.removed';
     case WeddingCreatedByAdmin = 'wedding.created_by_admin';
+    case AccessLinkIssued = 'access_link.issued';
+    case AccessLinkAccepted = 'access_link.accepted';
 
     /**
      * Liste blanche des clés de `meta` de l'action (S12) : clé => type. Type = `'uuid'`, `'int'`, `'bool'`, le nom d'une
@@ -65,6 +68,8 @@ enum AuditAction: string
             self::MemberRemoved => [],
             // Un mariage créé depuis la console plateforme (S11) : le mariage est le sujet, jamais les prénoms ni la date.
             self::WeddingCreatedByAdmin => [],
+            // Un lien d'accès à usage unique (S1, S11) : le lien est le sujet, seul le préréglage est noté, jamais le jeton ni son empreinte.
+            self::AccessLinkIssued, self::AccessLinkAccepted => ['preset' => MembershipPreset::class],
         };
     }
 
