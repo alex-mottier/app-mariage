@@ -1,6 +1,6 @@
 import { Head } from '@inertiajs/react';
 import { t } from '@/admin/i18n';
-import type { PlatformWeddingData } from '@/generated/generated';
+type PlatformWeddingData = App.Domains.Access.Public.Data.PlatformWeddingData;
 
 const dateFormat = new Intl.DateTimeFormat('fr-CH', {
     dateStyle: 'long',
