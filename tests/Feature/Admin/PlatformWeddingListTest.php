@@ -79,6 +79,14 @@ it('serves the list page to a signed-in admin, redirects a visitor, and renders 
     expect(PlatformAuditEvent::query()->count())->toBe(2);
 });
 
+it('encrypts the Inertia history on the list page, which carries every wedding (A2)', function (): void {
+    $admin = listAdmin();
+    ConsoleTotp::enrol($admin);
+    $this->actingAs($admin, 'admin')->withSession(ConsoleTotp::verifiedSession($admin));
+
+    expect($this->get(listUrl())->assertOk()->viewData('page')['encryptHistory'] ?? null)->toBeTrue();
+});
+
 it('does not serve the list on the back-office host', function (): void {
     expect($this->get('https://'.config('hosts.app').'/weddings')->getStatusCode())->not->toBe(200);
 });

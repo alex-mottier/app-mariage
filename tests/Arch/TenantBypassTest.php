@@ -6,9 +6,11 @@ use App\Domains\Access\Internal\InvitationLinkIndex;
 use App\Domains\Access\Internal\MembershipIndex;
 use App\Domains\Access\Public\Queries\CanAccessWedding;
 use App\Domains\Access\Public\Queries\ListUserWeddings;
+use App\Domains\Access\Public\Queries\ListWeddingsAsPlatformAdmin;
 use App\Domains\Access\Public\Queries\ResolveInvitationToken;
 use App\Domains\Compliance\Internal\AuditEventBuilder;
 use App\Domains\Guests\Internal\RsvpSubmissionBuilder;
+use App\Support\Tenancy\PlatformWeddingDirectory;
 use App\Support\Tenancy\RootQueryBuilder;
 use App\Support\Tenancy\WeddingBelongsToMany;
 use App\Support\Tenancy\WeddingBuilder;
@@ -199,6 +201,15 @@ arch('the invitation links index is only used by the ResolveInvitationToken Quer
 arch('the memberships index is only used by the Queries CanAccessWedding and ListUserWeddings')
     ->expect(MembershipIndex::class)
     ->toOnlyBeUsedIn([CanAccessWedding::class, ListUserWeddings::class]);
+
+// S5, S11 (A1) : la porte qui liste tous les mariages n'a qu'un appelant (la Query auditée), et la Query qu'un contrôleur de la console.
+arch('the platform wedding directory is only used by the ListWeddingsAsPlatformAdmin Query')
+    ->expect(PlatformWeddingDirectory::class)
+    ->toOnlyBeUsedIn([ListWeddingsAsPlatformAdmin::class]);
+
+arch('the ListWeddingsAsPlatformAdmin Query is only used by the admin controllers')
+    ->expect(ListWeddingsAsPlatformAdmin::class)
+    ->toOnlyBeUsedIn(['App\Http\Controllers\Admin']);
 
 /*
  * Auto-tests : chaque règle rejette toutes ses écritures (alias, variantes) et accepte ce qui n'en est pas (faux positifs).
