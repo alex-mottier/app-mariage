@@ -233,11 +233,11 @@ it('seeds one platform admin without any wedding membership, once (22a)', functi
         ->and(app(ListUserWeddings::class)($admin))->toBe([]);
 });
 
-it('seeds two platform audit lines for the demo console, once (23a3)', function (): void {
+it('seeds two login lines and the demo wedding creation line in the platform audit, once (23a3, 22b2a)', function (): void {
     $this->seed(DatabaseSeeder::class);
     $this->seed(DatabaseSeeder::class);
 
-    expect(PlatformAuditEvent::query()->count())->toBe(2);
+    expect(PlatformAuditEvent::query()->count())->toBe(3);
 });
 
 it('creates the demo wedding through the console Action, audited, and leaves the visible data unchanged', function (): void {
