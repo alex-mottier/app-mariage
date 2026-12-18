@@ -7,8 +7,8 @@ use App\Domains\Compliance\Internal\PlatformAuditEvent;
 use App\Domains\Compliance\Public\PlatformAuditAction;
 use App\Domains\Core\Internal\Wedding;
 use App\Models\User;
-use Illuminate\Auth\Access\AuthorizationException;
 use App\Support\Tenancy\UnscopedWeddingQuery;
+use Illuminate\Auth\Access\AuthorizationException;
 use Tests\Support\Admin\ConsoleTotp;
 use Tests\Support\Tenancy\TenantAB;
 
