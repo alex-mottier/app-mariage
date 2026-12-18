@@ -21,6 +21,8 @@ enum PlatformAuditAction: string
     case WeddingsListed = 'weddings.listed';
     /** Mariage créé depuis la console (m292) : le mariage pour sujet (`wedding`), jamais les prénoms. */
     case WeddingCreated = 'wedding.created';
+    /** Lien d'accès émis depuis la console (S1, S11) : le mariage pour sujet (`wedding`), jamais le jeton. */
+    case AccessLinkIssued = 'access_link.issued';
 
     /**
      * Clés admises dans `context` (toutes facultatives) : jamais de texte libre ni de donnée d'une personne.
@@ -32,7 +34,7 @@ enum PlatformAuditAction: string
         return match ($this) {
             self::LoginFailed => ['email_fp'],
             self::LoginThrottled => ['limiter'],
-            self::WeddingCreated => ['wedding'],
+            self::WeddingCreated, self::AccessLinkIssued => ['wedding'],
             default => [],
         };
     }
