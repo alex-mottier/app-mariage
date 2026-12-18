@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Http\Controllers\Admin\AdminSessionController;
 use App\Http\Controllers\Admin\AdminTotpController;
 use App\Http\Controllers\Admin\AdminWeddingListController;
+use App\Http\Controllers\Admin\CreateWeddingController;
 use App\Http\Middleware\EnsurePlatformAdmin;
 use Illuminate\Support\Facades\Route;
 
@@ -26,5 +27,6 @@ Route::post('two-factor', [AdminTotpController::class, 'store'])->middleware('th
 Route::middleware(EnsurePlatformAdmin::class)->group(function (): void {
     Route::inertia('/', 'home')->name('admin.home');
     Route::get('weddings', [AdminWeddingListController::class, 'index'])->name('admin.weddings');
+    Route::post('weddings', CreateWeddingController::class)->name('admin.weddings.store');
     Route::post('logout', [AdminSessionController::class, 'destroy'])->name('admin.logout');
 });

@@ -19,6 +19,8 @@ enum PlatformAuditAction: string
     case TotpChallengeFailed = 'totp.challenge_failed';
     /** Lecture de la liste de tous les mariages par la console (S5, S11) : hors scope, donc journalisée. */
     case WeddingsListed = 'weddings.listed';
+    /** Mariage créé depuis la console (m292) : le mariage pour sujet (`wedding`), jamais les prénoms. */
+    case WeddingCreated = 'wedding.created';
 
     /**
      * Clés admises dans `context` (toutes facultatives) : jamais de texte libre ni de donnée d'une personne.
@@ -30,6 +32,7 @@ enum PlatformAuditAction: string
         return match ($this) {
             self::LoginFailed => ['email_fp'],
             self::LoginThrottled => ['limiter'],
+            self::WeddingCreated => ['wedding'],
             default => [],
         };
     }
