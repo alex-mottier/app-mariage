@@ -8,7 +8,9 @@ use App\Domains\Access\Public\Permission;
 use App\Domains\Access\Public\Queries\ListTeamMembers;
 use App\Domains\Access\Public\Queries\ListUserWeddings;
 use App\Domains\Access\Public\Queries\ResolvePermissions;
+use App\Domains\Compliance\Internal\AuditEvent;
 use App\Domains\Compliance\Internal\PlatformAuditEvent;
+use App\Domains\Compliance\Public\AuditAction;
 use App\Domains\Compliance\Public\Queries\ListAuditEvents;
 use App\Domains\Core\Internal\Event;
 use App\Domains\Core\Internal\Household;
@@ -251,4 +253,19 @@ it('seeds a few audit log lines in the demo wedding, once (55d)', function (): v
 
     expect(array_count_values($actions)['grant.added'] ?? 0)->toBe(1)
         ->and(array_count_values($actions)['invitation_link.revealed'] ?? 0)->toBe(1);
+});
+
+it('creates the demo wedding through the console Action, audited, and leaves the visible data unchanged', function (): void {
+    $this->seed(DatabaseSeeder::class);
+    $this->seed(DatabaseSeeder::class);
+
+    $demo = Wedding::query()->where('slug', 'demo')->firstOrFail();
+
+    $audit = app(WeddingContext::class)->run($demo, fn () => AuditEvent::query()->where('action', AuditAction::WeddingCreatedByAdmin)->get());
+
+    expect($audit)->toHaveCount(1)
+        ->and($audit->sole()->by_platform_admin)->toBeTrue()
+        ->and($demo->partner_one)->toBe('Léa')
+        ->and($demo->isPublished())->toBeTrue()
+        ->and(app(WeddingContext::class)->run($demo, fn () => Event::query()->count()))->toBe(4);
 });

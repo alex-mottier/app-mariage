@@ -47,6 +47,7 @@ const BYPASS_ALLOWLIST = [
     ],
     'app/Console/Local/DemoInvitationUrl.php' => ['wedding-query' => 'trouve le mariage de démonstration par son slug avant de poser le contexte (commande enregistrée en local seulement)'],
     'database/seeders/DatabaseSeeder.php' => ['wedding-query' => 'sème les mariages de démonstration (local et testing seulement)'],
+    'app/Domains/Core/Public/Actions/CreateWedding.php' => ['wedding-query' => 'la ligne racine d\'un mariage n\'a pas de contexte où s\'écrire : l\'Action l\'insère (slug validé, instance unique), puis tout le reste est écrit dans son contexte'],
 
     // Table globale : les utilisateurs n\'appartiennent à aucun mariage.
     'app/Concerns/ProfileValidationRules.php' => ['validation' => 'unicité de l\'e-mail sur la table users, globale'],

@@ -38,6 +38,7 @@ const sentenceKey = (entry: Entry): Key => {
         case 'qr_pdf.downloaded':
         case 'event.deleted':
         case 'member.removed':
+        case 'wedding.created_by_admin':
             return `audit.sentence.${entry.action}` as Key;
     }
 };

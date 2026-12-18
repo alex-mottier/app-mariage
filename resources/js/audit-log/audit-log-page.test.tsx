@@ -86,6 +86,23 @@ describe('audit log page', () => {
         expect(text).toContain('on ne modifie pas ses propres droits');
     });
 
+    it('says the platform team created the wedding, without naming the wedding as a subject', () => {
+        open([
+            entry({
+                action: 'wedding.created_by_admin',
+                actorName: null,
+                byPlatformAdmin: true,
+                subjectType: 'wedding',
+                subjectName: null,
+                permission: null,
+            }),
+        ]);
+
+        expect(document.body.textContent ?? '').toContain(
+            'L’équipe de la plateforme a créé ce mariage.',
+        );
+    });
+
     it('distinguishes a granted from a withdrawn plus-one, and falls back for a missing subject', () => {
         open([
             entry({

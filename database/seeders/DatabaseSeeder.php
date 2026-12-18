@@ -7,6 +7,7 @@ namespace Database\Seeders;
 use App\Domains\Access\Public\Actions\AddPeopleToGroup;
 use App\Domains\Access\Public\Actions\CopyInvitationLink;
 use App\Domains\Access\Public\Actions\CreateGroup;
+use App\Domains\Access\Public\Actions\CreateWeddingAsPlatformAdmin;
 use App\Domains\Access\Public\Actions\EnsureMembership;
 use App\Domains\Access\Public\Actions\GrantPermission;
 use App\Domains\Access\Public\Actions\IssueInvitationLink;
@@ -23,6 +24,7 @@ use App\Domains\Core\Internal\Person;
 use App\Domains\Core\Internal\Wedding;
 use App\Domains\Core\Public\Actions\CreateEvent;
 use App\Domains\Core\Public\Data\EventInput;
+use App\Domains\Core\Public\Data\NewWeddingInput;
 use App\Domains\Core\Public\PersonKind;
 use App\Domains\Core\Public\Queries\ListEvents;
 use App\Domains\Guests\Public\Actions\CreatePerson;
@@ -52,6 +54,7 @@ class DatabaseSeeder extends Seeder
 
         // Sites invités de la pile locale : https://demo.<GUEST_DOMAIN> et https://autre.<GUEST_DOMAIN> (deux sites
         // pour `make check-cookies`). Sans mariage, un site invité répond 404.
+        $this->demoCreatedFromConsole();
         $demo = $this->identified('demo', 'Léa', 'Marc', '2027-06-13', 'Cully, Lavaux');
         $autre = $this->identified('autre', 'Sofia', 'Nathan', '2027-04-24', 'Gruyères');
 
@@ -118,6 +121,22 @@ class DatabaseSeeder extends Seeder
         $this->platformAdmin();
         $this->platformAuditSample();
         $this->auditLogSample($demo, $user);
+    }
+
+    /**
+     * Le mariage `demo` est créé par l'Action de la console (tâche 22b1) quand il n'existe pas encore, sous le compte de l'équipe de
+     * démo ; `identified()` complète ensuite ce qui manque. Aucun événement de base ici : `agenda()` crée ceux de la démo. Idempotent.
+     */
+    private function demoCreatedFromConsole(): void
+    {
+        $this->platformAdmin();
+
+        $admin = User::query()->where('email', 'admin@example.com')->firstOrFail();
+        $exists = Wedding::query()->where('slug', 'demo')->exists();
+
+        if (! $exists) {
+            app(CreateWeddingAsPlatformAdmin::class)($admin, new NewWeddingInput('demo', 'Léa', 'Marc', '2027-06-13', []));
+        }
     }
 
     /**

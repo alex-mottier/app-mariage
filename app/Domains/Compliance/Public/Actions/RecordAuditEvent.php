@@ -17,7 +17,7 @@ use InvalidArgumentException;
  * Action : écrit un événement dans le journal d'audit du mariage du contexte (S12). Appelée par les Actions sensibles
  * (droits, liens, exports, contournements admin). Le mariage vient du contexte (fail-closed). `meta` doit suivre la liste blanche
  * `AuditAction::metaSchema()` (clé inconnue ou chaîne libre : exception), puis toute clé de santé est retirée. Le sujet est un modèle dont la classe est dans la table de correspondance
- * des morphs, sinon refusé. Ne jamais mettre de donnée de la personne visée ni de texte libre dans `meta`.
+ * des morphs, sinon refusé ; il doit aussi appartenir au mariage du contexte (m51), sinon refusé. Ne jamais mettre de donnée de la personne visée ni de texte libre dans `meta`.
  */
 final readonly class RecordAuditEvent
 {
@@ -41,6 +41,11 @@ final readonly class RecordAuditEvent
 
             if (! is_string($alias)) {
                 throw new InvalidArgumentException('The subject of an audit event must be a mapped morph type.');
+            }
+
+            // m51 : le sujet est une ligne du mariage du contexte, sinon l'événement en désignerait une d'un autre.
+            if (! method_exists($subject, 'belongsToContextWedding') || $subject->belongsToContextWedding() !== true) {
+                throw new InvalidArgumentException('The subject of an audit event must belong to the wedding of the context.');
             }
 
             $event->forceFill(['subject_type' => $alias, 'subject_id' => $this->keyOf($subject)]);
