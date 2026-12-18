@@ -6,9 +6,11 @@ use App\Domains\Access\Internal\InvitationLinkIndex;
 use App\Domains\Access\Internal\MembershipIndex;
 use App\Domains\Access\Public\Queries\CanAccessWedding;
 use App\Domains\Access\Public\Queries\ListUserWeddings;
+use App\Domains\Access\Public\Queries\ListWeddingsAsPlatformAdmin;
 use App\Domains\Access\Public\Queries\ResolveInvitationToken;
 use App\Domains\Compliance\Internal\AuditEventBuilder;
 use App\Domains\Guests\Internal\RsvpSubmissionBuilder;
+use App\Support\Tenancy\PlatformWeddingDirectory;
 use App\Support\Tenancy\RootQueryBuilder;
 use App\Support\Tenancy\WeddingBelongsToMany;
 use App\Support\Tenancy\WeddingBuilder;
@@ -48,6 +50,8 @@ const BYPASS_ALLOWLIST = [
     'app/Console/Local/DemoInvitationUrl.php' => ['wedding-query' => 'trouve le mariage de démonstration par son slug avant de poser le contexte (commande enregistrée en local seulement)'],
     'database/seeders/DatabaseSeeder.php' => ['wedding-query' => 'sème les mariages de démonstration (local et testing seulement)'],
     'app/Domains/Core/Public/Actions/CreateWedding.php' => ['wedding-query' => 'la ligne racine d\'un mariage n\'a pas de contexte où s\'écrire : l\'Action l\'insère (slug validé, instance unique), puis tout le reste est écrit dans son contexte'],
+
+    'app/Support/Tenancy/PlatformWeddingDirectory.php' => ['db' => 'la liste de tous les mariages n\'existe que pour la console (S5, S11) : lecture de quatre colonnes de `weddings`, appelée seulement par ListWeddingsAsPlatformAdmin (administrateur revérifié, lecture journalisée avant)'],
 
     // Table globale : les utilisateurs n\'appartiennent à aucun mariage.
     'app/Concerns/ProfileValidationRules.php' => ['validation' => 'unicité de l\'e-mail sur la table users, globale'],
@@ -197,6 +201,15 @@ arch('the invitation links index is only used by the ResolveInvitationToken Quer
 arch('the memberships index is only used by the Queries CanAccessWedding and ListUserWeddings')
     ->expect(MembershipIndex::class)
     ->toOnlyBeUsedIn([CanAccessWedding::class, ListUserWeddings::class]);
+
+// S5, S11 (A1) : la porte qui liste tous les mariages n'a qu'un appelant (la Query auditée), et la Query qu'un contrôleur de la console.
+arch('the platform wedding directory is only used by the ListWeddingsAsPlatformAdmin Query')
+    ->expect(PlatformWeddingDirectory::class)
+    ->toOnlyBeUsedIn([ListWeddingsAsPlatformAdmin::class]);
+
+arch('the ListWeddingsAsPlatformAdmin Query is only used by the admin controllers')
+    ->expect(ListWeddingsAsPlatformAdmin::class)
+    ->toOnlyBeUsedIn(['App\Http\Controllers\Admin']);
 
 /*
  * Auto-tests : chaque règle rejette toutes ses écritures (alias, variantes) et accepte ce qui n'en est pas (faux positifs).

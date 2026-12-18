@@ -36,4 +36,12 @@ export const admin = {
         'Le QR ne se lit pas ? Saisissez cette clé dans l’application :',
     'admin.totp.setup.submit': 'Activer et entrer',
     'admin.logout': 'Se déconnecter',
+    'admin.nav.label': 'Console',
+    'admin.nav.home': 'Accueil',
+    'admin.nav.weddings': 'Mariages',
+    'admin.weddings.title': 'Mariages',
+    'admin.weddings.intro':
+        'Tous les mariages de la plateforme, par prénoms du couple et date. Chaque consultation de cette liste est journalisée.',
+    'admin.weddings.dateUndefined': 'À définir',
+    'admin.weddings.empty': 'Aucun mariage pour l’instant.',
 } as const;

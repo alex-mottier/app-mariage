@@ -28,6 +28,12 @@ final class ReservedClasses
             'app/Http/Controllers/Admin/CreateWeddingController.php',
             'database/seeders/DatabaseSeeder.php',
         ],
+        'App\Support\Tenancy\PlatformWeddingDirectory' => [
+            'app/Domains/Access/Public/Queries/ListWeddingsAsPlatformAdmin.php',
+        ],
+        'App\Domains\Access\Public\Queries\ListWeddingsAsPlatformAdmin' => [
+            'app/Http/Controllers/Admin/AdminWeddingListController.php',
+        ],
     ];
 
     /**
