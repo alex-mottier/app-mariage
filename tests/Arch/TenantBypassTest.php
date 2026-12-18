@@ -2,8 +2,10 @@
 
 declare(strict_types=1);
 
+use App\Domains\Access\Internal\AccountInvitationIndex;
 use App\Domains\Access\Internal\InvitationLinkIndex;
 use App\Domains\Access\Internal\MembershipIndex;
+use App\Domains\Access\Public\Actions\AcceptAccessLink;
 use App\Domains\Access\Public\Queries\CanAccessWedding;
 use App\Domains\Access\Public\Queries\ListUserWeddings;
 use App\Domains\Access\Public\Queries\ListWeddingsAsPlatformAdmin;
@@ -104,6 +106,13 @@ const BYPASS_ALLOWLIST = [
         'raw' => 'newBaseQueryBuilder() : l\'index des liens d\'invitation est en lecture seule et ne lit que « une empreinte de jeton » (RootQueryBuilder)',
         'wedding_id' => 'COLUMNS : colonnes lues par l\'index (sans token_encrypted), dont celle du mariage du jeton',
     ],
+    'app/Domains/Access/Internal/AccountInvitationIndex.php' => [
+        'raw' => 'newBaseQueryBuilder() : l\'index des liens d\'accès est en lecture seule et ne lit que « une empreinte de jeton » (RootQueryBuilder)',
+        'wedding_id' => 'COLUMNS : colonnes lues par l\'index (id et mariage du jeton, jamais l\'empreinte rendue)',
+    ],
+    'app/Domains/Access/Public/Actions/AcceptAccessLink.php' => [
+        'wedding-query' => 'retrouve par son id le mariage que désigne le jeton, avant de poser le contexte (le compte n\'est pas encore membre)',
+    ],
     'app/Domains/Access/Public/Queries/CanAccessWedding.php' => [
         'wedding_id' => 'lit l\'index des appartenances (lecture seule, un compte) pour répondre à `access-wedding` avant tout contexte',
     ],
@@ -190,12 +199,17 @@ arch('the wedding scope and the wedding builders are only used by the tenancy su
 
 arch('the root query builder is only used by Wedding and by the read-only memberships and invitation links indexes')
     ->expect(RootQueryBuilder::class)
-    ->toOnlyBeUsedIn(['App\Domains\Core\Internal\Wedding', 'App\Domains\Access\Internal\MembershipIndex', 'App\Domains\Access\Internal\InvitationLinkIndex', 'App\Support\Tenancy']);
+    ->toOnlyBeUsedIn(['App\Domains\Core\Internal\Wedding', 'App\Domains\Access\Internal\MembershipIndex', 'App\Domains\Access\Internal\InvitationLinkIndex', 'App\Domains\Access\Internal\AccountInvitationIndex', 'App\Support\Tenancy']);
 
 // S2, S5 : l'index des liens traverse les mariages ; seule la Query de résolution d'un jeton le lit (une empreinte désignée).
 arch('the invitation links index is only used by the ResolveInvitationToken Query')
     ->expect(InvitationLinkIndex::class)
     ->toOnlyBeUsedIn([ResolveInvitationToken::class]);
+
+// S1, S5 : l'index des liens d'accès traverse les mariages ; seule l'Action d'acceptation le lit (une empreinte désignée).
+arch('the account invitations index is only used by the AcceptAccessLink Action')
+    ->expect(AccountInvitationIndex::class)
+    ->toOnlyBeUsedIn([AcceptAccessLink::class]);
 
 // m18 : l'index des appartenances traverse les mariages ; seules deux Queries publiques le lisent (un compte désigné).
 arch('the memberships index is only used by the Queries CanAccessWedding and ListUserWeddings')

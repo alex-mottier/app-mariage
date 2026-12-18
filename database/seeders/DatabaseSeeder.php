@@ -10,9 +10,11 @@ use App\Domains\Access\Public\Actions\CreateGroup;
 use App\Domains\Access\Public\Actions\CreateWeddingAsPlatformAdmin;
 use App\Domains\Access\Public\Actions\EnsureMembership;
 use App\Domains\Access\Public\Actions\GrantPermission;
+use App\Domains\Access\Public\Actions\IssueAccessLink;
 use App\Domains\Access\Public\Actions\IssueInvitationLink;
 use App\Domains\Access\Public\MembershipPreset;
 use App\Domains\Access\Public\Permission;
+use App\Domains\Access\Public\Queries\CountPendingAccessLinks;
 use App\Domains\Access\Public\Queries\ListGroupMemberships;
 use App\Domains\Compliance\Public\Actions\RecordPlatformAuditEvent;
 use App\Domains\Compliance\Public\AuditAction;
@@ -73,6 +75,7 @@ class DatabaseSeeder extends Seeder
         $this->coOrganizer($demo);
         $this->removableMember($demo);
         $this->demoTeam($demo);
+        $this->demoAccessLink($demo, $user);
         $this->guests($autre, [
             'Famille Dubois' => [['Élise', 'Dubois', PersonKind::Adult], ['Karim', 'Dubois', PersonKind::Adult], ['Lina', 'Dubois', PersonKind::Child]],
             'Thomas Blanc' => [['Thomas', 'Blanc', PersonKind::Adult]],
@@ -277,6 +280,22 @@ class DatabaseSeeder extends Seeder
 
             app(EnsureMembership::class)($wedding, $user, $preset);
         }
+    }
+
+    /**
+     * Un lien d'accès à usage unique en attente pour le mariage de démo (tâche 22c1), émis par les Actions publiques. Idempotent :
+     * rien n'est émis tant qu'un lien reste utilisable (le jeton n'est relisible nulle part, il est affiché une seule fois).
+     */
+    private function demoAccessLink(Wedding $wedding, User $issuer): void
+    {
+        app(WeddingContext::class)->run($wedding, function () use ($issuer): void {
+            if (app(CountPendingAccessLinks::class)() > 0) {
+                return;
+            }
+
+            $issued = app(IssueAccessLink::class)($issuer, MembershipPreset::CoOrganizer, new \DateInterval('P7D'));
+            $this->command?->info('Demo access link (single use, 7 days, no page opens it yet): token '.$issued->token);
+        });
     }
 
     /**
