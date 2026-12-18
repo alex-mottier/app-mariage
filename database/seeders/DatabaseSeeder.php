@@ -5,15 +5,20 @@ declare(strict_types=1);
 namespace Database\Seeders;
 
 use App\Domains\Access\Public\Actions\AddPeopleToGroup;
+use App\Domains\Access\Public\Actions\CopyInvitationLink;
 use App\Domains\Access\Public\Actions\CreateGroup;
 use App\Domains\Access\Public\Actions\CreateWeddingAsPlatformAdmin;
 use App\Domains\Access\Public\Actions\EnsureMembership;
+use App\Domains\Access\Public\Actions\GrantPermission;
 use App\Domains\Access\Public\Actions\IssueInvitationLink;
 use App\Domains\Access\Public\MembershipPreset;
+use App\Domains\Access\Public\Permission;
 use App\Domains\Access\Public\Queries\ListGroupMemberships;
 use App\Domains\Compliance\Public\Actions\RecordPlatformAuditEvent;
+use App\Domains\Compliance\Public\AuditAction;
 use App\Domains\Compliance\Public\PlatformAuditAction;
 use App\Domains\Compliance\Public\Queries\CountPlatformAuditEvents;
+use App\Domains\Compliance\Public\Queries\ListAuditEvents;
 use App\Domains\Core\Internal\Household;
 use App\Domains\Core\Internal\Person;
 use App\Domains\Core\Internal\Wedding;
@@ -115,6 +120,7 @@ class DatabaseSeeder extends Seeder
         $this->partialAnswersForNguyen($demo);
         $this->platformAdmin();
         $this->platformAuditSample();
+        $this->auditLogSample($demo, $user);
     }
 
     /**
@@ -441,6 +447,29 @@ class DatabaseSeeder extends Seeder
 
             if ($hugo instanceof Person) {
                 app(SetPlusOneAllowance::class)($user, $hugo->id, true);
+            }
+        });
+    }
+
+    /**
+     * Quelques lignes pour le journal d'audit du mariage `demo` (tâche 55d), par les Actions publiques : un droit accordé au groupe
+     * « Amis » et le lien d'invitation de la famille Rochat affiché (« Copier le lien ») (`/w/demo/audit-log`, compte des mariés). Idempotent : l'octroi
+     * l'est par lui-même, l'affichage du lien n'a lieu que si le journal n'en porte pas encore.
+     */
+    private function auditLogSample(Wedding $wedding, User $user): void
+    {
+        app(WeddingContext::class)->run($wedding, function () use ($user): void {
+            $friends = $this->groupId('Amis');
+
+            if ($friends !== null) {
+                app(GrantPermission::class)($user, Permission::GuestsView, groupId: $friends);
+            }
+
+            $household = Household::query()->where('name', 'Famille Rochat')->first();
+            $revealed = collect(app(ListAuditEvents::class)($user, ListAuditEvents::MAX))->contains(fn ($event): bool => $event->action === AuditAction::InvitationLinkRevealed);
+
+            if ($household instanceof Household && ! $revealed) {
+                app(CopyInvitationLink::class)($user, $household->id);
             }
         });
     }
