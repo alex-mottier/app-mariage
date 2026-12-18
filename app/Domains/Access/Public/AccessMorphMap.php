@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Domains\Access\Public;
 
+use App\Domains\Access\Internal\AccountInvitation;
 use App\Domains\Access\Internal\Grant;
 use App\Domains\Access\Internal\Group;
 use App\Domains\Access\Internal\Membership;
@@ -20,6 +21,6 @@ final class AccessMorphMap
      */
     public static function aliases(): array
     {
-        return ['group' => Group::class, 'grant' => Grant::class, 'membership' => Membership::class];
+        return ['group' => Group::class, 'grant' => Grant::class, 'membership' => Membership::class, 'account_invitation' => AccountInvitation::class];
     }
 }
