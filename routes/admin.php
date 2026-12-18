@@ -27,6 +27,7 @@ Route::post('two-factor', [AdminTotpController::class, 'store'])->middleware('th
 Route::middleware(EnsurePlatformAdmin::class)->group(function (): void {
     Route::inertia('/', 'home')->name('admin.home');
     Route::get('weddings', [AdminWeddingListController::class, 'index'])->name('admin.weddings');
+    Route::get('weddings/new', [CreateWeddingController::class, 'create'])->name('admin.weddings.create');
     Route::post('weddings', CreateWeddingController::class)->name('admin.weddings.store');
     Route::post('logout', [AdminSessionController::class, 'destroy'])->name('admin.logout');
 });

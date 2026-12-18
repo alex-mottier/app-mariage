@@ -36,8 +36,8 @@ final readonly class CreateWedding
 
     public function __invoke(NewWeddingInput $input): Wedding
     {
-        $partnerOne = $this->firstName($input->partnerOne, 'first partner name');
-        $partnerTwo = $this->firstName($input->partnerTwo, 'second partner name');
+        $partnerOne = $this->firstName($input->partnerOne, 'partner_one');
+        $partnerTwo = $this->firstName($input->partnerTwo, 'partner_two');
         $date = $this->date($input->weddingDate);
 
         return ($this->atomically)(function () use ($input, $partnerOne, $partnerTwo, $date): Wedding {
@@ -81,7 +81,7 @@ final readonly class CreateWedding
         $date = DateTimeImmutable::createFromFormat('!Y-m-d', $value);
 
         if ($date === false || $date->format('Y-m-d') !== $value) {
-            throw InvalidWeddingInput::for('date');
+            throw InvalidWeddingInput::for('wedding_date');
         }
 
         return $value;
