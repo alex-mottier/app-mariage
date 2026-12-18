@@ -158,13 +158,13 @@ class DatabaseSeeder extends Seeder
 
     /**
      * Quelques lignes du journal de la plateforme (tâche 23a3), par l'Action publique, pour voir une connexion réussie et une
-     * échouée de l'équipe de démo. Idempotent : rien n'est ajouté si le journal contient déjà des lignes.
+     * échouée de l'équipe de démo. Idempotent : rien n'est ajouté si le journal contient déjà une connexion échouée (la création du mariage de démo y écrit aussi une ligne).
      */
     private function platformAuditSample(): void
     {
         $admin = User::query()->where('email', 'admin@example.com')->first();
 
-        if (! $admin instanceof User || app(CountPlatformAuditEvents::class)() > 0) {
+        if (! $admin instanceof User || app(CountPlatformAuditEvents::class)(PlatformAuditAction::LoginFailed) > 0) {
             return;
         }
 

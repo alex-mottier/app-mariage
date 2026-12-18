@@ -40,7 +40,8 @@ return Application::configure(basePath: dirname(__DIR__))
 
             if (is_string($admin = config('hosts.admin'))) {
                 // Console : jamais mise en cache non plus (S8).
-                Route::middleware(['web', NoStoreResponses::class])
+                // Historique Inertia chiffré sur tout le groupe, comme le site invité (m291) : un poste partagé ne réaffiche rien par le bouton retour.
+                Route::middleware(['web', NoStoreResponses::class, EncryptHistory::class])
                     ->domain($admin)
                     ->group(base_path('routes/admin.php'));
             }

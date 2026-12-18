@@ -44,7 +44,7 @@ venue: string | null,
 namespace Compliance {
 namespace Public {
 export type AuditAction = 'grant.added' | 'grant.removed' | 'grant.refused' | 'group.member_added' | 'group.member_refused' | 'group.member_removed' | 'household.deleted' | 'household.delete_refused' | 'household.update_refused' | 'invitation_link.created' | 'invitation_link.regenerated' | 'invitation_link.revoked' | 'invitation_link.revealed' | 'qr_pdf.requested' | 'qr_pdf.downloaded' | 'event.deleted' | 'plus_one.allowance_set' | 'member.removed' | 'wedding.created_by_admin';
-export type PlatformAuditAction = 'login.succeeded' | 'login.failed' | 'login.throttled' | 'totp.enabled' | 'totp.challenge_succeeded' | 'totp.challenge_failed';
+export type PlatformAuditAction = 'login.succeeded' | 'login.failed' | 'login.throttled' | 'totp.enabled' | 'totp.challenge_succeeded' | 'totp.challenge_failed' | 'wedding.created';
 namespace Data {
 export type AuditEventData = {
 readonly id: string,

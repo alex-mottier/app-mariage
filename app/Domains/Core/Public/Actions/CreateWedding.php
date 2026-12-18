@@ -62,9 +62,10 @@ final readonly class CreateWedding
 
     private function firstName(string $value, string $field): string
     {
-        $name = trim($value);
+        // Espaces Unicode (dont U+00A0) retirées aux deux bouts, puis au moins une lettre (m294) : un prénom d'espaces seules est refusé.
+        $name = preg_replace('/^[\s\p{Z}]+|[\s\p{Z}]+$/u', '', $value) ?? '';
 
-        if ($name === '' || mb_strlen($name) > self::NAME_MAX || preg_match('/[\p{C}\p{Zl}\p{Zp}]/u', $name) === 1) {
+        if ($name === '' || mb_strlen($name) > self::NAME_MAX || preg_match('/[\p{C}\p{Zl}\p{Zp}]/u', $name) === 1 || preg_match('/\p{L}/u', $name) !== 1) {
             throw InvalidWeddingInput::for($field);
         }
 
