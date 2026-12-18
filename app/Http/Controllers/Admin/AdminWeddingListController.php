@@ -21,8 +21,6 @@ final readonly class AdminWeddingListController
 
     public function index(Request $request): Response
     {
-        Inertia::encryptHistory();
-
         $admin = Auth::guard('admin')->user();
         assert($admin instanceof User);
 

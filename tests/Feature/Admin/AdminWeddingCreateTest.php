@@ -8,7 +8,9 @@ use App\Domains\Core\Internal\Wedding;
 use App\Domains\Core\Public\Actions\CreateWedding;
 use App\Domains\Core\Public\Data\NewWeddingInput;
 use App\Domains\Core\Public\Exceptions\InvalidWeddingInput;
+use App\Http\Middleware\EnsurePlatformAdmin;
 use App\Models\User;
+use Illuminate\Support\Facades\Route;
 use Tests\Support\Admin\ConsoleTotp;
 
 /*
@@ -95,4 +97,56 @@ it('encrypts the Inertia history on a console page', function (): void {
     createSignedIn($this);
 
     $this->get('https://'.config('hosts.admin').'/')->assertOk()->assertSee('"encryptHistory":true', false);
+});
+
+it('puts the first name error under the faulty field (m296)', function (string $field, string $value): void {
+    createSignedIn($this);
+
+    $this->post(createUrl(), createPayload([$field => $value]))
+        ->assertSessionHasErrors($field)
+        ->assertSessionDoesntHaveErrors(array_values(array_diff(['partner_one', 'partner_two', 'slug'], [$field])));
+})->with([
+    'second partner' => ['partner_two', '1234'],
+    'first partner' => ['partner_one', '---'],
+]);
+
+it('puts the date error under the date field', function (): void {
+    createSignedIn($this);
+
+    $this->post(createUrl(), createPayload(['wedding_date' => '2027-02-30']))->assertSessionHasErrors('wedding_date');
+
+    expect(Wedding::query()->where('slug', 'nouveau-mariage')->exists())->toBeFalse();
+});
+
+it('goes back to the list with a message after a creation', function (): void {
+    createSignedIn($this);
+
+    $this->post(createUrl(), createPayload(['wedding_date' => '']))
+        ->assertRedirect(route('admin.weddings'));
+
+    expect(Wedding::query()->where('slug', 'nouveau-mariage')->value('wedding_date'))->toBeNull();
+});
+
+it('serves the new wedding form to a platform admin only', function (): void {
+    $url = 'https://'.config('hosts.admin').'/weddings/new';
+
+    $this->get($url)->assertRedirect('https://'.config('hosts.admin').'/login');
+
+    createSignedIn($this);
+
+    $this->get($url)->assertOk()->assertSee('"component":"weddings-new"', false);
+});
+
+it('encrypts the Inertia history on every console page behind the guard (m307)', function (): void {
+    createSignedIn($this);
+
+    $routes = collect(Route::getRoutes()->getRoutes())
+        ->filter(fn ($route): bool => $route->getDomain() === config('hosts.admin') && in_array('GET', $route->methods(), true)
+            && in_array(EnsurePlatformAdmin::class, $route->gatherMiddleware(), true));
+
+    expect($routes)->not->toBeEmpty();
+
+    foreach ($routes as $route) {
+        $this->get('https://'.config('hosts.admin').'/'.ltrim($route->uri(), '/'))->assertOk()->assertSee('"encryptHistory":true', false);
+    }
 });

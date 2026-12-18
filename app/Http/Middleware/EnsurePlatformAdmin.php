@@ -54,6 +54,9 @@ final readonly class EnsurePlatformAdmin
         // Compte de la console pour le reste de la requête : `$request->user()` lit le garde par défaut, pas `admin`.
         Auth::shouldUse('admin');
 
+        // Historique du navigateur chiffré sur toute page de la console (m307) : posé ici une fois pour toutes.
+        Inertia::encryptHistory();
+
         return $next($request);
     }
 
