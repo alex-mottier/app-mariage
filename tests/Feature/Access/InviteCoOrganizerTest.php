@@ -14,11 +14,14 @@ use App\Domains\Access\Public\Actions\RemoveMember;
 use App\Domains\Access\Public\Exceptions\AccessLinkRefused;
 use App\Domains\Access\Public\MembershipPreset;
 use App\Domains\Access\Public\Permission;
+use App\Domains\Access\Public\Queries\CountPendingAccessLinks;
 use App\Domains\Compliance\Internal\AuditEvent;
 use App\Domains\Compliance\Public\AuditAction;
 use App\Domains\Core\Internal\Person;
+use App\Domains\Guests\Public\Actions\DeleteHousehold;
 use App\Models\User;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
+use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -140,6 +143,38 @@ describe('person link (m191)', function (): void {
         app(AcceptAccessLink::class)($this->newcomer, $issued->token);
 
         expect(Membership::query()->where('user_id', $this->newcomer->id)->sole()->person_id)->toBe($person->id);
+    });
+
+    it('revokes the pending link of a person whose household is deleted, so it is refused afterwards (A1)', function (): void {
+        $person = $this->ab->inA(fn () => Person::factory()->create());
+        $this->ab->actAsA();
+        $issued = app(InviteCoOrganizer::class)($this->manager, MembershipPreset::CoOrganizer, $this->day, $person->id);
+        $other = app(InviteCoOrganizer::class)($this->manager, MembershipPreset::CoOrganizer, $this->day);
+
+        app(DeleteHousehold::class)($this->manager, $person->household_id);
+
+        expect(AccountInvitation::query()->findOrFail($issued->id)->state())->toBe(AccountInvitationState::Revoked)
+            ->and(AccountInvitation::query()->findOrFail($other->id)->state())->toBe(AccountInvitationState::Pending)
+            ->and(fn () => app(AcceptAccessLink::class)($this->newcomer, $issued->token))->toThrow(AccessLinkRefused::class)
+            ->and(Membership::query()->where('user_id', $this->newcomer->id)->exists())->toBeFalse();
+    });
+
+    it('rejects in the database a person of another wedding (composite key, ADR 007)', function (): void {
+        $foreign = $this->ab->inB(fn () => Person::factory()->create());
+        $issued = app(InviteCoOrganizer::class)($this->manager, MembershipPreset::CoOrganizer, $this->day);
+
+        expect(fn () => DB::table('account_invitations')->where('id', $issued->id)->update(['person_id' => $foreign->id]))
+            ->toThrow(QueryException::class);
+    });
+
+    it('does not count a revoked link as pending', function (): void {
+        $issued = app(InviteCoOrganizer::class)($this->manager, MembershipPreset::CoOrganizer, $this->day);
+        app(InviteCoOrganizer::class)($this->manager, MembershipPreset::CoOrganizer, $this->day);
+        expect(app(CountPendingAccessLinks::class)())->toBe(2);
+
+        AccountInvitation::query()->findOrFail($issued->id)->forceFill(['revoked_at' => now()])->save();
+
+        expect(app(CountPendingAccessLinks::class)())->toBe(1);
     });
 
     it('refuses a person already linked to an account, and an unknown or foreign one', function (): void {

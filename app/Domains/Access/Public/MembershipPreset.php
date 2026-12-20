@@ -20,6 +20,16 @@ enum MembershipPreset: string
     case CoOrganizerWithBudget = 'co_organizer_budget';
 
     /**
+     * Les seuls préréglages qu'une invitation peut accorder (m270) : jamais `Couple`.
+     *
+     * @return list<self>
+     */
+    public static function invitable(): array
+    {
+        return [self::CoOrganizer, self::CoOrganizerWithBudget];
+    }
+
+    /**
      * @return list<Permission>
      */
     public function permissions(): array

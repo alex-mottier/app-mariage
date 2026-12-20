@@ -11,6 +11,7 @@ use App\Domains\Access\Public\Exceptions\AccessLinkRefused;
 use App\Domains\Access\Public\MembershipPreset;
 use App\Domains\Access\Public\Permission;
 use App\Domains\Core\Internal\Person;
+use App\Domains\Guests\Public\Queries\CountRemainingGuestSlots;
 use App\Models\User;
 use App\Support\Tenancy\SerializedPerWedding;
 use DateInterval;
@@ -39,23 +40,17 @@ use InvalidArgumentException;
  */
 final readonly class InviteCoOrganizer
 {
-    /** Verrou de l'écriture des foyers et des personnes (même nom que `CountRemainingGuestSlots::LOCK`). */
-    public const string GUESTS_LOCK = 'guests';
-
-    /** Les seuls préréglages qu'une invitation peut accorder (m270). */
-    public const array ALLOWED_PRESETS = [MembershipPreset::CoOrganizer, MembershipPreset::CoOrganizerWithBudget];
-
     public function __construct(private PermissionResolver $resolver, private IssueAccessLink $issue, private SerializedPerWedding $serialized) {}
 
     public function __invoke(User $actor, MembershipPreset $preset, DateInterval $validFor, ?string $personId = null): IssuedAccessLink
     {
-        if (! in_array($preset, self::ALLOWED_PRESETS, true)) {
+        if (! in_array($preset, MembershipPreset::invitable(), true)) {
             throw AccessLinkRefused::coupleOnly();
         }
 
         $invite = fn (): IssuedAccessLink => ($this->serialized)(GrantPermission::LOCK, fn (): IssuedAccessLink => $this->invite($actor, $preset, $validFor, $personId));
 
-        return $personId === null ? $invite() : ($this->serialized)(self::GUESTS_LOCK, $invite);
+        return $personId === null ? $invite() : ($this->serialized)(CountRemainingGuestSlots::LOCK, $invite);
     }
 
     private function invite(User $actor, MembershipPreset $preset, DateInterval $validFor, ?string $personId): IssuedAccessLink

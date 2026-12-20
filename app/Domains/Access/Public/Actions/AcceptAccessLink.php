@@ -10,10 +10,12 @@ use App\Domains\Access\Internal\InvitationToken;
 use App\Domains\Access\Internal\Membership;
 use App\Domains\Access\Internal\PermissionResolver;
 use App\Domains\Access\Public\Exceptions\AccessLinkRefused;
+use App\Domains\Access\Public\MembershipPreset;
 use App\Domains\Access\Public\Permission;
 use App\Domains\Compliance\Public\Actions\RecordAuditEvent;
 use App\Domains\Compliance\Public\AuditAction;
 use App\Domains\Core\Internal\Wedding;
+use App\Domains\Guests\Public\Queries\CountRemainingGuestSlots;
 use App\Models\User;
 use App\Support\Database\Atomically;
 use App\Support\Tenancy\SerializedPerWedding;
@@ -99,7 +101,7 @@ final readonly class AcceptAccessLink
 
         $write = fn () => ($this->serialized)(GrantPermission::LOCK, fn () => $this->write($user, $wedding, $invitation));
 
-        $invitation->person_id === null ? $write() : ($this->serialized)(InviteCoOrganizer::GUESTS_LOCK, $write);
+        $invitation->person_id === null ? $write() : ($this->serialized)(CountRemainingGuestSlots::LOCK, $write);
     }
 
     private function write(User $user, Wedding $wedding, AccountInvitation $invitation): void
@@ -142,7 +144,7 @@ final readonly class AcceptAccessLink
      */
     private function assertStillGrantable(AccountInvitation $invitation): void
     {
-        if (! in_array($invitation->preset, InviteCoOrganizer::ALLOWED_PRESETS, true)) {
+        if (! in_array($invitation->preset, MembershipPreset::invitable(), true)) {
             return;
         }
 

@@ -220,14 +220,14 @@ arch('the account invitations index is only used by the AcceptAccessLink Action'
     ->toOnlyBeUsedIn([AcceptAccessLink::class]);
 
 // m318 : ni l'émission d'un lien ni l'invitation n'autorisent seules ; `IssueAccessLink` n'est appelée que par `InviteCoOrganizer`, qui
-// vérifie `team.manage` et les droits de l'invitant, et celle-ci n'est appelée que par son contrôleur (55c2) et le seeder de démo ; l'acceptation n'en lit que les constantes.
+// vérifie `team.manage` et les droits de l'invitant, et celle-ci n'est appelée que par son contrôleur (55c2) et le seeder de démo .
 arch('the access link issue Action is only used by InviteCoOrganizer')
     ->expect(IssueAccessLink::class)
     ->toOnlyBeUsedIn([InviteCoOrganizer::class]);
 
 arch('the co-organizer invitation Action is only used by its controller')
     ->expect(InviteCoOrganizer::class)
-    ->toOnlyBeUsedIn([AcceptAccessLink::class, 'App\Http\Controllers\TeamInvitationController', 'Database\Seeders\DatabaseSeeder']);
+    ->toOnlyBeUsedIn(['App\Http\Controllers\TeamInvitationController', 'Database\Seeders\DatabaseSeeder']);
 
 // m18 : l'index des appartenances traverse les mariages ; seules deux Queries publiques le lisent (un compte désigné).
 arch('the memberships index is only used by the Queries CanAccessWedding and ListUserWeddings')
