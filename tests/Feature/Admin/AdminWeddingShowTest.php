@@ -19,6 +19,7 @@ use App\Models\User;
 use App\Support\Tenancy\WeddingContext;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Tests\Support\Admin\ConsoleTotp;
 use Tests\Support\Tenancy\TenantAB;
 
@@ -134,21 +135,21 @@ describe('access link', function (): void {
         $wedding = showWedding();
         $admin = showSignedIn($this);
 
-        $response = $this->withHeader('User-Agent', 'console-test/1.0')->post(showUrl('lea-et-marc', '/access-link'));
-        $response->assertRedirect(showUrl('lea-et-marc'));
+        $response = $this->withHeader('User-Agent', 'console-test/1.0')->postJson(showUrl('lea-et-marc', '/access-link'))->assertOk();
+        $url = $response->json('url');
+
+        expect($response->headers->get('Cache-Control'))->toContain('no-store')
+            ->and($url)->toContain('://'.config('hosts.app'))->toContain('/invitation/')
+            ->and($response->json('expiresAt'))->toBeString();
+        $token = basename($url);
+        expect(strlen($token))->toBe(22);
+
+        // Jamais en session (ni en mémoire, ni dans la table `sessions` : message éclair, redirection), ni dans la page.
+        expect(json_encode(session()->all()))->not->toContain($token)
+            ->and(json_encode(DB::table('sessions')->get()))->not->toContain($token);
 
         $page = $this->get(showUrl('lea-et-marc'))->assertOk();
-        $flash = $page->viewData('page')['flash'] ?? [];
-
-        expect($flash['accessLink']['url'] ?? null)->toContain('://'.config('hosts.app'))->toContain('/invitation/');
-        $token = basename($flash['accessLink']['url']);
-        expect(strlen($token))->toBe(22)
-            ->and(json_encode($page->viewData('page')['props']))->not->toContain($token);
-
-        // Rechargement : le lien a disparu, de la page comme des props.
-        $reload = $this->get(showUrl('lea-et-marc'))->assertOk();
-        expect($reload->viewData('page')['flash'] ?? [])->not->toHaveKey('accessLink')
-            ->and(json_encode($reload->viewData('page')))->not->toContain($token);
+        expect(json_encode($page->viewData('page')))->not->toContain($token);
 
         $platform = PlatformAuditEvent::query()->where('action', PlatformAuditAction::AccessLinkIssued)->sole();
         expect($platform->user_id)->toBe($admin->id)
@@ -162,8 +163,7 @@ describe('access link', function (): void {
         showWedding();
         showSignedIn($this);
 
-        $this->post(showUrl('lea-et-marc', '/access-link'));
-        $token = basename($this->get(showUrl('lea-et-marc'))->viewData('page')['flash']['accessLink']['url']);
+        $token = basename($this->postJson(showUrl('lea-et-marc', '/access-link'))->json('url'));
         $newcomer = User::factory()->create();
 
         app(AcceptAccessLink::class)($newcomer, $token);
@@ -175,10 +175,8 @@ describe('access link', function (): void {
         $wedding = showWedding();
         showSignedIn($this);
 
-        $this->post(showUrl('lea-et-marc', '/access-link'));
-        $first = basename($this->get(showUrl('lea-et-marc'))->viewData('page')['flash']['accessLink']['url']);
-        $this->post(showUrl('lea-et-marc', '/access-link'));
-        $second = basename($this->get(showUrl('lea-et-marc'))->viewData('page')['flash']['accessLink']['url']);
+        $first = basename($this->postJson(showUrl('lea-et-marc', '/access-link'))->json('url'));
+        $second = basename($this->postJson(showUrl('lea-et-marc', '/access-link'))->json('url'));
         $user = User::factory()->create();
 
         expect($first)->not->toBe($second)
@@ -217,11 +215,21 @@ describe('access link', function (): void {
             ->and($parameter->isOptional())->toBeFalse();
     });
 
-    it('refuses a plain account and answers 404 for an unknown wedding, writing nothing', function (): void {
+    it('answers 404 for an unknown wedding, writing nothing', function (): void {
         showWedding();
         showSignedIn($this);
 
-        $this->post(showUrl('inconnu', '/access-link'))->assertNotFound();
+        $this->postJson(showUrl('inconnu', '/access-link'))->assertNotFound();
         expect(PlatformAuditEvent::query()->where('action', PlatformAuditAction::AccessLinkIssued)->count())->toBe(0);
+    });
+
+    it('refuses an account that is not a platform admin, even signed in on the admin guard, and issues nothing', function (): void {
+        $wedding = showWedding();
+        $plain = User::factory()->create();
+        $this->actingAs($plain, 'admin')->withSession(ConsoleTotp::verifiedSession($plain));
+
+        $this->postJson(showUrl('lea-et-marc', '/access-link'))->assertRedirect();
+        expect(PlatformAuditEvent::query()->where('action', PlatformAuditAction::AccessLinkIssued)->count())->toBe(0)
+            ->and(app(WeddingContext::class)->run($wedding, fn () => AccountInvitation::query()->count() + AuditEvent::query()->count()))->toBe(0);
     });
 });

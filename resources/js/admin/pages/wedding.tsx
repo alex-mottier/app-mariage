@@ -1,4 +1,4 @@
-import { Form, Head, Link, usePage } from '@inertiajs/react';
+import { Head, Link, useHttp } from '@inertiajs/react';
 import { useState } from 'react';
 import { t } from '@/admin/i18n';
 type PlatformWeddingDetailData =
@@ -15,25 +15,6 @@ const dateTimeFormat = new Intl.DateTimeFormat('fr-CH', {
 });
 
 type AccessLink = { url: string; expiresAt: string };
-
-// Le lien n'arrive que par le message éclair de la réponse qui suit l'émission : jamais dans les props, jamais relisible.
-function readAccessLink(flash: unknown): AccessLink | null {
-    if (typeof flash !== 'object' || flash === null) {
-        return null;
-    }
-
-    const value: unknown = (flash as Record<string, unknown>).accessLink;
-
-    if (typeof value !== 'object' || value === null) {
-        return null;
-    }
-
-    const { url, expiresAt } = value as Record<string, unknown>;
-
-    return typeof url === 'string' && typeof expiresAt === 'string'
-        ? { url, expiresAt }
-        : null;
-}
 
 function names(wedding: PlatformWeddingDetailData): string {
     const list = [wedding.partnerOne, wedding.partnerTwo].filter(
@@ -103,8 +84,25 @@ export default function Wedding({
 }: {
     wedding: PlatformWeddingDetailData;
 }) {
-    const { flash } = usePage();
-    const link = readAccessLink(flash);
+    const http = useHttp({});
+    // Le lien n'existe que dans la réponse JSON du POST, gardé en état local : il disparaît au rechargement (S1).
+    const [link, setLink] = useState<AccessLink | null>(null);
+    const [failed, setFailed] = useState(false);
+
+    const generate = async () => {
+        setFailed(false);
+
+        try {
+            const issued = (await http.post(
+                `/weddings/${wedding.slug}/access-link`,
+            )) as AccessLink;
+
+            setLink({ url: issued.url, expiresAt: issued.expiresAt });
+        } catch {
+            setLink(null);
+            setFailed(true);
+        }
+    };
 
     return (
         <>
@@ -150,24 +148,26 @@ export default function Wedding({
                 <p className="mt-2 text-sm text-muted-foreground">
                     {t('admin.wedding.link.intro')}
                 </p>
-                <Form
-                    action={`/weddings/${wedding.slug}/access-link`}
-                    method="post"
-                    className="mt-4"
+                <button
+                    type="button"
+                    onClick={() => void generate()}
+                    disabled={http.processing}
+                    data-test="admin-access-link-generate"
+                    className="mt-4 inline-flex min-h-11 items-center rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground disabled:opacity-60"
                 >
-                    {({ processing }) => (
-                        <button
-                            type="submit"
-                            disabled={processing}
-                            data-test="admin-access-link-generate"
-                            className="inline-flex min-h-11 items-center rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground disabled:opacity-60"
-                        >
-                            {processing
-                                ? t('admin.wedding.link.processing')
-                                : t('admin.wedding.link.generate')}
-                        </button>
-                    )}
-                </Form>
+                    {http.processing
+                        ? t('admin.wedding.link.processing')
+                        : t('admin.wedding.link.generate')}
+                </button>
+                {failed && (
+                    <p
+                        role="alert"
+                        data-test="admin-access-link-failed"
+                        className="mt-3 text-sm text-destructive"
+                    >
+                        {t('admin.wedding.link.failed')}
+                    </p>
+                )}
                 {link && <CopyableLink link={link} />}
             </section>
         </>

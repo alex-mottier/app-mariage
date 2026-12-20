@@ -58,6 +58,7 @@ export const admin = {
     'admin.wedding.link.label': 'Lien des mariés',
     'admin.wedding.link.copy': 'Copier le lien',
     'admin.wedding.link.copied': 'Lien copié.',
+    'admin.wedding.link.failed': 'Le lien n’a pas pu être généré. Réessayez.',
     'admin.wedding.link.expires': 'Valable jusqu’au {date}.',
     'admin.weddingForm.head': 'Nouveau mariage',
     'admin.weddingForm.title': 'Nouveau mariage',

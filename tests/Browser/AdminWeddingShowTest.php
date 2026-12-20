@@ -43,6 +43,6 @@ it('opens the wedding from the list and shows the couple link once', function (i
     expect($page->script('() => document.documentElement.scrollWidth <= window.innerWidth'))->toBeTrue()
         ->and($page->script('() => document.querySelector("[data-test=admin-access-link-url]").value'))->toContain('/invitation/');
 
-    // Rechargement : le lien a disparu.
+    // Rechargement : le lien a disparu (état local).
     $page->navigate('/weddings/lea-et-marc')->assertDontSee('Copiez ce lien maintenant')->assertMissing('[data-test=admin-access-link-url]');
 })->with([1280, 375]);
