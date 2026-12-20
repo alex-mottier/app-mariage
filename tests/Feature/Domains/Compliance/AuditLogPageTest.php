@@ -72,7 +72,7 @@ it('exposes exactly the whitelisted keys, never an account id, an e-mail or the 
         return $person;
     });
 
-    $entries = $this->ab->inA(fn () => array_map(fn ($entry) => $entry->toArray(), app(ListAuditLog::class)($this->couple)));
+    $entries = $this->ab->inA(fn () => array_map(fn ($entry) => $entry->toArray(), app(ListAuditLog::class)($this->couple)->entries));
 
     expect(array_keys($entries[0]))->toBe(['id', 'action', 'actorName', 'byPlatformAdmin', 'subjectType', 'subjectName', 'personName', 'permission', 'rule', 'count', 'allowed', 'createdAt']);
 

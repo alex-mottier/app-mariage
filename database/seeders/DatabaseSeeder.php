@@ -21,6 +21,7 @@ use App\Domains\Compliance\Public\AuditAction;
 use App\Domains\Compliance\Public\PlatformAuditAction;
 use App\Domains\Compliance\Public\Queries\CountPlatformAuditEvents;
 use App\Domains\Compliance\Public\Queries\ListAuditEvents;
+use App\Domains\Compliance\Public\Queries\ListAuditLog;
 use App\Domains\Core\Internal\Household;
 use App\Domains\Core\Internal\Person;
 use App\Domains\Core\Internal\Wedding;
@@ -124,6 +125,7 @@ class DatabaseSeeder extends Seeder
         $this->platformAdmin();
         $this->platformAuditSample();
         $this->auditLogSample($demo, $user);
+        $this->auditLogBurst($demo, $user);
     }
 
     /**
@@ -488,6 +490,28 @@ class DatabaseSeeder extends Seeder
             $revealed = collect(app(ListAuditEvents::class)($user, ListAuditEvents::MAX))->contains(fn ($event): bool => $event->action === AuditAction::InvitationLinkRevealed);
 
             if ($household instanceof Household && ! $revealed) {
+                app(CopyInvitationLink::class)($user, $household->id);
+            }
+        });
+    }
+
+    /**
+     * Une rafale d'affichages du lien d'invitation (tâche 55c3), par l'Action publique : le journal du mariage `demo` dépasse
+     * deux pages (`ListAuditLog::LIMIT`, 3 pages en démo) et la pagination y est visible, l'octroi de droit du début ne tenant plus sur la
+     * première page. Idempotent : on complète seulement jusqu'à `ListAuditLog::LIMIT * 2 + 5` lignes.
+     */
+    private function auditLogBurst(Wedding $wedding, User $user): void
+    {
+        app(WeddingContext::class)->run($wedding, function () use ($user): void {
+            $household = Household::query()->where('name', 'Famille Rochat')->first();
+
+            if (! $household instanceof Household) {
+                return;
+            }
+
+            $missing = ListAuditLog::LIMIT * 2 + 5 - count(app(ListAuditEvents::class)($user, ListAuditEvents::MAX));
+
+            for ($i = 0; $i < $missing; $i++) {
                 app(CopyInvitationLink::class)($user, $household->id);
             }
         });

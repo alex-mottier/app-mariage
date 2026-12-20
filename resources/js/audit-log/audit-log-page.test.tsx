@@ -31,8 +31,23 @@ const entry = (overrides: Partial<Entry>): Entry => ({
     ...overrides,
 });
 
-function open(entries: Entry[]) {
-    setPage('/w/lea-marc/audit-log', [lea], { entries });
+function open(
+    entries: Entry[],
+    paging: Partial<{
+        previousCursor: string;
+        nextCursor: string;
+        page: number;
+        pageCount: number;
+    }> = {},
+) {
+    setPage('/w/lea-marc/audit-log', [lea], {
+        previousCursor: null,
+        nextCursor: null,
+        page: 1,
+        pageCount: 1,
+        ...paging,
+        entries,
+    });
     mount(<WeddingAuditLog />);
 }
 
@@ -150,5 +165,57 @@ describe('audit log page', () => {
         expect(document.body.textContent).toContain(
             'Aucune action sensible n’a encore été enregistrée.',
         );
+    });
+
+    it('shows no pagination when the whole log fits in one page', () => {
+        open([entry({})]);
+
+        expect(document.querySelector('nav')).toBeNull();
+    });
+
+    it('links to the neighbouring pages by cursor, in the URL, with the page indication', () => {
+        open([entry({})], {
+            previousCursor: 'prev 1',
+            nextCursor: 'next/1',
+            page: 2,
+            pageCount: 3,
+        });
+
+        const links = [...document.querySelectorAll('nav a')].map((a) => [
+            a.textContent,
+            a.getAttribute('href'),
+        ]);
+
+        expect(links).toEqual([
+            ['Précédent', '/w/lea-marc/audit-log?cursor=prev%201'],
+            ['Suivant', '/w/lea-marc/audit-log?cursor=next%2F1'],
+        ]);
+        expect(document.querySelector('nav')?.textContent).toContain(
+            'Page 2 sur 3',
+        );
+        expect(document.body.textContent).not.toContain('Voir plus');
+    });
+
+    it('disables "Précédent" on the first page, without a link', () => {
+        open([entry({})], { nextCursor: 'next-1', page: 1, pageCount: 2 });
+
+        const buttons = [
+            ...document.querySelectorAll<HTMLButtonElement>('nav button'),
+        ];
+
+        expect(buttons.map((b) => [b.textContent, b.disabled])).toEqual([
+            ['Précédent', true],
+        ]);
+        expect(document.querySelectorAll('nav a')).toHaveLength(1);
+    });
+
+    it('disables "Suivant" on the last page', () => {
+        open([entry({})], { previousCursor: 'prev-1', page: 2, pageCount: 2 });
+
+        expect(
+            [...document.querySelectorAll<HTMLButtonElement>('nav button')].map(
+                (b) => [b.textContent, b.disabled],
+            ),
+        ).toEqual([['Suivant', true]]);
     });
 });

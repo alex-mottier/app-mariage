@@ -24,5 +24,7 @@ final class AuditEventData extends Data
         public readonly ?string $subjectId,
         public readonly array $meta,
         public readonly string $createdAt,
+        public readonly string $cursor,
+        public readonly string $beforeCursor,
     ) {}
 }
