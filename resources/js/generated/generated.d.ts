@@ -106,6 +106,13 @@ readonly nextCursor: string | null,
 readonly page: number,
 readonly pageCount: number,
 };
+export type ConsentTextData = {
+id: string,
+purpose: string,
+version: number,
+body: string,
+publishedAt: string,
+};
 export type RetentionAnchor = 'wedding_date' | 'created_at' | 'deleted_at';
 export type RetentionRuleData = {
 readonly key: string,
@@ -385,9 +392,19 @@ props: Record<string, any>,
 data: Record<string, any> | null,
 columns: App.Http.Data.GuestBlockData[][] | null,
 };
+export type GuestConsentTextData = {
+purpose: string,
+version: number,
+body: string,
+publishedOn: string,
+};
 export type GuestHomeRoutesData = {
 forget: string,
 rsvp: string,
+};
+export type GuestPrivacyData = {
+consents: App.Http.Data.GuestConsentTextData[],
+home: string,
 };
 export type GuestRsvpRoutesData = {
 submit: string,

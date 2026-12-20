@@ -17,6 +17,7 @@ use App\Domains\Access\Public\Permission;
 use App\Domains\Access\Public\Queries\CountPendingAccessLinks;
 use App\Domains\Access\Public\Queries\ListGroupMemberships;
 use App\Domains\Compliance\Public\Actions\RecordPlatformAuditEvent;
+use App\Domains\Compliance\Public\Actions\SyncConsentTexts;
 use App\Domains\Compliance\Public\AuditAction;
 use App\Domains\Compliance\Public\PlatformAuditAction;
 use App\Domains\Compliance\Public\Queries\CountPlatformAuditEvents;
@@ -127,6 +128,15 @@ class DatabaseSeeder extends Seeder
         $this->platformAuditSample();
         $this->auditLogSample($demo, $user);
         $this->auditLogBurst($demo, $user);
+        $this->consentTexts();
+    }
+
+    /**
+     * Textes de consentement provisoires (44b) : publiés via l'Action, une nouvelle version seulement si le texte a changé. Idempotent.
+     */
+    private function consentTexts(): void
+    {
+        app(SyncConsentTexts::class)();
     }
 
     /**
