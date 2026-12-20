@@ -74,9 +74,13 @@ export default function Weddings({
                             data-test="admin-wedding"
                             className="flex flex-col gap-1 px-4 py-3 sm:flex-row sm:items-baseline sm:justify-between"
                         >
-                            <span className="min-w-0 truncate font-medium">
+                            <Link
+                                href={`/weddings/${wedding.slug}`}
+                                data-test="admin-wedding-open"
+                                className="min-w-0 truncate font-medium underline-offset-4 hover:underline"
+                            >
                                 {names(wedding)}
-                            </span>
+                            </Link>
                             <span className="text-sm text-muted-foreground tabular-nums">
                                 {date(wedding)}
                             </span>
