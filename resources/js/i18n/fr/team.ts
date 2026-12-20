@@ -43,6 +43,4 @@ export const team = {
     'team.pending.more':
         '{count} autres liens ne sont pas affichés : seuls les plus récents le sont.',
     'team.error.title': 'Retrait impossible',
-    'team.error.lastCouple':
-        'Le dernier compte des mariés ne peut pas être retiré de l’équipe : il faut toujours un compte pour les mariés.',
 } as const;

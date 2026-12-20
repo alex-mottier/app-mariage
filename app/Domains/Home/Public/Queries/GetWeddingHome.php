@@ -12,7 +12,8 @@ use App\Support\Tenancy\WeddingContext;
 /**
  * Query : l'Accueil du mariage du contexte (fail-closed sans contexte). Les prochaines actions ne viennent que de
  * faits déjà en base : prénoms manquants, date « à définir », mariage porté par un seul compte. Aucune horloge ici :
- * « le mariage a eu lieu » se juge côté interface, avec l'heure de la personne.
+ * « le mariage a eu lieu » se juge côté interface, avec l'heure de la personne. L'invitation d'un co-organisateur n'est
+ * proposée qu'à qui détient `team.manage` (m36) : l'appelant (contrôleur) passe le droit, la Query ne connaît pas l'utilisateur.
  */
 final readonly class GetWeddingHome
 {
@@ -21,7 +22,7 @@ final readonly class GetWeddingHome
         private CountWeddingMembers $countMembers,
     ) {}
 
-    public function __invoke(): WeddingHomeData
+    public function __invoke(bool $canManageTeam): WeddingHomeData
     {
         $wedding = $this->context->wedding();
         $partnerOne = $this->filled($wedding->partner_one);
@@ -37,7 +38,7 @@ final readonly class GetWeddingHome
             $actions[] = NextActionKey::WeddingDate;
         }
 
-        if (($this->countMembers)() === 1) {
+        if ($canManageTeam && ($this->countMembers)() === 1) {
             $actions[] = NextActionKey::InviteCoOrganizer;
         }
 

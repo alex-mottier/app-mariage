@@ -115,7 +115,7 @@ describe('removable (m200)', function (): void {
             ->and($removable[$this->coOrganizerMembership->id])->toBeTrue();
     });
 
-    it('agrees with RemoveMember: a row marked not removable is refused with 403 and kept, a removable one is removed', function (): void {
+    it('agrees with RemoveMember: a row marked not removable is refused (403 or form error) and kept, a removable one is removed', function (): void {
         $manager = User::factory()->create();
         $secondCouple = User::factory()->create();
         $this->ab->inA(function () use ($manager, $secondCouple): void {
@@ -145,7 +145,9 @@ describe('removable (m200)', function (): void {
                 }
 
                 $refused++;
-                $this->actingAs($viewer)->delete($url)->assertForbidden();
+                // own_rights and not_held come back as a form error (m242), couple_only stays a 403.
+                $response = $this->actingAs($viewer)->from(teamUrl('alpha'))->delete($url);
+                $response->status() === 403 ? $response->assertForbidden() : $response->assertRedirect(teamUrl('alpha'))->assertSessionHasErrors('membership');
                 expect($this->ab->inA(fn () => Membership::query()->whereKey($member['membershipId'])->exists()))->toBeTrue();
             }
         }
@@ -184,6 +186,30 @@ describe('removal', function (): void {
             ->assertSessionHasErrors(['membership' => __('team.last_couple')]);
 
         expect($this->ab->inA(fn () => Membership::query()->whereKey($this->coupleMembership->id)->exists()))->toBeTrue();
+    });
+
+    it('refuses as a form error, not a 403, a removal whose rights changed since the page (not_held, own_rights, m242)', function (): void {
+        $manager = User::factory()->create();
+        [$managerMembership, $richer] = $this->ab->inA(function () use ($manager): array {
+            $person = Person::factory()->create();
+            $mine = Membership::factory()->coOrganizer()->create(['user_id' => $manager->id, 'person_id' => $person->id]);
+            Grant::factory()->forPerson($person)->permission(Permission::TeamManage)->create();
+
+            // Holds a right the manager does not hold (not_held).
+            $otherPerson = Person::factory()->create();
+            $other = Membership::factory()->coOrganizer()->create(['user_id' => User::factory()->create()->id, 'person_id' => $otherPerson->id]);
+            Grant::factory()->forPerson($otherPerson)->permission(Permission::WeddingExport)->create();
+
+            return [$mine, $other];
+        });
+
+        foreach ([$managerMembership, $richer] as $target) {
+            $this->actingAs($manager)->from(teamUrl('alpha'))->delete(teamUrl('alpha', '/'.$target->id))
+                ->assertRedirect(teamUrl('alpha'))
+                ->assertSessionHasErrors(['membership' => __('team.removal_refused')]);
+
+            expect($this->ab->inA(fn () => Membership::query()->whereKey($target->id)->exists()))->toBeTrue();
+        }
     });
 
     it('answers 403 to a co-organizer holding every permission who removes a spouse, and marks the row not removable (55b3)', function (): void {

@@ -32,7 +32,7 @@ it('lists the next actions in order when names, date and a second member are mis
     $ab = TenantAB::fresh();
     $ab->seed(fn (string $label) => Membership::factory()->create());
 
-    $home = $ab->inA(fn () => app(GetWeddingHome::class)());
+    $home = $ab->inA(fn () => app(GetWeddingHome::class)(true));
 
     expect($home->nextActions)->toBe([NextActionKey::PartnerNames, NextActionKey::WeddingDate, NextActionKey::InviteCoOrganizer])
         ->and($home->partnerOne)->toBeNull()
@@ -47,7 +47,7 @@ it('proposes nothing once names, date and a co-organizer exist', function (): vo
         Membership::factory()->coOrganizer()->create();
     });
 
-    $home = $ab->inA(fn () => app(GetWeddingHome::class)());
+    $home = $ab->inA(fn () => app(GetWeddingHome::class)(true));
 
     expect($home->nextActions)->toBe([])
         ->and($home->partnerOne)->toBe('Léa')
@@ -62,7 +62,7 @@ it('treats a blank name as missing and ignores a single filled name', function (
         $ab->a->forceFill(['partner_one' => '  ', 'partner_two' => 'Marc', 'wedding_date' => '2027-06-13'])->save();
     });
 
-    $home = $ab->inA(fn () => app(GetWeddingHome::class)());
+    $home = $ab->inA(fn () => app(GetWeddingHome::class)(true));
 
     expect($home->partnerOne)->toBeNull()
         ->and($home->nextActions)->toBe([NextActionKey::PartnerNames]);
@@ -73,7 +73,7 @@ it('starts the timeline on the day the wedding was created', function (): void {
     $ab = TenantAB::fresh();
     $ab->seed(fn (string $label) => Membership::factory()->create());
 
-    expect($ab->inA(fn () => app(GetWeddingHome::class)())->createdOn)->toBe('2026-12-04');
+    expect($ab->inA(fn () => app(GetWeddingHome::class)(true))->createdOn)->toBe('2026-12-04');
 
     Carbon::setTestNow();
 });
@@ -84,12 +84,12 @@ it('exposes the venue when there is one, and null when it is blank', function ()
     $ab->inA(fn () => $ab->a->forceFill(['venue' => ' Cully, Lavaux '])->save());
     $ab->inB(fn () => $ab->b->forceFill(['venue' => '   '])->save());
 
-    expect($ab->inA(fn () => app(GetWeddingHome::class)())->venue)->toBe('Cully, Lavaux')
-        ->and($ab->inB(fn () => app(GetWeddingHome::class)())->venue)->toBeNull();
+    expect($ab->inA(fn () => app(GetWeddingHome::class)(true))->venue)->toBe('Cully, Lavaux')
+        ->and($ab->inB(fn () => app(GetWeddingHome::class)(true))->venue)->toBeNull();
 });
 
 it('refuses to read the home without a wedding context', function (): void {
-    app(GetWeddingHome::class)();
+    app(GetWeddingHome::class)(true);
 })->throws(MissingWeddingContext::class);
 
 it('serves the home of the wedding of the member only, never cached (A/B)', function (): void {
@@ -120,4 +120,22 @@ it('redirects a visitor and hides the home from an account without membership', 
 
     $this->get(weddingHomeUrl('alpha'))->assertRedirect();
     $this->actingAs($stranger)->get(weddingHomeUrl('alpha'))->assertNotFound();
+});
+
+it('hides the invite-a-co-organizer action from a member without team.manage (m36)', function (): void {
+    $ab = TenantAB::fresh();
+    $ab->seed(fn (string $label) => Membership::factory()->create());
+    $ab->inA(fn () => $ab->a->forceFill(['partner_one' => 'Léa', 'partner_two' => 'Marc', 'wedding_date' => '2027-06-13'])->save());
+
+    expect($ab->inA(fn () => app(GetWeddingHome::class)(false)->nextActions))->toBe([])
+        ->and($ab->inA(fn () => app(GetWeddingHome::class)(true)->nextActions))->toBe([NextActionKey::InviteCoOrganizer]);
+
+    $couple = $ab->inA(fn () => Membership::query()->firstOrFail()->user);
+    $coOrganizer = User::factory()->create();
+    $ab->inA(fn () => Membership::factory()->coOrganizer()->create(['user_id' => $coOrganizer->id]));
+    $ab->inA(fn () => Membership::query()->where('user_id', $couple->id)->delete());
+
+    // One member left, a co-organizer without team.manage: the action would apply by count, the right hides it.
+    $this->actingAs($coOrganizer)->get(weddingHomeUrl('alpha'))->assertOk();
+    expect(homeProps('alpha')['props']['home']['nextActions'])->not->toContain('inviteCoOrganizer');
 });

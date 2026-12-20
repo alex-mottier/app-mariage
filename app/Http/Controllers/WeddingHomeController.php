@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Controllers;
 
 use App\Domains\Home\Public\Queries\GetWeddingHome;
+use Illuminate\Support\Facades\Gate;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -16,6 +17,6 @@ final class WeddingHomeController extends Controller
 {
     public function __invoke(GetWeddingHome $home): Response
     {
-        return Inertia::render('wedding/home', ['home' => $home()]);
+        return Inertia::render('wedding/home', ['home' => $home(Gate::allows('team.manage'))]);
     }
 }

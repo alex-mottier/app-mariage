@@ -134,12 +134,26 @@ describe('team page', () => {
     });
 
     it('shows the form error when the server refuses the last couple', () => {
-        open([member({})], { membership: 'refused' });
+        open([member({})], {
+            membership:
+                'Le dernier compte des mariés ne peut pas être retiré de l’équipe.',
+        });
         mount(<WeddingTeam />);
 
         expect(byRole('alert')[0].textContent).toContain(
             'Le dernier compte des mariés ne peut pas être retiré',
         );
+    });
+
+    it('shows the server message when the removal is refused for rights', () => {
+        open([member({})], {
+            membership:
+                'Retrait refusé : vos droits ne permettent pas de retirer ce membre.',
+        });
+        mount(<WeddingTeam />);
+
+        expect(byRole('alert')[0].textContent).toContain('Retrait refusé');
+        expect(byRole('alert')[0].textContent).not.toContain('dernier compte');
     });
 
     describe('invitations', () => {

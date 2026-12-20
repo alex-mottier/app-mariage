@@ -11,6 +11,7 @@ use App\Domains\Access\Public\Actions\AcceptAccessLink;
 use App\Domains\Access\Public\Actions\InviteCoOrganizer;
 use App\Domains\Access\Public\Actions\RecordExpiredAccessLinks;
 use App\Domains\Access\Public\Actions\RemoveMember;
+use App\Domains\Access\Public\Actions\RevokeAccessLinksForPeople;
 use App\Domains\Access\Public\Exceptions\AccessLinkRefused;
 use App\Domains\Access\Public\MembershipPreset;
 use App\Domains\Access\Public\Permission;
@@ -157,6 +158,36 @@ describe('person link (m191)', function (): void {
             ->and(AccountInvitation::query()->findOrFail($other->id)->state())->toBe(AccountInvitationState::Pending)
             ->and(fn () => app(AcceptAccessLink::class)($this->newcomer, $issued->token))->toThrow(AccessLinkRefused::class)
             ->and(Membership::query()->where('user_id', $this->newcomer->id)->exists())->toBeFalse();
+    });
+
+    it('audits an automatic revocation with its own action, once per link, and not the replaced-by-new one', function (): void {
+        $person = $this->ab->inA(fn () => Person::factory()->create());
+        $this->ab->actAsA();
+        $issued = app(InviteCoOrganizer::class)($this->manager, MembershipPreset::CoOrganizerWithBudget, $this->day, $person->id);
+        app(InviteCoOrganizer::class)($this->manager, MembershipPreset::CoOrganizer, $this->day);
+
+        app(DeleteHousehold::class)($this->manager, $person->household_id);
+        app(RevokeAccessLinksForPeople::class)([$person->id]);
+
+        $event = AuditEvent::query()->where('action', AuditAction::AccessLinkAutoRevoked)->sole();
+
+        expect($event->subject_id)->toBe($issued->id)
+            ->and($event->actor_user_id)->toBeNull()
+            ->and($event->meta)->toBe(['preset' => 'co_organizer_budget'])
+            ->and(AuditEvent::query()->where('action', AuditAction::AccessLinkRevoked)->count())->toBe(0)
+            ->and(json_encode($event->getAttributes()))->not->toContain($issued->token);
+    });
+
+    it('does not revoke nor audit an already expired link when its person is deleted', function (): void {
+        $person = $this->ab->inA(fn () => Person::factory()->create());
+        $this->ab->actAsA();
+        $issued = app(InviteCoOrganizer::class)($this->manager, MembershipPreset::CoOrganizer, $this->day, $person->id);
+        AccountInvitation::query()->whereKey($issued->id)->update(['expires_at' => now()->subDay()]);
+
+        app(DeleteHousehold::class)($this->manager, $person->household_id);
+
+        expect(AccountInvitation::query()->findOrFail($issued->id)->state())->toBe(AccountInvitationState::Expired)
+            ->and(AuditEvent::query()->where('action', AuditAction::AccessLinkAutoRevoked)->count())->toBe(0);
     });
 
     it('rejects in the database a person of another wedding (composite key, ADR 007)', function (): void {

@@ -11,7 +11,7 @@ use Tests\Support\Tenancy\TenantAB;
 
 /*
  * Tâche 55b2c : l'écran Équipe dans un vrai navigateur, à 375 px et 1280 px : la liste, la confirmation de retrait, le retrait,
- * et le refus « dernier marié » quand l'équipe a changé entre l'affichage et le clic. Lancé par `composer test:browser`.
+ * et le refus de retrait quand les droits de la cible ont changé entre l’affichage et le clic. Lancé par `composer test:browser`.
  */
 
 beforeEach(function (): void {
@@ -52,33 +52,33 @@ it('lists the team, asks for confirmation and removes a member without sideways 
     expect($this->ab->inA(fn () => Membership::query()->where('user_id', $this->witness->id)->exists()))->toBeFalse();
 })->with([[1280, 900], [375, 812]]);
 
-it('shows the last-couple refusal when the other couple left after the page was loaded', function (int $width, int $height): void {
+it('shows the refused-removal message when the target gained a right after the page was loaded', function (int $width, int $height): void {
     $manager = User::factory()->create(['name' => 'Gestionnaire Démo', 'email' => 'gestion@example.test']);
-    $this->ab->inA(function () use ($manager): void {
+    $witnessPerson = Person::factory()->create();
+    $this->ab->inA(function () use ($manager, $witnessPerson): void {
         $person = Person::factory()->create();
         Membership::factory()->coOrganizer()->create(['user_id' => $manager->id, 'person_id' => $person->id]);
-        // Only an account that holds every right (through grants) can remove a couple account, and so reach the last-couple refusal.
-        foreach (Permission::cases() as $permission) {
-            Grant::factory()->forPerson($person)->permission($permission)->create();
-        }
+        Grant::factory()->forPerson($person)->permission(Permission::TeamManage)->create();
+        Membership::query()->where('user_id', $this->witness->id)->update(['person_id' => $witnessPerson->id]);
     });
     $this->actingAs($manager);
 
     $page = visit('/w/alpha/team')->on()->desktop()->resize($width, $height);
 
-    $page->assertSee('Marc Dupont')->assertSee('Léa Morel');
+    $page->assertSee('Chris Témoin');
 
-    // The other couple account leaves after the page was loaded: Léa is now the last one.
-    $this->ab->inA(fn () => Membership::query()->whereKey($this->partnerMembership->id)->delete());
+    // The witness gains a right the manager does not hold after the page was loaded: the removal is refused (not_held, m242).
+    $this->ab->inA(fn () => Grant::factory()->forPerson($witnessPerson)->permission(Permission::WeddingExport)->create());
 
-    $page->click('[aria-label="Retirer Léa Morel de l’équipe"]')
+    $page->click('[aria-label="Retirer Chris Témoin de l’équipe"]')
         ->click('Retirer de l’équipe')
         ->assertSee('Retrait impossible')
-        ->assertSee('Le dernier compte des mariés')
+        ->assertSee('Retrait refusé')
         ->assertNoJavaScriptErrors()
-        ->screenshot(true, 'team-erreur-dernier-marie-'.$width);
+        ->screenshot(false, 'team-retrait-refuse-'.$width);
 
-    expect($page->script('() => document.documentElement.scrollWidth <= window.innerWidth'))->toBeTrue();
+    expect($page->script('() => document.documentElement.scrollWidth <= window.innerWidth'))->toBeTrue()
+        ->and($this->ab->inA(fn () => Membership::query()->where('user_id', $this->witness->id)->exists()))->toBeTrue();
 })->with([[1280, 900], [375, 812]]);
 
 it('shows the team menu entry with a group icon, in the sidebar and in the phone sheet', function (int $width, int $height): void {
