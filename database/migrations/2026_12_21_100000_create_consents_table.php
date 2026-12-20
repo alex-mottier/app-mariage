@@ -31,9 +31,10 @@ return new class extends Migration
             $table->foreign(['wedding_id', 'person_id'])->references(['wedding_id', 'id'])->on('people')->cascadeOnDelete();
         });
 
+        // `CREATE OR REPLACE` : `migrate:fresh` supprime les tables (et leurs déclencheurs) mais pas les fonctions.
         if (Schema::getConnection()->getDriverName() === 'pgsql') {
             DB::unprepared(<<<'SQL'
-                CREATE FUNCTION consent_texts_immutable() RETURNS trigger LANGUAGE plpgsql AS $$
+                CREATE OR REPLACE FUNCTION consent_texts_immutable() RETURNS trigger LANGUAGE plpgsql AS $$
                 BEGIN
                     RAISE EXCEPTION 'consent_texts_immutable: a published consent text is never modified or deleted';
                 END $$;
@@ -41,7 +42,7 @@ return new class extends Migration
                 CREATE TRIGGER consent_texts_immutable BEFORE UPDATE OR DELETE ON consent_texts
                     FOR EACH ROW EXECUTE FUNCTION consent_texts_immutable();
 
-                CREATE FUNCTION consents_guard() RETURNS trigger LANGUAGE plpgsql AS $$
+                CREATE OR REPLACE FUNCTION consents_guard() RETURNS trigger LANGUAGE plpgsql AS $$
                 BEGIN
                     IF TG_OP = 'UPDATE' THEN
                         RAISE EXCEPTION 'consents_immutable: a consent is never modified';
