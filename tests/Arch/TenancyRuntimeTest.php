@@ -103,6 +103,7 @@ it('makes every queued class of a domain a wedding job, and allows no queued lis
 const DIRECT_ACCESS_ALLOWLIST = [
     'app/Support/Tenancy/WeddingCache.php',
     'app/Support/Tenancy/WeddingFiles.php',
+    'app/Providers/AccessLinkRateLimitServiceProvider.php',
     'app/Providers/AdminLoginRateLimitServiceProvider.php',
     'app/Http/Controllers/Admin/AdminTotpController.php',
     'app/Providers/FortifyServiceProvider.php',

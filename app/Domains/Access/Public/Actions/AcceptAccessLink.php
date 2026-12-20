@@ -30,6 +30,8 @@ use Illuminate\Support\Facades\Date;
  * pour son destinataire. Le jeton n'est jamais journalisé. La limite de
  * débit, la session et la route sont à la charge de l'appelant (22c3, 55c).
  *
+ * Renvoie le mariage rejoint (pour y arriver) ; le jeton ne sert qu'à le désigner.
+ *
  * @throws AccessLinkRefused
  */
 final readonly class AcceptAccessLink
@@ -41,7 +43,7 @@ final readonly class AcceptAccessLink
         private Atomically $atomically,
     ) {}
 
-    public function __invoke(User $user, string $token, ?string $weddingId = null): void
+    public function __invoke(User $user, string $token, ?string $weddingId = null): Wedding
     {
         if (! InvitationToken::hasValidShape($token)) {
             throw AccessLinkRefused::unusable();
@@ -84,5 +86,7 @@ final readonly class AcceptAccessLink
                 ($this->audit)(AuditAction::AccessLinkAccepted, $user, $invitation, ['preset' => $invitation->preset]);
             });
         });
+
+        return $wedding;
     }
 }

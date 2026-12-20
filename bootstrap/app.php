@@ -6,6 +6,7 @@ use App\Http\Middleware\EnsureHostConfiguration;
 use App\Http\Middleware\EnsureLocalEnvironment;
 use App\Http\Middleware\HandleAppearance;
 use App\Http\Middleware\HandleInertiaRequests;
+use App\Http\Middleware\NoIndex;
 use App\Http\Middleware\NoReferrer;
 use App\Http\Middleware\NoStoreResponses;
 use App\Http\Middleware\RecordWeddingOpened;
@@ -72,6 +73,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'wedding.guest' => ResolveGuestWedding::class,
             'guest.household' => ResolveGuestHousehold::class,
             'no.referrer' => NoReferrer::class,
+            'noindex' => NoIndex::class,
             'local' => EnsureLocalEnvironment::class,
         ]);
         // Garde d'environnement avant l'authentification : une route de développement répond 404, jamais une redirection.
