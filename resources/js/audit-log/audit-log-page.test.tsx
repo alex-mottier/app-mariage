@@ -3,19 +3,13 @@ import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
 import WeddingAuditLog from '@/pages/wedding/audit-log';
 import { lea, mount, setPage, unmount } from '@/shell/test-support';
 
-const { reload } = vi.hoisted(() => ({ reload: vi.fn() }));
-
 vi.mock('@inertiajs/react', async () => {
     const support = await import('@/shell/test-support');
 
-    return {
-        ...support.inertiaMock,
-        router: { ...support.inertiaMock.router, reload },
-    };
+    return support.inertiaMock;
 });
 
 afterEach(async () => {
-    reload.mockReset();
     await unmount();
 });
 
@@ -37,8 +31,11 @@ const entry = (overrides: Partial<Entry>): Entry => ({
     ...overrides,
 });
 
-function open(entries: Entry[], nextCursor: string | null = null) {
-    setPage('/w/lea-marc/audit-log', [lea], { entries, nextCursor });
+function open(
+    entries: Entry[],
+    paging: Partial<{ previousCursor: string; nextCursor: string; page: number; pageCount: number }> = {},
+) {
+    setPage('/w/lea-marc/audit-log', [lea], { previousCursor: null, nextCursor: null, page: 1, pageCount: 1, ...paging, entries });
     mount(<WeddingAuditLog />);
 }
 
@@ -158,25 +155,38 @@ describe('audit log page', () => {
         );
     });
 
-    it('shows no "Voir plus" button at the end of the list', () => {
+    it('shows no pagination when the whole log fits in one page', () => {
         open([entry({})]);
 
+        expect(document.querySelector('nav')).toBeNull();
+    });
+
+    it('links to the neighbouring pages by cursor, in the URL, with the page indication', () => {
+        open([entry({})], { previousCursor: 'prev 1', nextCursor: 'next/1', page: 2, pageCount: 3 });
+
+        const links = [...document.querySelectorAll('nav a')].map((a) => [a.textContent, a.getAttribute('href')]);
+
+        expect(links).toEqual([
+            ['Précédent', '/w/lea-marc/audit-log?cursor=prev%201'],
+            ['Suivant', '/w/lea-marc/audit-log?cursor=next%2F1'],
+        ]);
+        expect(document.querySelector('nav')?.textContent).toContain('Page 2 sur 3');
         expect(document.body.textContent).not.toContain('Voir plus');
     });
 
-    it('asks the server for the next page with the cursor, keeping the URL', () => {
-        open([entry({})], 'cursor-1');
+    it('disables "Précédent" on the first page, without a link', () => {
+        open([entry({})], { nextCursor: 'next-1', page: 1, pageCount: 2 });
 
-        const button = [...document.querySelectorAll('button')].find(
-            (b) => b.textContent === 'Voir plus',
-        );
-        button?.click();
+        const buttons = [...document.querySelectorAll<HTMLButtonElement>('nav button')];
 
-        expect(reload).toHaveBeenCalledTimes(1);
-        expect(reload.mock.calls[0][0]).toMatchObject({
-            data: { cursor: 'cursor-1' },
-            only: ['entries', 'nextCursor'],
-            preserveUrl: true,
-        });
+        expect(buttons.map((b) => [b.textContent, b.disabled])).toEqual([['Précédent', true]]);
+        expect(document.querySelectorAll('nav a')).toHaveLength(1);
+
+    });
+
+    it('disables "Suivant" on the last page', () => {
+        open([entry({})], { previousCursor: 'prev-1', page: 2, pageCount: 2 });
+
+        expect([...document.querySelectorAll<HTMLButtonElement>('nav button')].map((b) => [b.textContent, b.disabled])).toEqual([['Suivant', true]]);
     });
 });

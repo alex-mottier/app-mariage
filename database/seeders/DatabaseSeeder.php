@@ -497,7 +497,7 @@ class DatabaseSeeder extends Seeder
 
     /**
      * Une rafale d'affichages du lien d'invitation (tâche 55c3), par l'Action publique : le journal du mariage `demo` dépasse
-     * une page (`ListAuditLog::LIMIT`) et le bouton « Voir plus » y est visible, l'octroi de droit du début ne tenant plus sur la
+     * une page (`ListAuditLog::LIMIT`) et la pagination y est visible, l'octroi de droit du début ne tenant plus sur la
      * première page. Idempotent : on complète seulement jusqu'à `ListAuditLog::LIMIT + 10` lignes.
      */
     private function auditLogBurst(Wedding $wedding, User $user): void

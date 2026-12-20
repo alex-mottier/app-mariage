@@ -49,13 +49,13 @@ it('reads the sensitive actions as sentences without sideways scrolling', functi
     expect($page->script('() => document.documentElement.scrollWidth <= window.innerWidth'))->toBeTrue();
 })->with([[1280, 900], [375, 812]]);
 
-it('loads the next page with "Voir plus", keeps the old lines and drops the button at the end (55c3)', function (int $width, int $height): void {
+it('pages through the log with "Suivant" / "Précédent", keeps the page in the URL and the sidebar fixed (55c3)', function (int $width, int $height): void {
     $this->ab->inA(function (): void {
         $this->travel(-1)->hour();
         app(RecordAuditEvent::class)(AuditAction::InvitationLinkRegenerated, $this->couple, null, []);
         $this->travelBack();
 
-        for ($i = 0; $i < 105; $i++) {
+        for ($i = 0; $i < 55; $i++) {
             app(RecordAuditEvent::class)(AuditAction::InvitationLinkRevealed, $this->couple, null, []);
         }
     });
@@ -64,13 +64,25 @@ it('loads the next page with "Voir plus", keeps the old lines and drops the butt
     $page = visit('/w/alpha/audit-log')->on()->desktop()->resize($width, $height);
 
     $page->assertDontSee('a régénéré')
-        ->assertSee('Voir plus')
-        ->screenshot(true, '55c3-voir-plus-avant-'.$width)
-        ->click('Voir plus')
-        ->assertSee('a régénéré')
+        ->assertSee('Page 1 sur 2')
         ->assertDontSee('Voir plus')
+        ->screenshot(false, '55c3-page-1-'.$width)
+        ->click('Suivant')
+        ->assertSee('Page 2 sur 2')
+        ->assertSee('a régénéré')
+        ->assertQueryStringHas('cursor')
         ->assertNoJavaScriptErrors()
-        ->screenshot(true, '55c3-voir-plus-apres-'.$width);
+        ->screenshot(false, '55c3-page-2-'.$width);
 
-    expect($page->script('() => document.querySelectorAll("ul[aria-label] li").length'))->toBe(106);
+    expect($page->script('() => document.querySelectorAll("ul[aria-label] li").length'))->toBe(6);
+
+    $page->click('Précédent')->assertSee('Page 1 sur 2')->assertDontSee('a régénéré');
+
+    expect($page->script('() => document.querySelectorAll("ul[aria-label] li").length'))->toBe(50);
+
+    if ($width >= 768) {
+        $page->click('Suivant')->script('() => window.scrollTo(0, document.body.scrollHeight)');
+
+        expect($page->script('() => document.querySelector("aside[aria-label]")?.getBoundingClientRect().top'))->toBe(0);
+    }
 })->with([[1280, 900], [375, 812]]);

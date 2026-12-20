@@ -6,7 +6,10 @@ export const auditLog = {
         'Les actions sensibles sur votre mariage : droits accordés ou retirés, liens d’invitation, exports. Seuls les mariés voient cette page ; aucune donnée de santé n’y figure.',
     'audit.list.label':
         'Actions récentes, de la plus récente à la plus ancienne',
-    'audit.more': 'Voir plus',
+    'audit.pagination.label': 'Pages du journal',
+    'audit.previous': 'Précédent',
+    'audit.next': 'Suivant',
+    'audit.page': 'Page {page} sur {count}',
     'audit.empty': 'Aucune action sensible n’a encore été enregistrée.',
     'audit.actor.platform': 'L’équipe de la plateforme',
     'audit.actor.unknown': 'Un compte supprimé',
