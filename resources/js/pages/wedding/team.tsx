@@ -1,6 +1,6 @@
 import { Head, usePage } from '@inertiajs/react';
 import { TriangleAlert } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -30,6 +30,14 @@ export default function WeddingTeam() {
     const { url } = usePage();
     const slug = currentWeddingSlug(url) ?? '';
     const [target, setTarget] = useState<MemberData | null>(null);
+    const alertRef = useRef<HTMLDivElement>(null);
+    const refusal = errors?.membership;
+    // The removal keeps the scroll position: on a phone the refusal would stay above the visible part of the page.
+    useEffect(() => {
+        if (refusal !== undefined) {
+            alertRef.current?.scrollIntoView?.({ block: 'start' });
+        }
+    }, [refusal]);
     const coupleCount = team.members.filter((m) => m.role === 'couple').length;
 
     return (
@@ -45,12 +53,14 @@ export default function WeddingTeam() {
                     </p>
                 </header>
                 {errors?.membership !== undefined && (
-                    <Alert variant="destructive" className="mb-4">
+                    <Alert
+                        ref={alertRef}
+                        variant="destructive"
+                        className="mb-4 scroll-mt-4"
+                    >
                         <TriangleAlert aria-hidden="true" />
                         <AlertTitle>{t('team.error.title')}</AlertTitle>
-                        <AlertDescription>
-                            {t('team.error.lastCouple')}
-                        </AlertDescription>
+                        <AlertDescription>{errors.membership}</AlertDescription>
                     </Alert>
                 )}
                 <InviteSection />
