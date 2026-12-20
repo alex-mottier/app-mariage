@@ -15,9 +15,9 @@ use InvalidArgumentException;
  * Journal d'audit du mariage (tâche 55d, S8, S12) : lecture seule, réservée aux mariés. La Query refuse (403) tout autre
  * compte par `AuditEventPolicy::viewAny` ; la route est une exemption « membres seulement » explicite du test d'archi,
  * car aucune permission fine n'ouvre cet écran. La réponse est `no-store, private` (`NoStoreResponses`) et l'historique du
- * navigateur est chiffré (les noms de l'équipe et des invités). Pagination par curseur opaque (55c3, « Voir plus ») : les pages
- * suivantes s'ajoutent côté client (`Inertia::merge`) ; un curseur illisible est refusé (422), et un curseur d'un autre mariage
- * ne désigne qu'une position dans le journal du mariage du contexte, donc n'ouvre rien.
+ * navigateur est chiffré (les noms de l'équipe et des invités). Pagination par curseur opaque (55c3) : 50 lignes par page,
+ * « Précédent » / « Suivant » (le curseur est dans l'URL) ; un curseur illisible est refusé (422), et un curseur d'un autre
+ * mariage ne désigne qu'une position dans le journal du mariage du contexte, donc n'ouvre rien.
  */
 final class AuditLogController extends Controller
 {
@@ -34,8 +34,11 @@ final class AuditLogController extends Controller
         }
 
         return Inertia::render('wedding/audit-log', [
-            'entries' => Inertia::merge($page->entries),
+            'entries' => $page->entries,
+            'previousCursor' => $page->previousCursor,
             'nextCursor' => $page->nextCursor,
+            'page' => $page->page,
+            'pageCount' => $page->pageCount,
         ]);
     }
 }

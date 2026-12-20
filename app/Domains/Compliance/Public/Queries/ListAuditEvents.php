@@ -13,7 +13,8 @@ use Illuminate\Support\Facades\Gate;
 /**
  * Query : les derniers événements du journal d'audit du mariage du contexte, du plus récent au plus ancien. Réservée
  * aux mariés (Policy `viewAny`) : un autre compte reçoit un refus (403), jamais une liste vide. Avec un curseur (55c3), la page
- * qui suit l'événement qu'il désigne, dans l'ordre stable date puis identifiant (sans doublon ni trou).
+ * qui suit l'événement qu'il désigne (curseur « après ») ou qui le précède (curseur « avant », pour la page précédente), dans l'ordre
+ * stable date puis identifiant (sans doublon ni trou). Le résultat est toujours du plus récent au plus ancien.
  */
 final readonly class ListAuditEvents
 {
@@ -34,15 +35,18 @@ final readonly class ListAuditEvents
 
         if ($position !== null) {
             $query->where(static fn ($q) => $q
-                ->where('created_at', '<', $position->createdAt)
-                ->orWhere(static fn ($tie) => $tie->where('created_at', $position->createdAt)->where('id', '<', $position->id)));
+                ->where('created_at', $position->before ? '>' : '<', $position->createdAt)
+                ->orWhere(static fn ($tie) => $tie->where('created_at', $position->createdAt)->where('id', $position->before ? '>' : '<', $position->id)));
         }
 
+        $descending = $position === null || ! $position->before;
+
         $events = $query
-            ->orderByDesc('created_at')
-            ->orderByDesc('id')
+            ->orderBy('created_at', $descending ? 'desc' : 'asc')
+            ->orderBy('id', $descending ? 'desc' : 'asc')
             ->limit(max(1, min($limit, self::MAX)))
             ->get()
+            ->when(! $descending, static fn ($rows) => $rows->reverse())
             ->map(static fn (AuditEvent $event): AuditEventData => new AuditEventData(
                 id: $event->id,
                 action: $event->action,
@@ -53,6 +57,7 @@ final readonly class ListAuditEvents
                 meta: $event->meta,
                 createdAt: $event->created_at->toIso8601String(),
                 cursor: AuditCursor::of($event),
+                beforeCursor: AuditCursor::of($event, before: true),
             ))
             ->all();
 
