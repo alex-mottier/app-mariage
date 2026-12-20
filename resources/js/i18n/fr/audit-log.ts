@@ -58,6 +58,10 @@ export const auditLog = {
     'audit.sentence.plus_one.denied': '{actor} a retiré le +1 pour {subject}.',
     'audit.sentence.member.removed': '{actor} a retiré {subject} de l’équipe.',
     'audit.sentence.wedding.created_by_admin': '{actor} a créé ce mariage.',
+    'audit.sentence.access_link.issued':
+        '{actor} a créé un lien d’accès à ce mariage.',
+    'audit.sentence.access_link.accepted':
+        '{actor} a rejoint ce mariage par un lien d’accès.',
     'audit.permission.guests.view': 'voir les invités',
     'audit.permission.guests.edit': 'modifier les invités',
     'audit.permission.guests.health.view': 'voir les informations de santé',
