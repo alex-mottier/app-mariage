@@ -20,4 +20,14 @@ return [
         'deleted_people' => ['interval' => 'P30D', 'anchor' => 'deleted_at'],
     ],
 
+    /*
+     * Textes de consentement (44b, C2), une entrée par finalité. `SyncConsentTexts` publie une nouvelle version quand le
+     * texte d'ici diffère de la dernière publiée ; une version publiée n'est jamais modifiée. TEXTES PROVISOIRES : à
+     * remplacer par les textes juridiques d'Alex (tâche 45, relecture des textes juridiques).
+     */
+    'consent_texts' => [
+        'health_allergies' => '[Texte provisoire] J\'accepte que mes allergies et mon régime alimentaire soient enregistrés pour l\'organisation du mariage, et vus uniquement par les personnes qui s\'en occupent. Je peux les corriger ou les effacer à tout moment.',
+        'health_on_behalf' => '[Texte provisoire] Je renseigne les allergies et les régimes des autres personnes de mon foyer avec leur accord. Chacune peut les corriger ou les effacer à tout moment.',
+    ],
+
 ];
