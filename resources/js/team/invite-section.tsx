@@ -107,7 +107,7 @@ export default function InviteSection() {
                 <div
                     role="status"
                     data-test="team-invite-link"
-                    className="mt-4 rounded-md border border-border bg-accent p-3 text-accent-foreground"
+                    className="mt-4 rounded-md border border-border bg-muted p-3 text-foreground"
                 >
                     <p className="text-sm font-medium">
                         {t('team.invite.once')}
