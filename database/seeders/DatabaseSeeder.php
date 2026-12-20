@@ -497,8 +497,8 @@ class DatabaseSeeder extends Seeder
 
     /**
      * Une rafale d'affichages du lien d'invitation (tâche 55c3), par l'Action publique : le journal du mariage `demo` dépasse
-     * une page (`ListAuditLog::LIMIT`) et la pagination y est visible, l'octroi de droit du début ne tenant plus sur la
-     * première page. Idempotent : on complète seulement jusqu'à `ListAuditLog::LIMIT + 10` lignes.
+     * deux pages (`ListAuditLog::LIMIT`, 3 pages en démo) et la pagination y est visible, l'octroi de droit du début ne tenant plus sur la
+     * première page. Idempotent : on complète seulement jusqu'à `ListAuditLog::LIMIT * 2 + 5` lignes.
      */
     private function auditLogBurst(Wedding $wedding, User $user): void
     {
@@ -509,7 +509,7 @@ class DatabaseSeeder extends Seeder
                 return;
             }
 
-            $missing = ListAuditLog::LIMIT + 10 - count(app(ListAuditEvents::class)($user, ListAuditEvents::MAX));
+            $missing = ListAuditLog::LIMIT * 2 + 5 - count(app(ListAuditEvents::class)($user, ListAuditEvents::MAX));
 
             for ($i = 0; $i < $missing; $i++) {
                 app(CopyInvitationLink::class)($user, $household->id);

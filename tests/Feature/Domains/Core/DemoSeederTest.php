@@ -266,7 +266,7 @@ it('seeds more than one page of audit log lines in the demo wedding, once (55c3)
         fn (): int => count(app(ListAuditEvents::class)($user, ListAuditEvents::MAX)),
     );
 
-    expect($count)->toBe(ListAuditLog::LIMIT + 10);
+    expect($count)->toBe(ListAuditLog::LIMIT * 2 + 5);
 });
 
 it('creates the demo wedding through the console Action, audited, and leaves the visible data unchanged', function (): void {

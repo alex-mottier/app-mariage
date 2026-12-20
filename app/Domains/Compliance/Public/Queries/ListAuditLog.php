@@ -19,7 +19,7 @@ use App\Models\User;
  */
 final readonly class ListAuditLog
 {
-    public const int LIMIT = 50;
+    public const int LIMIT = 10;
 
     public function __construct(private ListAuditEvents $events, private CountAuditEvents $count, private AuditLogLabels $labels) {}
 

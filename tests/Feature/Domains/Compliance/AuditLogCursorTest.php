@@ -45,10 +45,10 @@ beforeEach(function (): void {
     $this->ab->inB(fn () => Membership::factory()->create(['user_id' => $this->userB->id, 'person_id' => Person::factory()->create()->id]));
 });
 
-it('walks 250 events with identical dates page by page: no duplicate, no gap, stable order, no cursor at the end', function (): void {
+it('walks 75 events with identical dates page by page: no duplicate, no gap, stable order, no cursor at the end', function (): void {
     $this->ab->inA(function (): void {
-        seedAuditEvents(100, now()->subMinute());
-        seedAuditEvents(150);
+        seedAuditEvents(30, now()->subMinute());
+        seedAuditEvents(45);
     });
 
     $this->ab->inA(function (): void {
@@ -65,16 +65,16 @@ it('walks 250 events with identical dates page by page: no duplicate, no gap, st
 
         $expected = AuditEvent::query()->orderByDesc('created_at')->orderByDesc('id')->pluck('id')->all();
 
-        expect($sizes)->toBe([50, 50, 50, 50, 50])
+        expect($sizes)->toBe([10, 10, 10, 10, 10, 10, 10, 5])
             ->and($ids)->toBe($expected)
-            ->and(array_unique($ids))->toHaveCount(250);
+            ->and(array_unique($ids))->toHaveCount(75);
     });
 });
 
 it('walks back with the previous cursor over the same pages, and numbers them', function (): void {
     $this->ab->inA(function (): void {
-        seedAuditEvents(100, now()->subMinute());
-        seedAuditEvents(70);
+        seedAuditEvents(30, now()->subMinute());
+        seedAuditEvents(25);
     });
 
     $this->ab->inA(function (): void {
@@ -96,11 +96,11 @@ it('walks back with the previous cursor over the same pages, and numbers them', 
         $ids = fn (array $pages): array => array_map(fn ($p) => array_map(fn ($e) => $e->id, $p->entries), $pages);
 
         expect(array_reverse($ids($backward)))->toBe($ids($forward))
-            ->and(array_map(fn ($p) => $p->page, $forward))->toBe([1, 2, 3, 4])
-            ->and(array_map(fn ($p) => $p->pageCount, $forward))->toBe([4, 4, 4, 4])
+            ->and(array_map(fn ($p) => $p->page, $forward))->toBe([1, 2, 3, 4, 5, 6])
+            ->and(array_map(fn ($p) => $p->pageCount, $forward))->toBe([6, 6, 6, 6, 6, 6])
             ->and($forward[0]->previousCursor)->toBeNull()
             ->and(end($forward)->nextCursor)->toBeNull()
-            ->and(count(end($forward)->entries))->toBe(20);
+            ->and(count(end($forward)->entries))->toBe(5);
     });
 });
 
@@ -109,7 +109,7 @@ it('gives no cursor when the whole log fits in one page', function (): void {
 
     $page = $this->ab->inA(fn () => app(ListAuditLog::class)($this->couple));
 
-    expect($page->entries)->toHaveCount(50)->and($page->nextCursor)->toBeNull()->and($page->previousCursor)->toBeNull()
+    expect($page->entries)->toHaveCount(10)->and($page->nextCursor)->toBeNull()->and($page->previousCursor)->toBeNull()
         ->and($page->page)->toBe(1)->and($page->pageCount)->toBe(1);
 });
 
@@ -124,19 +124,17 @@ it('keeps a link regeneration reachable through "Suivant" after more than 100 la
     $props = $this->actingAs($this->couple)->get(cursorLogUrl('alpha'))->assertOk()->viewData('page')['props'];
 
     expect(array_column($props['entries'], 'action'))->not->toContain('invitation_link.regenerated')
-        ->and($props['entries'])->toHaveCount(50)
+        ->and($props['entries'])->toHaveCount(10)
         ->and($props['previousCursor'])->toBeNull()
-        ->and([$props['page'], $props['pageCount']])->toBe([1, 3]);
+        ->and([$props['page'], $props['pageCount']])->toBe([1, 13]);
 
-    $second = $this->actingAs($this->couple)->get(cursorLogUrl('alpha', $props['nextCursor']))->assertOk()->viewData('page')['props'];
+    while ($props['nextCursor'] !== null) {
+        $props = $this->actingAs($this->couple)->get(cursorLogUrl('alpha', $props['nextCursor']))->assertOk()->viewData('page')['props'];
+    }
 
-    $this->actingAs($this->couple)->get(cursorLogUrl('alpha', $second['nextCursor']))->assertOk()
-        ->assertInertia(fn ($page) => $page->has('entries', 21)
-            ->where('entries.20.action', 'invitation_link.regenerated')
-            ->where('nextCursor', null)
-            ->where('page', 3)
-            ->where('pageCount', 3)
-            ->whereNot('previousCursor', null));
+    expect($props['page'])->toBe(13)
+        ->and(array_column($props['entries'], 'action'))->toBe(['invitation_link.regenerated'])
+        ->and($props['previousCursor'])->not->toBeNull();
 });
 
 it('replaces the list on each page instead of merging it on the client', function (): void {
