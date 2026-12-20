@@ -64,6 +64,8 @@ export const auditLog = {
         '{actor} a rejoint ce mariage par un lien d’accès.',
     'audit.sentence.access_link.expired':
         'Un lien d’accès à ce mariage a expiré sans être utilisé.',
+    'audit.sentence.access_link.revoked':
+        '{actor} a annulé un lien d’accès à ce mariage, remplacé par un nouveau.',
     'audit.permission.guests.view': 'voir les invités',
     'audit.permission.guests.edit': 'modifier les invités',
     'audit.permission.guests.health.view': 'voir les informations de santé',

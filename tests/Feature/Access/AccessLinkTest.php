@@ -16,6 +16,7 @@ use App\Domains\Compliance\Public\AuditAction;
 use App\Domains\Compliance\Public\PlatformAuditAction;
 use App\Models\User;
 use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
@@ -77,7 +78,7 @@ describe('issue', function (): void {
 describe('platform issue', function (): void {
     it('lets the platform admin issue the couple preset, audited on both journals', function (): void {
         $admin = User::factory()->platformAdmin()->create();
-        $issued = app(IssueAccessLinkAsPlatformAdmin::class)($admin, $this->ab->a, MembershipPreset::Couple, $this->day);
+        $issued = app(IssueAccessLinkAsPlatformAdmin::class)($admin, $this->ab->a, MembershipPreset::Couple, $this->day, Request::create('/'));
 
         $this->ab->actAsA();
         $event = AuditEvent::query()->where('action', AuditAction::AccessLinkIssued)->sole();
@@ -92,7 +93,7 @@ describe('platform issue', function (): void {
     });
 
     it('refuses a non-admin account and writes nothing', function (): void {
-        expect(fn () => app(IssueAccessLinkAsPlatformAdmin::class)($this->issuer, $this->ab->a, MembershipPreset::Couple, $this->day))
+        expect(fn () => app(IssueAccessLinkAsPlatformAdmin::class)($this->issuer, $this->ab->a, MembershipPreset::Couple, $this->day, Request::create('/')))
             ->toThrow(AuthorizationException::class);
 
         $this->ab->actAsA();
@@ -176,7 +177,7 @@ describe('accept', function (): void {
 
     it('keeps a couple link usable by another account after a co-organizer was refused', function (): void {
         $admin = User::factory()->platformAdmin()->create();
-        $issued = app(IssueAccessLinkAsPlatformAdmin::class)($admin, $this->ab->a, MembershipPreset::Couple, $this->day);
+        $issued = app(IssueAccessLinkAsPlatformAdmin::class)($admin, $this->ab->a, MembershipPreset::Couple, $this->day, Request::create('/'));
         $this->ab->actAsA();
         $coOrganizer = Membership::factory()->create(['preset' => MembershipPreset::CoOrganizer])->user;
 

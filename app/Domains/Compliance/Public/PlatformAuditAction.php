@@ -23,6 +23,8 @@ enum PlatformAuditAction: string
     case WeddingCreated = 'wedding.created';
     /** Lien d'accès émis depuis la console (S1, S11) : le mariage pour sujet (`wedding`), jamais le jeton. */
     case AccessLinkIssued = 'access_link.issued';
+    /** Fiche d'un mariage ouverte depuis la console (S5, S11) : hors scope, donc journalisée ; le mariage pour sujet (`wedding`). */
+    case WeddingViewed = 'wedding.viewed';
     /** Limite de débit de la page « Accepter » dépassée (S1, m319) : le nom du limiteur seulement, jamais le jeton. */
     case AccessLinkThrottled = 'access_link.throttled';
 
@@ -36,7 +38,7 @@ enum PlatformAuditAction: string
         return match ($this) {
             self::LoginFailed => ['email_fp'],
             self::LoginThrottled, self::AccessLinkThrottled => ['limiter'],
-            self::WeddingCreated, self::AccessLinkIssued => ['wedding'],
+            self::WeddingCreated, self::AccessLinkIssued, self::WeddingViewed => ['wedding'],
             default => [],
         };
     }

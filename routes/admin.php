@@ -5,8 +5,10 @@ declare(strict_types=1);
 use App\Http\Controllers\Admin\AdminSessionController;
 use App\Http\Controllers\Admin\AdminTotpController;
 use App\Http\Controllers\Admin\AdminWeddingListController;
+use App\Http\Controllers\Admin\AdminWeddingShowController;
 use App\Http\Controllers\Admin\CreateWeddingController;
 use App\Http\Middleware\EnsurePlatformAdmin;
+use App\Support\Hosts\Slug;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -29,5 +31,7 @@ Route::middleware(EnsurePlatformAdmin::class)->group(function (): void {
     Route::get('weddings', [AdminWeddingListController::class, 'index'])->name('admin.weddings');
     Route::get('weddings/new', [CreateWeddingController::class, 'create'])->name('admin.weddings.create');
     Route::post('weddings', CreateWeddingController::class)->name('admin.weddings.store');
+    Route::get('weddings/{slug}', [AdminWeddingShowController::class, 'show'])->where('slug', Slug::pattern())->name('admin.weddings.show');
+    Route::post('weddings/{slug}/access-link', [AdminWeddingShowController::class, 'issueLink'])->where('slug', Slug::pattern())->name('admin.weddings.access-link');
     Route::post('logout', [AdminSessionController::class, 'destroy'])->name('admin.logout');
 });

@@ -40,4 +40,29 @@ final class AccessLinkWriter
 
         return $invitation;
     }
+
+    /**
+     * Annule les liens encore utilisables d'un préréglage dans le mariage du contexte (m317) : ils sont marqués consommés (`consumed_at`,
+     * sans `consumed_by`), donc refusés à l'acceptation comme n'importe quel lien usé. Chaque annulation est une écriture
+     * conditionnelle (`consumed_at IS NULL`) : un lien accepté entre-temps n'est pas touché. Rend les liens réellement annulés.
+     *
+     * @return list<AccountInvitation>
+     */
+    public function revokePending(MembershipPreset $preset): array
+    {
+        $now = Date::now();
+        $revoked = [];
+
+        $pending = AccountInvitation::query()->where('preset', $preset)->whereNull('consumed_at')->where('expires_at', '>', $now)->get();
+
+        foreach ($pending as $invitation) {
+            $won = AccountInvitation::query()->whereKey($invitation->id)->whereNull('consumed_at')->update(['consumed_at' => $now, 'updated_at' => $now]);
+
+            if ($won === 1) {
+                $revoked[] = $invitation;
+            }
+        }
+
+        return $revoked;
+    }
 }
