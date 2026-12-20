@@ -18,6 +18,7 @@ use App\Http\Controllers\PersonController;
 use App\Http\Controllers\PersonEventExceptionController;
 use App\Http\Controllers\QrPdfController;
 use App\Http\Controllers\TeamController;
+use App\Http\Controllers\TeamInvitationController;
 use App\Http\Controllers\TeamMemberController;
 use App\Http\Controllers\WeddingHomeController;
 use App\Http\Controllers\WeddingPinController;
@@ -138,6 +139,7 @@ Route::prefix('w/{wedding}')
         // Équipe (tâche 55b2b) : lecture et retrait réservés à `team.manage` ; le retrait est limité (`team-write`, m45).
         Route::middleware('can:team.manage')->prefix('team')->group(function (): void {
             Route::get('/', [TeamController::class, 'index'])->name('wedding.team');
+            Route::post('invitations', [TeamInvitationController::class, 'store'])->middleware('throttle:team-write');
             Route::delete('{membership}', [TeamMemberController::class, 'destroy'])->middleware('throttle:team-write')->whereUuid('membership');
         });
 
