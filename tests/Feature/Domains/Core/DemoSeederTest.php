@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Domains\Access\Internal\AccountInvitation;
 use App\Domains\Access\Internal\Group;
 use App\Domains\Access\Internal\InvitationLink;
 use App\Domains\Access\Public\Permission;
@@ -141,7 +142,7 @@ it('seeds a few fictitious guests in each demo wedding, without touching existin
         fn (): int => Person::query()->count(),
     );
 
-    expect($count('demo'))->toBe(10)->and($count('autre'))->toBe(4);
+    expect($count('demo'))->toBe(11)->and($count('autre'))->toBe(4);
 });
 
 it('seeds groups, events, invitations, exceptions and invitation links per wedding, idempotently', function (): void {
@@ -282,4 +283,16 @@ it('creates the demo wedding through the console Action, audited, and leaves the
         ->and($demo->partner_one)->toBe('Léa')
         ->and($demo->isPublished())->toBeTrue()
         ->and(app(WeddingContext::class)->run($demo, fn () => Event::query()->count()))->toBe(4);
+});
+
+it('seeds one pending access link bound to a guest, once, so its automatic revocation can be tried (55c2b)', function (): void {
+    $this->seed(DatabaseSeeder::class);
+    $this->seed(DatabaseSeeder::class);
+
+    $bound = app(WeddingContext::class)->run(
+        Wedding::query()->where('slug', 'demo')->firstOrFail(),
+        fn (): int => AccountInvitation::query()->whereNotNull('person_id')->count(),
+    );
+
+    expect($bound)->toBe(1);
 });

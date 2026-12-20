@@ -77,6 +77,7 @@ class DatabaseSeeder extends Seeder
         $this->removableMember($demo);
         $this->demoTeam($demo);
         $this->demoAccessLink($demo, $user);
+        $this->demoLinkForGuest($demo, $user);
         $this->guests($autre, [
             'Famille Dubois' => [['Élise', 'Dubois', PersonKind::Adult], ['Karim', 'Dubois', PersonKind::Adult], ['Lina', 'Dubois', PersonKind::Child]],
             'Thomas Blanc' => [['Thomas', 'Blanc', PersonKind::Adult]],
@@ -297,6 +298,22 @@ class DatabaseSeeder extends Seeder
 
             $issued = app(InviteCoOrganizer::class)($issuer, MembershipPreset::CoOrganizer, new \DateInterval('P7D'));
             $this->command?->info('Demo access link (single use, 7 days): '.route('access-link.show', ['token' => $issued->token]));
+        });
+    }
+
+    /**
+     * Un lien d'accès en attente lié à une invitée (Odile Démo, tâche 55c2b), par les Actions publiques : supprimer son foyer
+     * depuis les invités révoque le lien et inscrit « annulé automatiquement » au journal. Idempotent : rien n'est émis si Odile existe déjà.
+     */
+    private function demoLinkForGuest(Wedding $wedding, User $issuer): void
+    {
+        app(WeddingContext::class)->run($wedding, function () use ($issuer): void {
+            if (Person::query()->where('first_name', 'Odile')->where('last_name', 'Démo')->exists()) {
+                return;
+            }
+
+            $personId = app(CreatePerson::class)($issuer, new PersonInput(firstName: 'Odile', lastName: 'Démo', kind: PersonKind::Adult, email: null, phone: null));
+            app(InviteCoOrganizer::class)($issuer, MembershipPreset::CoOrganizer, new \DateInterval('P7D'), $personId);
         });
     }
 
