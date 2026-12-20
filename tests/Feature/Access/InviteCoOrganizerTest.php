@@ -178,6 +178,18 @@ describe('person link (m191)', function (): void {
             ->and(json_encode($event->getAttributes()))->not->toContain($issued->token);
     });
 
+    it('does not revoke nor audit an already expired link when its person is deleted', function (): void {
+        $person = $this->ab->inA(fn () => Person::factory()->create());
+        $this->ab->actAsA();
+        $issued = app(InviteCoOrganizer::class)($this->manager, MembershipPreset::CoOrganizer, $this->day, $person->id);
+        AccountInvitation::query()->whereKey($issued->id)->update(['expires_at' => now()->subDay()]);
+
+        app(DeleteHousehold::class)($this->manager, $person->household_id);
+
+        expect(AccountInvitation::query()->findOrFail($issued->id)->state())->toBe(AccountInvitationState::Expired)
+            ->and(AuditEvent::query()->where('action', AuditAction::AccessLinkAutoRevoked)->count())->toBe(0);
+    });
+
     it('rejects in the database a person of another wedding (composite key, ADR 007)', function (): void {
         $foreign = $this->ab->inB(fn () => Person::factory()->create());
         $issued = app(InviteCoOrganizer::class)($this->manager, MembershipPreset::CoOrganizer, $this->day);
