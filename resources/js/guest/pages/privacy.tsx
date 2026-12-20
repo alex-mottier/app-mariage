@@ -23,18 +23,20 @@ function formatDay(day: string): string {
     );
 }
 
-function names({
+function coupleNamesOf({
     partnerOne,
     partnerTwo,
-}: App.Http.Data.GuestWeddingData): string {
+}: App.Http.Data.GuestWeddingData): string | null {
     if (partnerOne && partnerTwo) {
         return t('guest.home.namesJoin', { one: partnerOne, two: partnerTwo });
     }
 
-    return partnerOne ?? partnerTwo ?? '';
+    return partnerOne || partnerTwo || null;
 }
 
 export default function Privacy({ wedding, privacy }: Props) {
+    const coupleNames = coupleNamesOf(wedding);
+
     return (
         <>
             <Head title={t('guest.privacy.title')} />
@@ -52,7 +54,11 @@ export default function Privacy({ wedding, privacy }: Props) {
                     {t('guest.privacy.who.title')}
                 </h2>
                 <p className="mt-2 text-muted-foreground">
-                    {t('guest.privacy.who.body', { names: names(wedding) })}
+                    {coupleNames
+                        ? t('guest.privacy.who.bodyNames', {
+                              names: coupleNames,
+                          })
+                        : t('guest.privacy.who.body')}
                 </p>
             </section>
             {SECTIONS.map((key) => (

@@ -23,6 +23,8 @@ export const guest = {
         'Ce site sert à organiser notre mariage. Voici ce que nous faisons de vos informations.',
     'guest.privacy.who.title': 'Qui est responsable',
     'guest.privacy.who.body':
+        'Les mariés décident de l’usage des informations de leurs invités. La plateforme qui héberge ce site les traite pour leur compte, en Suisse.',
+    'guest.privacy.who.bodyNames':
         'Les mariés ({names}) décident de l’usage des informations de leurs invités. La plateforme qui héberge ce site les traite pour leur compte, en Suisse.',
     'guest.privacy.data.title': 'Ce que nous gardons',
     'guest.privacy.data.body':
