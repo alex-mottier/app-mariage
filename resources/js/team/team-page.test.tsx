@@ -11,12 +11,18 @@ import {
     waitFor,
 } from '@/shell/test-support';
 
-const router = vi.hoisted(() => ({ delete: vi.fn() }));
+const router = vi.hoisted(() => ({ delete: vi.fn(), reload: vi.fn() }));
+const http = vi.hoisted(() => ({
+    post: vi.fn(),
+    setData: vi.fn(),
+    data: { budget: false },
+    processing: false,
+}));
 
 vi.mock('@inertiajs/react', async () => {
     const support = await import('@/shell/test-support');
 
-    return { ...support.inertiaMock, router };
+    return { ...support.inertiaMock, router, useHttp: () => http };
 });
 
 afterEach(async () => {
@@ -36,8 +42,20 @@ const member = (overrides: Partial<Member>): Member => ({
     ...overrides,
 });
 
-function open(members: Member[], errors: Record<string, string> = {}) {
-    setPage('/w/lea-marc/team', [lea], { team: { members }, errors });
+type Links = App.Domains.Access.Public.Data.PendingAccessLinksData;
+
+const noLinks: Links = { links: [], total: 0 };
+
+function open(
+    members: Member[],
+    errors: Record<string, string> = {},
+    invitations: Links = noLinks,
+) {
+    setPage('/w/lea-marc/team', [lea], {
+        team: { members },
+        invitations,
+        errors,
+    });
 }
 
 const buttons = () => [...document.querySelectorAll('button')];
@@ -73,9 +91,11 @@ describe('team page', () => {
         ]);
         mount(<WeddingTeam />);
 
-        expect(buttons().map((b) => b.getAttribute('aria-label'))).toEqual([
-            'Retirer Chris Orga de l’équipe',
-        ]);
+        expect(
+            buttons()
+                .map((b) => b.getAttribute('aria-label'))
+                .filter((label) => label !== null),
+        ).toEqual(['Retirer Chris Orga de l’équipe']);
         expect(document.body.textContent).toContain(
             'Dernier compte des mariés',
         );
@@ -120,5 +140,107 @@ describe('team page', () => {
         expect(byRole('alert')[0].textContent).toContain(
             'Le dernier compte des mariés ne peut pas être retiré',
         );
+    });
+
+    describe('invitations', () => {
+        it('posts the invitation and shows the link once, then refreshes the pending list', async () => {
+            http.post.mockResolvedValue({
+                url: 'https://app.test/acces/secret-token',
+                expiresAt: '2027-01-08T10:00:00Z',
+            });
+            open([member({})]);
+            mount(<WeddingTeam />);
+            click(
+                document.querySelector<HTMLElement>(
+                    '[data-test=team-invite-create]',
+                )!,
+            );
+
+            await waitFor(() =>
+                expect(
+                    document.querySelector('[data-test=team-invite-url]'),
+                ).not.toBeNull(),
+            );
+
+            expect(http.post).toHaveBeenCalledWith(
+                '/w/lea-marc/team/invitations',
+            );
+            expect(
+                document.querySelector<HTMLInputElement>(
+                    '[data-test=team-invite-url]',
+                )!.value,
+            ).toBe('https://app.test/acces/secret-token');
+            expect(document.body.textContent).toContain('ne sera plus affiché');
+            expect(router.reload).toHaveBeenCalledWith({
+                only: ['invitations'],
+            });
+        });
+
+        it('says so without a link when the server refuses', async () => {
+            http.post.mockRejectedValue(new Error('403'));
+            open([member({})]);
+            mount(<WeddingTeam />);
+            click(
+                document.querySelector<HTMLElement>(
+                    '[data-test=team-invite-create]',
+                )!,
+            );
+
+            await waitFor(() =>
+                expect(
+                    document.querySelector('[data-test=team-invite-failed]'),
+                ).not.toBeNull(),
+            );
+
+            expect(
+                document.querySelector('[data-test=team-invite-url]'),
+            ).toBeNull();
+        });
+
+        it('lists pending and expired links with their state, and says when the list is cut', () => {
+            open(
+                [member({})],
+                {},
+                {
+                    total: 12,
+                    links: [
+                        {
+                            id: 'a',
+                            preset: 'co_organizer',
+                            state: 'pending',
+                            createdAt: '2027-01-01T10:00:00Z',
+                            expiresAt: '2027-01-08T10:00:00Z',
+                        },
+                        {
+                            id: 'b',
+                            preset: 'co_organizer_budget',
+                            state: 'expired',
+                            createdAt: '2026-12-01T10:00:00Z',
+                            expiresAt: '2026-12-08T10:00:00Z',
+                        },
+                    ],
+                },
+            );
+            mount(<WeddingTeam />);
+
+            const text = document.body.textContent ?? '';
+
+            expect(
+                document.querySelectorAll('[data-test=team-pending-links] li'),
+            ).toHaveLength(2);
+            expect(text).toContain('En attente');
+            expect(text).toContain('Expiré');
+            expect(text).toContain('Co-organisateur (budget compris)');
+            expect(text).toContain('10 autres liens');
+        });
+
+        it('says there is no pending link', () => {
+            open([member({})]);
+            mount(<WeddingTeam />);
+
+            expect(document.body.textContent).toContain(
+                'Aucun lien en attente.',
+            );
+        });
     });
 });
