@@ -23,6 +23,9 @@ use Illuminate\Support\Carbon;
  * @property Carbon $expires_at
  * @property Carbon|null $consumed_at
  * @property string|null $consumed_by
+ * @property Carbon|null $revoked_at
+ * @property Carbon|null $expiry_recorded_at
+ * @property string|null $person_id personne (avec foyer) que le compte rejoindra, ou null
  * @property string $created_by
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
@@ -43,6 +46,22 @@ final class AccountInvitation extends Model
             'preset' => MembershipPreset::class,
             'expires_at' => 'datetime',
             'consumed_at' => 'datetime',
+            'revoked_at' => 'datetime',
+            'expiry_recorded_at' => 'datetime',
         ];
+    }
+
+    /**
+     * L'état du lien, lu dans ses propres colonnes (m328) : `revoked_at` d'abord, puis `consumed_at` ; jamais `consumed_by`,
+     * qui redevient nul quand le compte accepté est effacé.
+     */
+    public function state(): AccountInvitationState
+    {
+        return match (true) {
+            $this->revoked_at !== null => AccountInvitationState::Revoked,
+            $this->consumed_at !== null => AccountInvitationState::Accepted,
+            $this->expires_at->isPast() => AccountInvitationState::Expired,
+            default => AccountInvitationState::Pending,
+        };
     }
 }

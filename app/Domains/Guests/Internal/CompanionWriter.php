@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Domains\Guests\Internal;
 
+use App\Domains\Access\Public\Actions\RevokeAccessLinksForPeople;
 use App\Domains\Core\Internal\Household;
 use App\Domains\Core\Internal\Person;
 use App\Domains\Core\Public\PersonKind;
@@ -30,7 +31,7 @@ use Illuminate\Support\Str;
  */
 final readonly class CompanionWriter
 {
-    public function __construct(private CountRemainingGuestSlots $remaining, private InvitedEvents $invited) {}
+    public function __construct(private CountRemainingGuestSlots $remaining, private InvitedEvents $invited, private RevokeAccessLinksForPeople $revokeAccessLinks) {}
 
     /**
      * @return array{companion: 'added'|'renamed'|'removed', person_id: string}|null ce qui a changé (m174, sans nom), ou `null` (inchangé)
@@ -135,6 +136,7 @@ final readonly class CompanionWriter
         $plusOne->plus_one_of = null;
         $plusOne->save();
         $plusOne->delete();
+        ($this->revokeAccessLinks)([$plusOne->id]);
     }
 
     /**

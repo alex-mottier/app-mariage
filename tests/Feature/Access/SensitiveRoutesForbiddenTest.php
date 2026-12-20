@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Domains\Access\Internal\Membership;
+use App\Domains\Access\Public\MembershipPreset;
 use App\Domains\Access\Public\Permission;
 use Illuminate\Routing\Route as LaravelRoute;
 use Illuminate\Support\Facades\Gate;
@@ -16,8 +17,9 @@ use Tests\Support\Tenancy\TenantAB;
  * par un compte du mariage à qui cette permission est refusée : la réponse est 403, jamais 200, 404 ni une redirection.
  * Une route ajoutée plus tard est couverte sans toucher à ce test.
  *
- * Limite connue (m111) : la permission est refusée par `Gate::define`, faute de préréglage plus pauvre que le co-organisateur
- * (il garde `guests.edit` et `events.manage`). Le test passera à un vrai membre quand un tel préréglage existera.
+ * Le compte est un vrai co-organisateur (m152) : `team.manage`, `wedding.export`, `guests.health.view`, `budget.*`… lui sont
+ * refusés par son préréglage. Seules les permissions que le préréglage lui donne (dont `guests.edit` et `events.manage`) sont
+ * refusées par `Gate::define` (m111 : aucun préréglage plus pauvre n'existe).
  */
 
 /**
@@ -51,7 +53,7 @@ beforeEach(function (): void {
     $this->withoutVite();
     $this->ab = TenantAB::fresh();
     $this->ab->actAsA();
-    $this->user = Membership::factory()->create()->user;
+    $this->user = Membership::factory()->coOrganizer()->create()->user;
     $this->ab->actAsA();
 });
 
@@ -63,7 +65,7 @@ it('finds the sensitive routes of the back-office', function (): void {
 });
 
 it('answers 403 over HTTP to every permission-guarded route when the permission is refused', function (): void {
-    foreach (Permission::cases() as $permission) {
+    foreach (MembershipPreset::CoOrganizer->permissions() as $permission) {
         Gate::define($permission->value, fn (): bool => false);
     }
 

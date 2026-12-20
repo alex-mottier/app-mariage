@@ -19,7 +19,7 @@ final class AccessLinkWriter
 {
     public const int MAX_VALIDITY_DAYS = 30;
 
-    public function create(User $actor, MembershipPreset $preset, DateInterval $validFor, string $token): AccountInvitation
+    public function create(User $actor, MembershipPreset $preset, DateInterval $validFor, string $token, ?string $personId = null): AccountInvitation
     {
         $now = Date::now();
         $expiresAt = $now->copy()->add($validFor);
@@ -34,6 +34,7 @@ final class AccessLinkWriter
             'preset' => $preset,
             'expires_at' => $expiresAt,
             'created_by' => $actor->id,
+            'person_id' => $personId,
         ]);
         $invitation->save();
 

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Domains\Access\Internal;
 
 use App\Domains\Access\Public\Data\PermissionSet;
+use App\Domains\Access\Public\MembershipPreset;
 use App\Domains\Access\Public\Permission;
 use App\Models\User;
 use App\Support\Tenancy\WeddingRequestMemo;
@@ -41,20 +42,29 @@ final readonly class PermissionResolver
             return new PermissionSet;
         }
 
-        $permissions = $membership->preset->permissions();
+        return $this->effective($membership->preset, $membership->person_id);
+    }
 
-        if ($membership->person_id === null) {
+    /**
+     * Les permissions qu'aurait une appartenance de ce préréglage liée à cette personne (ou à aucune) : socle du préréglage,
+     * grants de la personne et de ses groupes. Sert aussi à l'invitation, avant que l'appartenance existe (m191).
+     */
+    public function effective(MembershipPreset $preset, ?string $personId): PermissionSet
+    {
+        $permissions = $preset->permissions();
+
+        if ($personId === null) {
             return new PermissionSet($permissions);
         }
 
         $groupIds = Group::query()
-            ->whereHas('people', static fn ($people) => $people->whereKey($membership->person_id))
+            ->whereHas('people', static fn ($people) => $people->whereKey($personId))
             ->pluck('id')
             ->all();
 
         $grants = Grant::query()
-            ->where(static function ($query) use ($membership, $groupIds): void {
-                $query->where('person_id', $membership->person_id);
+            ->where(static function ($query) use ($personId, $groupIds): void {
+                $query->where('person_id', $personId);
 
                 if ($groupIds !== []) {
                     $query->orWhereIn('group_id', $groupIds);

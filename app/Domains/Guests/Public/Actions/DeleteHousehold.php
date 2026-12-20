@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Domains\Guests\Public\Actions;
 
 use App\Domains\Access\Public\Actions\GrantPermission;
+use App\Domains\Access\Public\Actions\RevokeAccessLinksForPeople;
 use App\Domains\Access\Public\Actions\RevokeInvitationLink;
 use App\Domains\Access\Public\Queries\ListAccountLinkedPeople;
 use App\Domains\Compliance\Public\Actions\RecordAuditEvent;
@@ -17,7 +18,7 @@ use App\Support\Tenancy\SerializedPerWedding;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 
 /**
- * Action : supprime (suppression douce, réversible) un foyer du mariage du contexte et ses membres ; son lien d'invitation actif est révoqué (il cesserait sinon de fonctionner sans journal). Un foyer inconnu ou d'un
+ * Action : supprime (suppression douce, réversible) un foyer du mariage du contexte et ses membres ; son lien d'invitation actif est révoqué, ainsi que les liens d'accès co-organisateur en attente qui visent ses membres (m191) (il cesserait sinon de fonctionner sans journal). Un foyer inconnu ou d'un
  * autre mariage lève `ModelNotFoundException` (404, S5). Journalisé : le foyer pour sujet, le nombre de membres en `meta`,
  * jamais un nom ni un contact (S12).
  *
@@ -31,7 +32,7 @@ use Illuminate\Database\Eloquent\ModelNotFoundException;
  */
 final readonly class DeleteHousehold
 {
-    public function __construct(private SerializedPerWedding $serialized, private RecordAuditEvent $audit, private RevokeInvitationLink $revokeLink, private ListAccountLinkedPeople $linked) {}
+    public function __construct(private SerializedPerWedding $serialized, private RecordAuditEvent $audit, private RevokeInvitationLink $revokeLink, private ListAccountLinkedPeople $linked, private RevokeAccessLinksForPeople $revokeAccessLinks) {}
 
     public function __invoke(User $actor, string $householdId): void
     {
@@ -56,6 +57,8 @@ final readonly class DeleteHousehold
         foreach ($members as $person) {
             $person->delete();
         }
+
+        ($this->revokeAccessLinks)(array_values($members->map(fn (Person $person): string => $person->id)->all()));
 
         ($this->revokeLink)($actor, $householdId);
         $household->delete();

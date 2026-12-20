@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Domains\Guests\Public\Actions;
 
 use App\Domains\Access\Public\Actions\GrantPermission;
+use App\Domains\Access\Public\Actions\RevokeAccessLinksForPeople;
 use App\Domains\Access\Public\Exceptions\GrantRefused;
 use App\Domains\Access\Public\Exceptions\GroupRefused;
 use App\Domains\Access\Public\Queries\ListAccountLinkedPeople;
@@ -62,6 +63,7 @@ final readonly class UpdateHousehold
         private GroupsOnCreate $groups,
         private PlusOneOnCreate $plusOne,
         private SetPlusOneAllowance $setPlusOne,
+        private RevokeAccessLinksForPeople $revokeAccessLinks,
     ) {}
 
     public function __invoke(User $actor, string $householdId, HouseholdInput $input): void
@@ -130,6 +132,9 @@ final readonly class UpdateHousehold
                 $person->delete();
             }
         }
+
+        // m191 : un lien d'accès en attente qui visait une personne retirée ne doit pas survivre à sa suppression.
+        ($this->revokeAccessLinks)($dropped);
 
         $groupIds = [];
         $newGroups = [];
