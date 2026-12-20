@@ -37,6 +37,13 @@ return [
     // (GET et POST du bouton comptés) et freine l'essai de jetons. Les 429 sont comptés au journal (`guest.rate_limited`).
     'guest_invitation_rate_limit' => (int) env('GUEST_INVITATION_RATE_LIMIT', 30),
 
+    // Page d'acceptation d'un lien d'accès `/invitation/{jeton}` (tâche 22c2, S1, m319), hôte `app` : GET par IP (limiteur
+    // `access-link-page`) ; POST par compte et par IP (limiteur `access-link-accept`). Un dépassement écrit un événement de
+    // plateforme `access_link.throttled`, sans le jeton.
+    'access_link_page_rate_limit' => (int) env('ACCESS_LINK_PAGE_RATE_LIMIT', 30),
+    'access_link_accept_user_rate_limit' => (int) env('ACCESS_LINK_ACCEPT_USER_RATE_LIMIT', 10),
+    'access_link_accept_ip_rate_limit' => (int) env('ACCESS_LINK_ACCEPT_IP_RATE_LIMIT', 20),
+
     // Envois de réponses `POST /repondre` (tâche 32a) : requêtes par minute et par IP, en plus de `guest-site`.
     'guest_rsvp_rate_limit' => (int) env('GUEST_RSVP_RATE_LIMIT', 20),
 

@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Providers\AccessLinkRateLimitServiceProvider;
 use App\Providers\AdminLoginRateLimitServiceProvider;
 use App\Providers\AppServiceProvider;
 use App\Providers\BlocksServiceProvider;
@@ -12,6 +13,7 @@ use App\Providers\TeamWriteRateLimitServiceProvider;
 use App\Providers\TypeScriptTransformerServiceProvider;
 
 return [
+    AccessLinkRateLimitServiceProvider::class,
     AdminLoginRateLimitServiceProvider::class,
     AppServiceProvider::class,
     BlocksServiceProvider::class,
