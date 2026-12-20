@@ -43,14 +43,10 @@ final readonly class AdminWeddingShowController
         ]);
     }
 
-    /** Page d'acceptation sur l'hôte du back-office (22c2) : le jeton est dans le chemin, jamais dans une requête. */
+    /** Page d'acceptation sur l'hôte du back-office (22c2, m326) : le jeton est dans le chemin, jamais dans une requête. */
     private function acceptUrl(string $token): string
     {
-        $parts = parse_url(config()->string('app.url'));
-        $scheme = ($parts['scheme'] ?? 'https') === 'http' ? 'http' : 'https';
-        $port = isset($parts['port']) ? ':'.$parts['port'] : '';
-
-        return $scheme.'://'.config()->string('hosts.app').$port.'/invitation/'.$token;
+        return route('access-link.show', ['token' => $token]);
     }
 
     private function admin(): User

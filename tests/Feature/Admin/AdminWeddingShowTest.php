@@ -159,6 +159,16 @@ describe('access link', function (): void {
             ->and(json_encode(PlatformAuditEvent::query()->get()->map->getAttributes()))->not->toContain($token);
     });
 
+    it('issues a link that opens the 22c2 accept page (m326)', function (): void {
+        showWedding();
+        showSignedIn($this);
+
+        $url = $this->postJson(showUrl('lea-et-marc', '/access-link'))->assertOk()->json('url');
+
+        expect(app('router')->getRoutes()->match(Request::create($url))->getName())->toBe('access-link.show');
+        $this->get($url)->assertOk()->assertInertia(fn ($page) => $page->component('auth/access-link'));
+    });
+
     it('lets the couple join with the issued link, with the couple preset', function (): void {
         showWedding();
         showSignedIn($this);
