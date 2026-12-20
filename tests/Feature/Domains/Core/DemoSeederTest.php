@@ -12,6 +12,7 @@ use App\Domains\Compliance\Internal\AuditEvent;
 use App\Domains\Compliance\Internal\PlatformAuditEvent;
 use App\Domains\Compliance\Public\AuditAction;
 use App\Domains\Compliance\Public\Queries\ListAuditEvents;
+use App\Domains\Compliance\Public\Queries\ListAuditLog;
 use App\Domains\Core\Internal\Event;
 use App\Domains\Core\Internal\Household;
 use App\Domains\Core\Internal\Person;
@@ -248,11 +249,24 @@ it('seeds a few audit log lines in the demo wedding, once (55d)', function (): v
     $user = User::query()->where('email', 'test@example.com')->firstOrFail();
     $actions = app(WeddingContext::class)->run(
         Wedding::query()->where('slug', 'demo')->firstOrFail(),
-        fn (): array => array_map(fn ($event): string => $event->action->value, app(ListAuditEvents::class)($user)),
+        fn (): array => array_map(fn ($event): string => $event->action->value, app(ListAuditEvents::class)($user, ListAuditEvents::MAX)),
     );
 
     expect(array_count_values($actions)['grant.added'] ?? 0)->toBe(1)
-        ->and(array_count_values($actions)['invitation_link.revealed'] ?? 0)->toBe(1);
+        ->and(array_count_values($actions)['invitation_link.revealed'] ?? 0)->toBeGreaterThanOrEqual(1);
+});
+
+it('seeds more than one page of audit log lines in the demo wedding, once (55c3)', function (): void {
+    $this->seed(DatabaseSeeder::class);
+    $this->seed(DatabaseSeeder::class);
+
+    $user = User::query()->where('email', 'test@example.com')->firstOrFail();
+    $count = app(WeddingContext::class)->run(
+        Wedding::query()->where('slug', 'demo')->firstOrFail(),
+        fn (): int => count(app(ListAuditEvents::class)($user, ListAuditEvents::MAX)),
+    );
+
+    expect($count)->toBe(ListAuditLog::LIMIT + 10);
 });
 
 it('creates the demo wedding through the console Action, audited, and leaves the visible data unchanged', function (): void {

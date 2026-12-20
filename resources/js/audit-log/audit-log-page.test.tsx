@@ -3,13 +3,19 @@ import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
 import WeddingAuditLog from '@/pages/wedding/audit-log';
 import { lea, mount, setPage, unmount } from '@/shell/test-support';
 
+const { reload } = vi.hoisted(() => ({ reload: vi.fn() }));
+
 vi.mock('@inertiajs/react', async () => {
     const support = await import('@/shell/test-support');
 
-    return support.inertiaMock;
+    return {
+        ...support.inertiaMock,
+        router: { ...support.inertiaMock.router, reload },
+    };
 });
 
 afterEach(async () => {
+    reload.mockReset();
     await unmount();
 });
 
@@ -31,8 +37,8 @@ const entry = (overrides: Partial<Entry>): Entry => ({
     ...overrides,
 });
 
-function open(entries: Entry[]) {
-    setPage('/w/lea-marc/audit-log', [lea], { entries });
+function open(entries: Entry[], nextCursor: string | null = null) {
+    setPage('/w/lea-marc/audit-log', [lea], { entries, nextCursor });
     mount(<WeddingAuditLog />);
 }
 
@@ -150,5 +156,27 @@ describe('audit log page', () => {
         expect(document.body.textContent).toContain(
             'Aucune action sensible n’a encore été enregistrée.',
         );
+    });
+
+    it('shows no "Voir plus" button at the end of the list', () => {
+        open([entry({})]);
+
+        expect(document.body.textContent).not.toContain('Voir plus');
+    });
+
+    it('asks the server for the next page with the cursor, keeping the URL', () => {
+        open([entry({})], 'cursor-1');
+
+        const button = [...document.querySelectorAll('button')].find(
+            (b) => b.textContent === 'Voir plus',
+        );
+        button?.click();
+
+        expect(reload).toHaveBeenCalledTimes(1);
+        expect(reload.mock.calls[0][0]).toMatchObject({
+            data: { cursor: 'cursor-1' },
+            only: ['entries', 'nextCursor'],
+            preserveUrl: true,
+        });
     });
 });

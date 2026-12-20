@@ -1,9 +1,11 @@
-import { Head, usePage } from '@inertiajs/react';
+import { Head, router, usePage } from '@inertiajs/react';
+import { useState } from 'react';
 import { refusalOf, sentenceOf } from '@/audit-log/sentence';
 import { t } from '@/audit-log/t';
+import { Button } from '@/components/ui/button';
 
 type Entry = App.Domains.Compliance.Public.Data.AuditLogEntryData;
-type AuditLogProps = { entries: Entry[] };
+type AuditLogProps = { entries: Entry[]; nextCursor: string | null };
 
 const formatter = new Intl.DateTimeFormat('fr-CH', {
     dateStyle: 'long',
@@ -13,9 +15,26 @@ const formatter = new Intl.DateTimeFormat('fr-CH', {
 /**
  * Écran « Journal des actions » (tâche 55d, S8, S12) : lecture seule, réservée aux mariés (le serveur refuse tout autre
  * compte). Chaque ligne est une phrase dont les noms sont résolus côté serveur ; aucun identifiant ni donnée de santé.
+ * « Voir plus » (55c3) charge la page suivante par le curseur du serveur et l'ajoute à la liste (props fusionnées) : aucun
+ * événement ne sort de l'écran, et le bouton disparaît en fin de liste.
  */
 export default function WeddingAuditLog() {
-    const { entries } = usePage<AuditLogProps>().props;
+    const { entries, nextCursor } = usePage<AuditLogProps>().props;
+    const [loading, setLoading] = useState(false);
+
+    const loadMore = () => {
+        if (nextCursor === null || loading) {
+            return;
+        }
+
+        setLoading(true);
+        router.reload({
+            data: { cursor: nextCursor },
+            only: ['entries', 'nextCursor'],
+            preserveUrl: true,
+            onFinish: () => setLoading(false),
+        });
+    };
 
     return (
         <>
@@ -61,6 +80,18 @@ export default function WeddingAuditLog() {
                             );
                         })}
                     </ul>
+                )}
+                {nextCursor !== null && (
+                    <div className="mt-6 flex justify-center">
+                        <Button
+                            type="button"
+                            variant="outline"
+                            disabled={loading}
+                            onClick={loadMore}
+                        >
+                            {t('audit.more')}
+                        </Button>
+                    </div>
                 )}
             </div>
         </>

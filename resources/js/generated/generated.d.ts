@@ -61,6 +61,7 @@ readonly subjectType: string | null,
 readonly subjectId: string | null,
 readonly meta: Record<string | number, any>,
 readonly createdAt: string,
+readonly cursor: string,
 };
 export type AuditLogEntryData = {
 readonly id: string,
@@ -75,6 +76,10 @@ readonly rule: string | null,
 readonly count: number | null,
 readonly allowed: boolean | null,
 readonly createdAt: string,
+};
+export type AuditLogPageData = {
+readonly entries: App.Domains.Compliance.Public.Data.AuditLogEntryData[],
+readonly nextCursor: string | null,
 };
 export type RetentionAnchor = 'wedding_date' | 'created_at' | 'deleted_at';
 export type RetentionRuleData = {

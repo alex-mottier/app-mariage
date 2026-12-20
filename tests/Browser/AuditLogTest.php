@@ -48,3 +48,29 @@ it('reads the sensitive actions as sentences without sideways scrolling', functi
 
     expect($page->script('() => document.documentElement.scrollWidth <= window.innerWidth'))->toBeTrue();
 })->with([[1280, 900], [375, 812]]);
+
+it('loads the next page with "Voir plus", keeps the old lines and drops the button at the end (55c3)', function (int $width, int $height): void {
+    $this->ab->inA(function (): void {
+        $this->travel(-1)->hour();
+        app(RecordAuditEvent::class)(AuditAction::InvitationLinkRegenerated, $this->couple, null, []);
+        $this->travelBack();
+
+        for ($i = 0; $i < 105; $i++) {
+            app(RecordAuditEvent::class)(AuditAction::InvitationLinkRevealed, $this->couple, null, []);
+        }
+    });
+    $this->actingAs($this->couple);
+
+    $page = visit('/w/alpha/audit-log')->on()->desktop()->resize($width, $height);
+
+    $page->assertDontSee('a régénéré')
+        ->assertSee('Voir plus')
+        ->screenshot(true, '55c3-voir-plus-avant-'.$width)
+        ->click('Voir plus')
+        ->assertSee('a régénéré')
+        ->assertDontSee('Voir plus')
+        ->assertNoJavaScriptErrors()
+        ->screenshot(true, '55c3-voir-plus-apres-'.$width);
+
+    expect($page->script('() => document.querySelectorAll("ul[aria-label] li").length'))->toBe(106);
+})->with([[1280, 900], [375, 812]]);
