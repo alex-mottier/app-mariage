@@ -20,6 +20,8 @@ function privacyHost(string $slug): string
  */
 function privacyProps(string $slug): array
 {
+    test()->get(privacyHost($slug).'/confidentialite')->assertOk();
+
     return test()
         ->withHeaders(['X-Inertia' => 'true', 'X-Inertia-Version' => (string) Inertia::getVersion()])
         ->get(privacyHost($slug).'/confidentialite')
