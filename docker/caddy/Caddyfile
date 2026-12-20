@@ -25,8 +25,8 @@
 	tls internal
 
 	# S2 : le jeton d'invitation ne doit apparaître dans aucun journal.
-	# /i/* n'est pas journalisé du tout ; ailleurs, ni query string ni Referer ni cookies.
-	@invitation path /i/*
+	# /i/* et /invitation/* ne sont pas journalisés du tout ; ailleurs, ni query string ni Referer ni cookies.
+	@invitation path /i/* /invitation/*
 	log_skip @invitation
 
 	log {

@@ -67,7 +67,10 @@ class StartHostBoundSession extends StartSession
      */
     protected function storeCurrentUrl(Request $request, $session)
     {
-        if (str_starts_with((string) $request->route()?->getName(), 'guest.invitation')) {
+        $name = (string) $request->route()?->getName();
+
+        // Le jeton d'un lien ne doit pas finir dans `_previous.url` (31a A1 pour l'invité, 22c2 m327 pour le lien d'accès).
+        if (str_starts_with($name, 'guest.invitation') || str_starts_with($name, 'access-link.')) {
             return;
         }
 

@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Http\Controllers\AccessLinkController;
 use App\Http\Controllers\AccountHomeController;
 use App\Http\Controllers\AuditLogController;
 use App\Http\Controllers\DesignReferenceController;
@@ -27,6 +28,15 @@ use Illuminate\Support\Facades\Route;
  */
 
 Route::inertia('/', 'welcome')->name('home');
+
+// Page « Accepter » d'un lien d'accès (tâche 22c2, S1, S11) : le GET n'use rien (robots d'aperçu), seul le POST consomme. Pas de
+// `auth` : sans session, le POST mémorise l'adresse puis passe par la connexion. `noindex`, `no-referrer`, limites de débit (m319).
+Route::middleware(['no.referrer', 'noindex'])->prefix('invitation')->group(function (): void {
+    Route::get('indisponible', [AccessLinkController::class, 'unusable'])->middleware('throttle:access-link-page')->name('access-link.unusable');
+    Route::get('reprendre', [AccessLinkController::class, 'resume'])->middleware('throttle:access-link-page')->name('access-link.resume');
+    Route::get('{token}', [AccessLinkController::class, 'show'])->middleware('throttle:access-link-page')->name('access-link.show');
+    Route::post('{token}', [AccessLinkController::class, 'accept'])->middleware('throttle:access-link-accept')->name('access-link.accept');
+});
 
 Route::middleware(['auth', 'verified'])->group(function () {
     // Arrivée d'un compte (tâche 18e) : un mariage, son back-office ; plusieurs, « Mes mariages » ; aucun, un état vide.

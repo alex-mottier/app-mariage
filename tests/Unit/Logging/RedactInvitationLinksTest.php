@@ -69,3 +69,8 @@ it('keeps an exception chain that holds no link', function (): void {
 
     expect((new RedactInvitationLinks)(rilRecord('x', ['exception' => $chain]))->context['exception'])->toBe($chain);
 });
+
+it('masks the token of an access link page (22c2)', function (): void {
+    expect(RedactInvitationLinks::redactString('POST https://app.example.test/invitation/'.RIL_TOKEN.' failed'))
+        ->toBe('POST https://app.example.test/invitation/[redacted] failed');
+});

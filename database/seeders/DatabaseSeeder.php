@@ -294,7 +294,7 @@ class DatabaseSeeder extends Seeder
             }
 
             $issued = app(IssueAccessLink::class)($issuer, MembershipPreset::CoOrganizer, new \DateInterval('P7D'));
-            $this->command?->info('Demo access link (single use, 7 days, no page opens it yet): token '.$issued->token);
+            $this->command?->info('Demo access link (single use, 7 days): '.route('access-link.show', ['token' => $issued->token]));
         });
     }
 

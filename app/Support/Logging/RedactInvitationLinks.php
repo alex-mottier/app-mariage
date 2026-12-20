@@ -9,7 +9,7 @@ use Monolog\Processor\ProcessorInterface;
 use Throwable;
 
 /**
- * Processeur Monolog (tâche 31b, S2) : remplace le jeton d'un lien d'invitation (`/i/{token}`, avec ou sans barre
+ * Processeur Monolog (tâche 31b, S2) : remplace le jeton d'un lien d'invitation (`/i/{token}` et `/invitation/{token}`, avec ou sans barre
  * oblique initiale) par `[redacted]` dans le message et dans tout le contexte et le champ `extra` d'une ligne de journal.
  * Une exception du contexte dont le message contient un lien est remplacée par une description sans jeton (classe, message
  * nettoyé, fichier et ligne) : la pile n'est pas gardée dans ce seul cas. Toute la chaîne `previous` est parcourue : un lien
@@ -18,7 +18,7 @@ use Throwable;
  */
 final readonly class RedactInvitationLinks implements ProcessorInterface
 {
-    private const string PATTERN = '#(?<![A-Za-z0-9_])(/?i/)[^\s/?\\#"\'<>]+#';
+    private const string PATTERN = '#(?<![A-Za-z0-9_])(/?(?:i|invitation)/)[^\s/?\\#"\'<>]+#';
 
     public function __invoke(LogRecord $record): LogRecord
     {
