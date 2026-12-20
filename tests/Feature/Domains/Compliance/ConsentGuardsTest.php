@@ -184,3 +184,23 @@ describe('no health without a published text (m369)', function (): void {
         expect(AuditEvent::query()->count())->toBe(0);
     });
 });
+
+describe('TRUNCATE (A1, Postgres only)', function (): void {
+    beforeEach(function (): void {
+        if (DB::connection()->getDriverName() !== 'pgsql') {
+            $this->markTestSkipped('Row triggers miss TRUNCATE on PostgreSQL only (SQLite turns truncate() into DELETE).');
+        }
+    });
+
+    it('refuses truncating consent_texts, with the query builder or the model', function (): void {
+        publishedText();
+
+        expect(dbRefusal(fn () => DB::table('consent_texts')->truncate()))->toContain('consent_texts_immutable')
+            ->and(dbRefusal(fn () => ConsentText::query()->toBase()->truncate()))->toContain('consent_texts_immutable')
+            ->and(ConsentText::query()->count())->toBe(1);
+    });
+
+    it('refuses truncating consents', function (): void {
+        expect(dbRefusal(fn () => DB::table('consents')->truncate()))->toContain('consents_immutable');
+    });
+});

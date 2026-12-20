@@ -31,8 +31,12 @@ function allowPeopleWithoutHousehold(): void
     // historique de `ALTER TABLE` ne revalide pas les déclencheurs (sans effet sous Postgres).
     $sqlite = DB::getDriverName() === 'sqlite';
     $sqlite && DB::statement('PRAGMA legacy_alter_table = ON');
-    (require base_path('database/migrations/2026_12_12_100100_make_people_household_id_not_null.php'))->down();
-    $sqlite && DB::statement('PRAGMA legacy_alter_table = OFF');
+
+    try {
+        (require base_path('database/migrations/2026_12_12_100100_make_people_household_id_not_null.php'))->down();
+    } finally {
+        $sqlite && DB::statement('PRAGMA legacy_alter_table = OFF');
+    }
 }
 
 function runAttachMigration(): void
