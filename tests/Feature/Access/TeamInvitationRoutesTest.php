@@ -8,6 +8,8 @@ use App\Domains\Access\Internal\Membership;
 use App\Domains\Access\Public\MembershipPreset;
 use App\Domains\Access\Public\Permission;
 use App\Domains\Access\Public\Queries\ListPendingAccessLinks;
+use App\Domains\Compliance\Internal\AuditEvent;
+use App\Domains\Compliance\Public\AuditAction;
 use App\Domains\Core\Internal\Person;
 use App\Models\User;
 use Illuminate\Support\Facades\Date;
@@ -21,6 +23,11 @@ use Tests\Support\Tenancy\TenantAB;
 function invitationsUrl(string $slug): string
 {
     return 'https://'.config('hosts.app').'/w/'.$slug.'/team/invitations';
+}
+
+function teamScreenUrl(string $slug): string
+{
+    return 'https://'.config('hosts.app').'/w/'.$slug.'/team';
 }
 
 /** @param  array<string, mixed>  $overrides */
@@ -154,5 +161,33 @@ describe('pending list', function (): void {
 
         $this->actingAs($this->userB)->get('https://'.config('hosts.app').'/w/bravo/team')->assertOk()
             ->assertInertia(fn ($page) => $page->has('invitations.links', 1)->where('invitations.links.0.id', $theirs->id));
+    });
+});
+
+describe('expiry audit on opening the team screen (m347)', function (): void {
+    it('records the expiration of a link when the team screen opens, once, and only for this wedding', function (): void {
+        $stale = accountInvitation($this, ['expires_at' => Date::now()->subHour(), 'created_at' => Date::now()->subDays(2)]);
+        $theirs = accountInvitation($this, ['expires_at' => Date::now()->subHour(), 'created_at' => Date::now()->subDays(2)], 'B');
+
+        $this->actingAs($this->couple)->get(teamScreenUrl('alpha'))->assertOk();
+        $this->actingAs($this->couple)->get(teamScreenUrl('alpha'))->assertOk();
+
+        $this->ab->actAsA();
+        $events = AuditEvent::query()->where('action', AuditAction::AccessLinkExpired)->get();
+        expect($events)->toHaveCount(1)->and($events->first()->subject_id)->toBe($stale->id);
+
+        $this->ab->inB(function () use ($theirs): void {
+            expect(AuditEvent::query()->where('action', AuditAction::AccessLinkExpired)->count())->toBe(0)
+                ->and(AccountInvitation::query()->findOrFail($theirs->id)->expiry_recorded_at)->toBeNull();
+        });
+    });
+
+    it('does not open the audit trail to a member without team.manage', function (): void {
+        accountInvitation($this, ['expires_at' => Date::now()->subHour()]);
+
+        $this->actingAs($this->coOrganizer)->get(teamScreenUrl('alpha'))->assertForbidden();
+
+        $this->ab->actAsA();
+        expect(AuditEvent::query()->where('action', AuditAction::AccessLinkExpired)->count())->toBe(0);
     });
 });
