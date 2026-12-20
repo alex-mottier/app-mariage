@@ -45,6 +45,21 @@ export const admin = {
     'admin.weddings.dateUndefined': 'À définir',
     'admin.weddings.empty': 'Aucun mariage pour l’instant.',
     'admin.weddings.new': 'Nouveau mariage',
+    'admin.wedding.back': '← Tous les mariages',
+    'admin.wedding.date': 'Date du mariage',
+    'admin.wedding.site': 'Adresse du site',
+    'admin.wedding.link.title': 'Lien d’accès des mariés',
+    'admin.wedding.link.intro':
+        'Génère un lien à usage unique, valable 7 jours, pour que les mariés rejoignent leur mariage. Un nouveau lien annule le précédent. Chaque génération est journalisée.',
+    'admin.wedding.link.generate': 'Générer le lien des mariés',
+    'admin.wedding.link.processing': 'Génération…',
+    'admin.wedding.link.once':
+        'Copiez ce lien maintenant : il ne sera plus affiché.',
+    'admin.wedding.link.label': 'Lien des mariés',
+    'admin.wedding.link.copy': 'Copier le lien',
+    'admin.wedding.link.copied': 'Lien copié.',
+    'admin.wedding.link.failed': 'Le lien n’a pas pu être généré. Réessayez.',
+    'admin.wedding.link.expires': 'Valable jusqu’au {date}.',
     'admin.weddingForm.head': 'Nouveau mariage',
     'admin.weddingForm.title': 'Nouveau mariage',
     'admin.weddingForm.intro':

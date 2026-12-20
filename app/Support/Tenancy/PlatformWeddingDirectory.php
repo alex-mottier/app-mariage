@@ -32,4 +32,26 @@ final readonly class PlatformWeddingDirectory
 
         return $rows;
     }
+
+    /**
+     * Un mariage désigné par son slug (fiche de la console), ou null. Mêmes colonnes, plus l'id (pour le journal) : jamais le lieu ni une donnée de santé.
+     *
+     * @return array{id: string, slug: string, partner_one: string|null, partner_two: string|null, wedding_date: string|null}|null
+     */
+    public function find(string $slug): ?array
+    {
+        $row = DB::table('weddings')->where('slug', $slug)->first(['id', 'slug', 'partner_one', 'partner_two', 'wedding_date']);
+
+        if ($row === null) {
+            return null;
+        }
+
+        return [
+            'id' => (string) $row->id,
+            'slug' => (string) $row->slug,
+            'partner_one' => $row->partner_one === null ? null : (string) $row->partner_one,
+            'partner_two' => $row->partner_two === null ? null : (string) $row->partner_two,
+            'wedding_date' => $row->wedding_date === null ? null : substr((string) $row->wedding_date, 0, 10),
+        ];
+    }
 }

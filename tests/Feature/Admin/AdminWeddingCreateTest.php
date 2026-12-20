@@ -139,6 +139,7 @@ it('serves the new wedding form to a platform admin only', function (): void {
 
 it('encrypts the Inertia history on every console page behind the guard (m307)', function (): void {
     createSignedIn($this);
+    (new Wedding(['slug' => 'lea-et-marc', 'partner_one' => 'Léa', 'partner_two' => 'Marc']))->save();
 
     $routes = collect(Route::getRoutes()->getRoutes())
         ->filter(fn ($route): bool => $route->getDomain() === config('hosts.admin') && in_array('GET', $route->methods(), true)
@@ -147,6 +148,6 @@ it('encrypts the Inertia history on every console page behind the guard (m307)',
     expect($routes)->not->toBeEmpty();
 
     foreach ($routes as $route) {
-        $this->get('https://'.config('hosts.admin').'/'.ltrim($route->uri(), '/'))->assertOk()->assertSee('"encryptHistory":true', false);
+        $this->get('https://'.config('hosts.admin').'/'.ltrim(str_replace('{slug}', 'lea-et-marc', $route->uri()), '/'))->assertOk()->assertSee('"encryptHistory":true', false);
     }
 });
