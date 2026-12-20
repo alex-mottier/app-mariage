@@ -4,6 +4,8 @@ import { useState } from 'react';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import InviteSection from '@/team/invite-section';
+import PendingLinks from '@/team/pending-links';
 import RemoveMemberDialog from '@/team/remove-dialog';
 import { t } from '@/team/t';
 import { currentWeddingSlug } from '@/shell/wedding-switcher';
@@ -11,6 +13,7 @@ import { currentWeddingSlug } from '@/shell/wedding-switcher';
 type MemberData = App.Domains.Access.Public.Data.TeamMemberData;
 type TeamProps = {
     team: App.Domains.Access.Public.Data.TeamData;
+    invitations: App.Domains.Access.Public.Data.PendingAccessLinksData;
     errors?: Record<string, string>;
 };
 
@@ -23,7 +26,7 @@ const displayName = (member: MemberData): string =>
  * retirable n'a pas de bouton (jamais grisée, sauf le dernier compte des mariés qui l'explique).
  */
 export default function WeddingTeam() {
-    const { team, errors } = usePage<TeamProps>().props;
+    const { team, invitations, errors } = usePage<TeamProps>().props;
     const { url } = usePage();
     const slug = currentWeddingSlug(url) ?? '';
     const [target, setTarget] = useState<MemberData | null>(null);
@@ -50,6 +53,11 @@ export default function WeddingTeam() {
                         </AlertDescription>
                     </Alert>
                 )}
+                <InviteSection />
+                <PendingLinks invitations={invitations} />
+                <h2 className="mb-2 text-lg font-semibold">
+                    {t('team.list.title')}
+                </h2>
                 <ul aria-label={t('team.list.label')}>
                     {team.members.map((member) => (
                         <li

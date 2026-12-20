@@ -21,6 +21,17 @@ export type InvitationLinkData = {
 active: boolean,
 createdAt: string | null,
 };
+export type PendingAccessLinkData = {
+id: string,
+preset: string,
+state: string,
+createdAt: string,
+expiresAt: string,
+};
+export type PendingAccessLinksData = {
+links: App.Domains.Access.Public.Data.PendingAccessLinkData[],
+total: number,
+};
 export type PlatformWeddingData = {
 slug: string,
 partnerOne: string | null,
