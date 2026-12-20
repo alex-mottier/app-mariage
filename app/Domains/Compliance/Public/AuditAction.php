@@ -38,6 +38,7 @@ enum AuditAction: string
     case AccessLinkExpired = 'access_link.expired';
     case AccessLinkRevoked = 'access_link.revoked';
     case AccessLinkAutoRevoked = 'access_link.auto_revoked';
+    case ConsentTextUnpublished = 'consent.text_unpublished';
 
     /**
      * Liste blanche des clés de `meta` de l'action (S12) : clé => type. Type = `'uuid'`, `'int'`, `'bool'`, le nom d'une
@@ -73,6 +74,8 @@ enum AuditAction: string
             self::WeddingCreatedByAdmin => [],
             // Un lien d'accès à usage unique (S1, S11) : le lien est le sujet, seul le préréglage est noté, jamais le jeton ni son empreinte.
             self::AccessLinkIssued, self::AccessLinkAccepted, self::AccessLinkExpired, self::AccessLinkRevoked, self::AccessLinkAutoRevoked => ['preset' => MembershipPreset::class],
+            // Une donnée de santé refusée faute de texte de consentement publié (S12) : seule la finalité (constante) est notée.
+            self::ConsentTextUnpublished => ['purpose' => ['health_allergies', 'health_on_behalf']],
         };
     }
 
