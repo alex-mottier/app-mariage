@@ -11,6 +11,8 @@ use App\Domains\Compliance\Internal\PlatformAuditEvent;
 use App\Domains\Compliance\Public\AuditAction;
 use App\Domains\Compliance\Public\PlatformAuditAction;
 use App\Models\User;
+use Illuminate\Support\Facades\Crypt;
+use Illuminate\Support\Facades\DB;
 use Tests\Support\Tenancy\TenantAB;
 
 /*
@@ -72,12 +74,72 @@ it('accepts on POST for a signed-in account, joins the wedding and lands in its 
         ->and(AuditEvent::query()->where('action', AuditAction::AccessLinkAccepted)->count())->toBe(1);
 });
 
-it('keeps the token across the login when the visitor has no session, then returns to the page', function (): void {
+it('keeps the token across the login encrypted in the session, with an intended URL that has no token (A2)', function (): void {
     $response = $this->post(accessUrl($this->token));
 
     $response->assertRedirect(route('login'));
-    expect(session('url.intended'))->toBe(accessUrl($this->token))
+    expect(session('url.intended'))->toBe(accessUrl('reprendre'))
+        ->and(session('access_link.pending'))->toBeString()->not->toContain($this->token)
+        ->and(Crypt::decryptString(session('access_link.pending')))->toContain($this->token)
         ->and(AccountInvitation::query()->whereNotNull('consumed_at')->count())->toBe(0);
+});
+
+it('never writes the token in clear in the sessions table, after the GET (A2)', function (): void {
+    config(['session.driver' => 'database']);
+
+    $this->get(accessUrl($this->token))->assertOk();
+
+    expect(DB::table('sessions')->count())->toBe(1)
+        ->and(DB::table('sessions')->get()->map(fn (object $row): string => json_encode($row).base64_decode((string) $row->payload))->implode(''))->not->toContain($this->token);
+});
+
+it('never writes the token in clear in the sessions table, after the POST (A2)', function (): void {
+    config(['session.driver' => 'database']);
+
+    $this->post(accessUrl($this->token))->assertRedirect(route('login'));
+
+    $dump = DB::table('sessions')->get()->map(fn (object $row): string => json_encode($row).base64_decode((string) $row->payload))->implode('');
+    expect($dump)->toContain('"access_link":{"pending"')->toContain('"intended":"https:')->not->toContain($this->token);
+});
+
+it('resumes after the login: one pull, back to the page where Accept must be clicked again', function (): void {
+    $this->post(accessUrl($this->token));
+
+    $this->actingAs($this->newcomer)->get(accessUrl('reprendre'))->assertRedirect(accessUrl($this->token));
+    expect(session()->has('access_link.pending'))->toBeFalse()
+        ->and(AccountInvitation::query()->whereNotNull('consumed_at')->count())->toBe(0);
+
+    $this->actingAs($this->newcomer)->get(accessUrl('reprendre'))->assertRedirect(accessUrl('indisponible'));
+});
+
+it('refuses to resume after 15 minutes', function (): void {
+    $this->post(accessUrl($this->token));
+
+    $this->travel(15)->minutes();
+    $this->travel(1)->seconds();
+
+    $this->actingAs($this->newcomer)->get(accessUrl('reprendre'))->assertRedirect(accessUrl('indisponible'));
+    expect(session()->has('access_link.pending'))->toBeFalse();
+});
+
+it('refuses to resume when nothing is pending or the value is garbage', function (): void {
+    $this->actingAs($this->newcomer)->get(accessUrl('reprendre'))->assertRedirect(accessUrl('indisponible'));
+
+    $this->withSession(['access_link.pending' => 'garbage'])->actingAs($this->newcomer)->get(accessUrl('reprendre'))->assertRedirect(accessUrl('indisponible'));
+});
+
+it('forgets the pending token on logout', function (): void {
+    $this->actingAs($this->newcomer)->withSession(['access_link.pending' => Crypt::encryptString(json_encode(['token' => $this->token, 'at' => now()->getTimestamp()]))]);
+
+    $this->post(route('logout'));
+
+    expect(session()->has('access_link.pending'))->toBeFalse();
+});
+
+it('does not keep the link in the previous URL of the session (m327)', function (): void {
+    $this->actingAs($this->newcomer)->get(accessUrl($this->token))->assertOk();
+
+    expect((string) session('_previous.url'))->not->toContain($this->token);
 });
 
 it('sends an account with an unverified address to the verification notice, without consuming', function (): void {
@@ -158,6 +220,7 @@ describe('rate limits (m319)', function (): void {
         expect(Membership::query()->where('user_id', $this->newcomer->id)->count())->toBe(0);
         $event = PlatformAuditEvent::query()->where('action', PlatformAuditAction::AccessLinkThrottled)->sole();
         expect($event->context)->toBe(['limiter' => 'access-link.accept'])
+            ->and($event->user_id)->toBe($this->newcomer->id)
             ->and(json_encode($event->toArray()))->not->toContain($this->token);
     });
 

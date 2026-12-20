@@ -58,7 +58,7 @@ final class AccessLinkRateLimitServiceProvider extends ServiceProvider
     {
         return static function (Request $request, array $headers) use ($limiter, $ip): never {
             RateLimiter::attempt('access-link-audit|'.$limiter.'|'.$ip, 1, static function () use ($request, $limiter): void {
-                app(RecordPlatformAuditEvent::class)(PlatformAuditAction::AccessLinkThrottled, $request, null, ['limiter' => $limiter]);
+                app(RecordPlatformAuditEvent::class)(PlatformAuditAction::AccessLinkThrottled, $request, $request->user(), ['limiter' => $limiter]);
             }, 60);
 
             throw new ThrottleRequestsException('Too Many Attempts.', null, $headers);

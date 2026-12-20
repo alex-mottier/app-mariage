@@ -33,6 +33,7 @@ Route::inertia('/', 'welcome')->name('home');
 // `auth` : sans session, le POST mémorise l'adresse puis passe par la connexion. `noindex`, `no-referrer`, limites de débit (m319).
 Route::middleware(['no.referrer', 'noindex'])->prefix('invitation')->group(function (): void {
     Route::get('indisponible', [AccessLinkController::class, 'unusable'])->middleware('throttle:access-link-page')->name('access-link.unusable');
+    Route::get('reprendre', [AccessLinkController::class, 'resume'])->middleware('throttle:access-link-page')->name('access-link.resume');
     Route::get('{token}', [AccessLinkController::class, 'show'])->middleware('throttle:access-link-page')->name('access-link.show');
     Route::post('{token}', [AccessLinkController::class, 'accept'])->middleware('throttle:access-link-accept')->name('access-link.accept');
 });
