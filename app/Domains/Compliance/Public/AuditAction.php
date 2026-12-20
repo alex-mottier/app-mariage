@@ -35,6 +35,7 @@ enum AuditAction: string
     case WeddingCreatedByAdmin = 'wedding.created_by_admin';
     case AccessLinkIssued = 'access_link.issued';
     case AccessLinkAccepted = 'access_link.accepted';
+    case AccessLinkExpired = 'access_link.expired';
     case AccessLinkRevoked = 'access_link.revoked';
 
     /**
@@ -70,7 +71,7 @@ enum AuditAction: string
             // Un mariage créé depuis la console plateforme (S11) : le mariage est le sujet, jamais les prénoms ni la date.
             self::WeddingCreatedByAdmin => [],
             // Un lien d'accès à usage unique (S1, S11) : le lien est le sujet, seul le préréglage est noté, jamais le jeton ni son empreinte.
-            self::AccessLinkIssued, self::AccessLinkAccepted, self::AccessLinkRevoked => ['preset' => MembershipPreset::class],
+            self::AccessLinkIssued, self::AccessLinkAccepted, self::AccessLinkExpired, self::AccessLinkRevoked => ['preset' => MembershipPreset::class],
         };
     }
 

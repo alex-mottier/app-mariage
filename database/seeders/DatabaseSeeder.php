@@ -10,7 +10,7 @@ use App\Domains\Access\Public\Actions\CreateGroup;
 use App\Domains\Access\Public\Actions\CreateWeddingAsPlatformAdmin;
 use App\Domains\Access\Public\Actions\EnsureMembership;
 use App\Domains\Access\Public\Actions\GrantPermission;
-use App\Domains\Access\Public\Actions\IssueAccessLink;
+use App\Domains\Access\Public\Actions\InviteCoOrganizer;
 use App\Domains\Access\Public\Actions\IssueInvitationLink;
 use App\Domains\Access\Public\MembershipPreset;
 use App\Domains\Access\Public\Permission;
@@ -295,7 +295,7 @@ class DatabaseSeeder extends Seeder
                 return;
             }
 
-            $issued = app(IssueAccessLink::class)($issuer, MembershipPreset::CoOrganizer, new \DateInterval('P7D'));
+            $issued = app(InviteCoOrganizer::class)($issuer, MembershipPreset::CoOrganizer, new \DateInterval('P7D'));
             $this->command?->info('Demo access link (single use, 7 days): '.route('access-link.show', ['token' => $issued->token]));
         });
     }
