@@ -15,6 +15,32 @@ export const guest = {
     'guest.home.invitation.title': 'Vous avez une invitation ?',
     'guest.home.invitation.body':
         'Ouvrez le lien ou scannez le QR code reçu avec votre invitation pour voir le programme et répondre.',
+    'guest.footer.privacy': 'Confidentialité',
+    'guest.privacy.title': 'Confidentialité',
+    'guest.privacy.draft':
+        'Texte provisoire, en attente de relecture juridique.',
+    'guest.privacy.intro':
+        'Ce site sert à organiser notre mariage. Voici ce que nous faisons de vos informations.',
+    'guest.privacy.who.title': 'Qui est responsable',
+    'guest.privacy.who.body':
+        'Les mariés décident de l’usage des informations de leurs invités. La plateforme qui héberge ce site les traite pour leur compte, en Suisse.',
+    'guest.privacy.who.bodyNames':
+        'Les mariés ({names}) décident de l’usage des informations de leurs invités. La plateforme qui héberge ce site les traite pour leur compte, en Suisse.',
+    'guest.privacy.data.title': 'Ce que nous gardons',
+    'guest.privacy.data.body':
+        'Votre nom, vos réponses à l’invitation et, si vous le choisissez, vos allergies ou votre régime. Rien d’autre n’est demandé.',
+    'guest.privacy.health.title': 'Allergies et régimes',
+    'guest.privacy.health.body':
+        'Cette information est facultative. Elle n’est enregistrée que si vous cochez vous-même la case de consentement, jamais cochée d’avance. Elle est effacée peu après le mariage.',
+    'guest.privacy.rights.title': 'Vos droits',
+    'guest.privacy.rights.body':
+        'Vous pouvez corriger ou effacer vos informations avec votre lien d’invitation, ou demander aux mariés de le faire.',
+    'guest.privacy.consents.title': 'Textes de consentement en vigueur',
+    'guest.privacy.consents.version': 'Version {version}, publiée le {day}',
+    'guest.privacy.consent.health_allergies': 'Allergies et régime',
+    'guest.privacy.consent.health_on_behalf':
+        'Pour les autres personnes du foyer',
+    'guest.privacy.back': 'Retour à l’accueil',
     'guest.greeting.hello': 'Bonjour {names}',
     'guest.greeting.join': '{head} et {last}',
     'guest.greeting.separator': ', ',

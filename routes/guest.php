@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Http\Controllers\GuestHomeController;
 use App\Http\Controllers\GuestHouseholdController;
 use App\Http\Controllers\GuestInvitationController;
+use App\Http\Controllers\GuestPrivacyController;
 use App\Http\Controllers\GuestRsvpController;
 use App\Http\Middleware\ThrottleGuestInvitation;
 use Illuminate\Support\Facades\Route;
@@ -18,6 +19,9 @@ use Illuminate\Support\Facades\Route;
  */
 
 Route::get('/', GuestHomeController::class)->name('guest.home');
+
+// Page de confidentialité (44b, C3) : publique, identique pour tous, lien dans le pied de page de chaque page. Chemin fixe : le pied de page le connaît (test).
+Route::get('/confidentialite', GuestPrivacyController::class)->name('guest.privacy');
 
 // « Ce n'est pas vous ? » (31c, S3) : POST (CSRF du groupe `web`), invalide la session du foyer.
 Route::post('/non-merci', [GuestHouseholdController::class, 'forget'])->name('guest.household.forget');
