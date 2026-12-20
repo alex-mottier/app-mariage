@@ -30,9 +30,19 @@ final class ReservedClasses
         ],
         'App\Support\Tenancy\PlatformWeddingDirectory' => [
             'app/Domains/Access/Public/Queries/ListWeddingsAsPlatformAdmin.php',
+            'app/Domains/Access/Public/Queries/ShowWeddingAsPlatformAdmin.php',
         ],
         'App\Domains\Access\Public\Queries\ListWeddingsAsPlatformAdmin' => [
             'app/Http/Controllers/Admin/AdminWeddingListController.php',
+        ],
+        'App\Domains\Access\Public\Queries\ShowWeddingAsPlatformAdmin' => [
+            'app/Http/Controllers/Admin/AdminWeddingShowController.php',
+        ],
+        'App\Domains\Access\Public\Actions\IssueCoupleLinkAsPlatformAdmin' => [
+            'app/Http/Controllers/Admin/AdminWeddingShowController.php',
+        ],
+        'App\Domains\Access\Public\Actions\IssueAccessLinkAsPlatformAdmin' => [
+            'app/Domains/Access/Public/Actions/IssueCoupleLinkAsPlatformAdmin.php',
         ],
     ];
 

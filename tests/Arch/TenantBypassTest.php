@@ -6,10 +6,13 @@ use App\Domains\Access\Internal\AccountInvitationIndex;
 use App\Domains\Access\Internal\InvitationLinkIndex;
 use App\Domains\Access\Internal\MembershipIndex;
 use App\Domains\Access\Public\Actions\AcceptAccessLink;
+use App\Domains\Access\Public\Actions\IssueAccessLinkAsPlatformAdmin;
+use App\Domains\Access\Public\Actions\IssueCoupleLinkAsPlatformAdmin;
 use App\Domains\Access\Public\Queries\CanAccessWedding;
 use App\Domains\Access\Public\Queries\ListUserWeddings;
 use App\Domains\Access\Public\Queries\ListWeddingsAsPlatformAdmin;
 use App\Domains\Access\Public\Queries\ResolveInvitationToken;
+use App\Domains\Access\Public\Queries\ShowWeddingAsPlatformAdmin;
 use App\Domains\Compliance\Internal\AuditEventBuilder;
 use App\Domains\Guests\Internal\RsvpSubmissionBuilder;
 use App\Support\Tenancy\PlatformWeddingDirectory;
@@ -109,6 +112,9 @@ const BYPASS_ALLOWLIST = [
     'app/Domains/Access/Internal/AccountInvitationIndex.php' => [
         'raw' => 'newBaseQueryBuilder() : l\'index des liens d\'accès est en lecture seule et ne lit que « une empreinte de jeton » (RootQueryBuilder)',
         'wedding_id' => 'COLUMNS : colonnes lues par l\'index (id et mariage du jeton, jamais l\'empreinte rendue)',
+    ],
+    'app/Domains/Access/Public/Actions/IssueCoupleLinkAsPlatformAdmin.php' => [
+        'wedding-query' => 'retrouve par son slug le mariage désigné par la console, après avoir revérifié l\'administrateur (le contexte est posé par l\'Action d\'émission)',
     ],
     'app/Domains/Access/Public/Actions/AcceptAccessLink.php' => [
         'wedding-query' => 'retrouve par son id le mariage que désigne le jeton, avant de poser le contexte (le compte n\'est pas encore membre)',
@@ -217,9 +223,22 @@ arch('the memberships index is only used by the Queries CanAccessWedding and Lis
     ->toOnlyBeUsedIn([CanAccessWedding::class, ListUserWeddings::class]);
 
 // S5, S11 (A1) : la porte qui liste tous les mariages n'a qu'un appelant (la Query auditée), et la Query qu'un contrôleur de la console.
-arch('the platform wedding directory is only used by the ListWeddingsAsPlatformAdmin Query')
+arch('the platform wedding directory is only used by the ListWeddingsAsPlatformAdmin and ShowWeddingAsPlatformAdmin Queries')
     ->expect(PlatformWeddingDirectory::class)
-    ->toOnlyBeUsedIn([ListWeddingsAsPlatformAdmin::class]);
+    ->toOnlyBeUsedIn([ListWeddingsAsPlatformAdmin::class, ShowWeddingAsPlatformAdmin::class]);
+
+arch('the ShowWeddingAsPlatformAdmin Query is only used by the admin controllers')
+    ->expect(ShowWeddingAsPlatformAdmin::class)
+    ->toOnlyBeUsedIn(['App\Http\Controllers\Admin']);
+
+// S1, S11 (m316) : l'émission d'un lien par la console n'a qu'un appelant, l'Action par slug ; celle-ci, que les contrôleurs de la console.
+arch('the platform access link issuer is only used by the console couple link Action')
+    ->expect(IssueAccessLinkAsPlatformAdmin::class)
+    ->toOnlyBeUsedIn([IssueCoupleLinkAsPlatformAdmin::class]);
+
+arch('the console couple link Action is only used by the admin controllers')
+    ->expect(IssueCoupleLinkAsPlatformAdmin::class)
+    ->toOnlyBeUsedIn(['App\Http\Controllers\Admin']);
 
 arch('the ListWeddingsAsPlatformAdmin Query is only used by the admin controllers')
     ->expect(ListWeddingsAsPlatformAdmin::class)
