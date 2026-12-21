@@ -18,13 +18,12 @@ use App\Support\Tenancy\WeddingContext;
 final readonly class GetWeddingHome
 {
     public function __construct(
-        private WeddingContext $context,
         private CountWeddingMembers $countMembers,
     ) {}
 
     public function __invoke(bool $canManageTeam): WeddingHomeData
     {
-        $wedding = $this->context->wedding();
+        $wedding = WeddingContext::current()->wedding();
         $partnerOne = $this->filled($wedding->partner_one);
         $partnerTwo = $this->filled($wedding->partner_two);
 

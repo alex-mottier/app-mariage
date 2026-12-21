@@ -15,11 +15,9 @@ use App\Support\Tenancy\WeddingContext;
  */
 final readonly class UnpinWedding
 {
-    public function __construct(private WeddingContext $context) {}
-
     public function __invoke(Wedding $wedding, User $user): void
     {
-        $this->context->run($wedding, static function () use ($user): void {
+        WeddingContext::current()->run($wedding, static function () use ($user): void {
             $membership = Membership::query()->where('user_id', $user->getKey())->first();
 
             if ($membership instanceof Membership && $membership->pinned_at !== null) {

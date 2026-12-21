@@ -37,7 +37,7 @@ final class RestoreWeddingContext
 
     public function handle(object $job, Closure $next): mixed
     {
-        $context = app(WeddingContext::class);
+        $context = WeddingContext::current();
         $carrier = $this->carrier($job);
         $weddingId = $carrier?->weddingId();
 

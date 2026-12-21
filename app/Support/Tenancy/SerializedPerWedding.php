@@ -31,7 +31,7 @@ final readonly class SerializedPerWedding
      */
     public function __invoke(string $name, Closure $work): mixed
     {
-        $weddingId = app(WeddingContext::class)->id();
+        $weddingId = WeddingContext::current()->id();
 
         return DB::transaction(static function () use ($weddingId, $name, $work): mixed {
             if (DB::connection()->getDriverName() === 'pgsql') {

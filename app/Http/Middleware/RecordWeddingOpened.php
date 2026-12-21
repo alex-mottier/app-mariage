@@ -20,7 +20,7 @@ use Throwable;
  */
 final readonly class RecordWeddingOpened
 {
-    public function __construct(private WeddingContext $context, private RecordWeddingOpenedAction $record) {}
+    public function __construct(private RecordWeddingOpenedAction $record) {}
 
     public function handle(Request $request, Closure $next): Response
     {
@@ -33,10 +33,10 @@ final readonly class RecordWeddingOpened
             && $response->isSuccessful()
             && ! $this->isPrefetch($request)
             && ! $request->headers->has('X-Inertia-Partial-Data')
-            && $this->context->has()
+            && WeddingContext::current()->has()
         ) {
             try {
-                ($this->record)($this->context->wedding(), $user);
+                ($this->record)(WeddingContext::current()->wedding(), $user);
             } catch (Throwable $exception) {
                 // Une préférence personnelle ne doit jamais faire échouer la page : journalisée, la page est servie.
                 report($exception);

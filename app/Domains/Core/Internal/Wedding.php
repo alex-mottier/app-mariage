@@ -66,7 +66,7 @@ final class Wedding extends Model
     /** Ce mariage est celui du contexte (m51 : sujet d'un événement d'audit). Sans contexte, `MissingWeddingContext`. */
     public function belongsToContextWedding(): bool
     {
-        return $this->getKey() === app(WeddingContext::class)->id();
+        return $this->getKey() === WeddingContext::current()->id();
     }
 
     public function isPublished(): bool
@@ -167,7 +167,7 @@ final class Wedding extends Model
      */
     protected function setKeysForSaveQuery($query)
     {
-        $expected = app(WeddingContext::class)->id();
+        $expected = WeddingContext::current()->id();
         $actual = $this->getKeyForSaveQuery();
 
         if ($actual !== $expected) {
@@ -276,7 +276,7 @@ final class Wedding extends Model
      */
     public function resolveRouteBinding($value, $field = null): ?Model
     {
-        $wedding = app(WeddingContext::class)->wedding();
+        $wedding = WeddingContext::current()->wedding();
 
         return is_string($value) && $wedding->getAttribute($field ?? $this->getRouteKeyName()) === $value ? $wedding : null;
     }
