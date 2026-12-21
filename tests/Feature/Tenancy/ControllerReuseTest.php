@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Domains\Core\Internal\Wedding;
+use App\Http\Middleware\HandleInertiaRequests;
 use Illuminate\Container\Container;
 use Illuminate\Contracts\Http\Kernel as HttpKernel;
 use Illuminate\Foundation\Application;
@@ -10,7 +11,6 @@ use Illuminate\Http\Request;
 use Illuminate\Routing\Route as RoutingRoute;
 use Illuminate\Support\Facades\Facade;
 use Illuminate\Support\Facades\Route;
-use Inertia\Inertia;
 use Laravel\Octane\ApplicationFactory;
 use Laravel\Octane\Testing\Fakes\FakeClient;
 use Laravel\Octane\Testing\Fakes\FakeWorker;
@@ -38,7 +38,8 @@ function reuseGuestUrl(string $slug): string
 function reuseGuestRequest(string $slug): Request
 {
     $request = Request::create(reuseGuestUrl($slug));
-    $request->headers->add(['X-Inertia' => 'true', 'X-Inertia-Version' => (string) Inertia::getVersion()]);
+    // Version des assets telle que le middleware la calcule (hash du manifeste Vite s'il existe), sinon 409.
+    $request->headers->add(['X-Inertia' => 'true', 'X-Inertia-Version' => (string) app(HandleInertiaRequests::class)->version($request)]);
 
     return $request;
 }
@@ -48,7 +49,7 @@ function reuseCreateRequest(string $slug): Request
     return Request::create('https://'.config('hosts.admin').'/_test/create-wedding', 'POST', ['slug' => $slug]);
 }
 
-function registerCreateProbe(Application $app): void
+function reuseRegisterCreateProbe(Application $app): void
 {
     $app->make('router')->middleware('web')->withoutMiddleware('web')
         ->domain(config('hosts.admin'))
@@ -61,7 +62,7 @@ function registerCreateProbe(Application $app): void
  * @param  list<Request>  $requests
  * @return list<Response>
  */
-function throughOctaneWorker(array $requests): array
+function reuseThroughOctaneWorker(array $requests): array
 {
     $pdo = DB::connection()->getPdo();
     $previous = Container::getInstance();
@@ -80,7 +81,7 @@ function throughOctaneWorker(array $requests): array
             $connection->setPdo($this->pdo);
             // Le PDO partagé est déjà dans la transaction du test (RefreshDatabase) : le worker passe par des savepoints.
             (fn () => $this->transactions = 1)->call($connection);
-            registerCreateProbe($app);
+            reuseRegisterCreateProbe($app);
 
             return $app;
         }
@@ -110,9 +111,9 @@ function throughOctaneWorker(array $requests): array
  * @param  list<Request>  $requests
  * @return list<Response>
  */
-function throughLongLivedServer(array $requests): array
+function reuseThroughLongLivedServer(array $requests): array
 {
-    registerCreateProbe(app());
+    reuseRegisterCreateProbe(app());
 
     return array_map(function (Request $request): Response {
         $kernel = app(HttpKernel::class);
@@ -126,7 +127,7 @@ function throughLongLivedServer(array $requests): array
     }, $requests);
 }
 
-function failureOf(Response $response): string
+function reuseFailureOf(Response $response): string
 {
     $exception = property_exists($response, 'exception') ? $response->exception : null;
 
@@ -134,20 +135,20 @@ function failureOf(Response $response): string
 }
 
 /** @param  list<Response>  $responses */
-function partnersOf(array $responses): array
+function reusePartnersOf(array $responses): array
 {
     return array_map(function (Response $response): mixed {
-        expect($response->getStatusCode())->toBe(200, failureOf($response));
+        expect($response->getStatusCode())->toBe(200, reuseFailureOf($response));
 
         return json_decode((string) $response->getContent(), true)['props']['wedding']['partnerOne'];
     }, $responses);
 }
 
 /** @param  list<Response>  $responses */
-function creationsOf(array $responses): array
+function reuseCreationsOf(array $responses): array
 {
     return array_map(function (Response $response): mixed {
-        expect($response->getStatusCode())->toBe(200, failureOf($response));
+        expect($response->getStatusCode())->toBe(200, reuseFailureOf($response));
 
         return json_decode((string) $response->getContent(), true);
     }, $responses);
@@ -159,27 +160,27 @@ beforeEach(function (): void {
 });
 
 $cycles = [
-    'Octane worker' => fn (array $requests): array => throughOctaneWorker($requests),
-    'long-lived server that keeps controllers' => fn (array $requests): array => throughLongLivedServer($requests),
+    'Octane worker' => fn (array $requests): array => reuseThroughOctaneWorker($requests),
+    'long-lived server that keeps controllers' => fn (array $requests): array => reuseThroughLongLivedServer($requests),
 ];
 
 it('serves each guest site its own wedding, request after request', function (Closure $cycle): void {
     $responses = $cycle([reuseGuestRequest('alpha'), reuseGuestRequest('bravo'), reuseGuestRequest('alpha')]);
 
-    expect(partnersOf($responses))->toBe(['Alice', 'Béa', 'Alice']);
+    expect(reusePartnersOf($responses))->toBe(['Alice', 'Béa', 'Alice']);
 })->with($cycles);
 
 it('creates each wedding with its own base events, request after request', function (Closure $cycle): void {
     $responses = $cycle([reuseCreateRequest('charlie'), reuseCreateRequest('delta')]);
 
-    expect(creationsOf($responses))->toBe([
+    expect(reuseCreationsOf($responses))->toBe([
         ['slug' => 'charlie', 'events' => ['Cérémonie', 'Repas']],
         ['slug' => 'delta', 'events' => ['Cérémonie', 'Repas']],
     ]);
 })->with($cycles);
 
 it('keeps the controller on the route in the long-lived cycle, which is what this test relies on', function (): void {
-    throughLongLivedServer([reuseCreateRequest('echo')]);
+    reuseThroughLongLivedServer([reuseCreateRequest('echo')]);
 
     $route = app('router')->getRoutes()->match(reuseCreateRequest('foxtrot'));
     $controller = (fn (): mixed => $this->controller)->call($route);
