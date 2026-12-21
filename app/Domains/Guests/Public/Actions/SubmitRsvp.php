@@ -7,6 +7,7 @@ namespace App\Domains\Guests\Public\Actions;
 use App\Domains\Compliance\Public\Exceptions\ConsentTextStale;
 use App\Domains\Compliance\Public\Exceptions\ConsentTextUnpublished;
 use App\Domains\Core\Internal\Person;
+use App\Domains\Core\Public\PersonKind;
 use App\Domains\Guests\Internal\Attendance;
 use App\Domains\Guests\Internal\CompanionWriter;
 use App\Domains\Guests\Internal\HouseholdReferent;
@@ -126,8 +127,17 @@ final readonly class SubmitRsvp
         foreach ($health as $change) {
             $personId = strtolower($change->personId);
 
+            // Sans référent (aucun adulte hors +1), un enfant ne saisit jamais pour lui-même : refus avant toute écriture (A1).
+            if ($referent === null && Person::query()->whereKey($personId)->where('kind', PersonKind::Child->value)->exists()) {
+                throw new RsvpRefused(RsvpRefusal::HealthOnBehalf, $personId);
+            }
+        }
+
+        foreach ($health as $change) {
+            $personId = strtolower($change->personId);
+
             try {
-                // `enteredBy` : le serveur, jamais la requête (m387). Soi-même ou sans adulte : `null`.
+                // `enteredBy` : le serveur, jamais la requête (m387). Soi-même : `null` ; jamais `null` pour un enfant (A1).
                 ($this->recordHealth)($personId, new PersonHealthInput(
                     $change->allergies,
                     $change->consent,

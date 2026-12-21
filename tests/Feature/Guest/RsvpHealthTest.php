@@ -11,6 +11,7 @@ use App\Domains\Compliance\Public\Actions\PublishConsentText;
 use App\Domains\Core\Internal\Event;
 use App\Domains\Core\Internal\Household;
 use App\Domains\Core\Internal\Person;
+use App\Domains\Core\Public\PersonKind;
 use App\Domains\Guests\Internal\PersonHealth;
 use App\Domains\Guests\Internal\RsvpSubmission;
 use App\Domains\Guests\Public\Actions\InviteGroupToEvent;
@@ -118,6 +119,17 @@ describe('flow', function (): void {
             ->assertSessionHasErrors(['health.'.$this->leo->id => 'health_on_behalf']);
 
         expect(rhInA(fn () => PersonHealth::query()->where('person_id', $this->leo->id)->exists()))->toBeFalse();
+    });
+
+    it('refuses a child allergy when the household has no adult referent, and writes nothing (A1)', function (): void {
+        // Organizer mistake: every adult marked as a child. No referent: a child must never be recorded as entering for himself.
+        DB::table('people')->where('household_id', $this->household->id)->update(['kind' => PersonKind::Child->value]);
+
+        $this->post($this->url, ['health' => [rhEntry($this->leo, onBehalf: true)]])
+            ->assertSessionHasErrors(['health.'.$this->leo->id => 'health_on_behalf']);
+
+        expect(rhInA(fn () => PersonHealth::query()->count()))->toBe(0)
+            ->and(rhInA(fn () => Consent::query()->count()))->toBe(0);
     });
 
     it('needs no on-behalf consent when the referent enters his or her own allergies', function (): void {
