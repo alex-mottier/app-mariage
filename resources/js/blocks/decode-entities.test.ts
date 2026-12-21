@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vite-plus/test';
+import cases from '../../../tests/Fixtures/blocks/rich-text-length.json';
 import { decodeEntities, visibleLength } from './decode-entities.ts';
 
 describe('decodeEntities', () => {
@@ -23,4 +24,11 @@ describe('visibleLength (m398)', () => {
         expect(visibleLength('<p>Salut <a>toi</a></p>')).toBe(9);
         expect(visibleLength('&amp;'.repeat(4500))).toBe(4500);
     });
+
+    it.each(cases)(
+        'follows the shared server cases: $name',
+        ({ text, length }) => {
+            expect(visibleLength(text)).toBe(length);
+        },
+    );
 });

@@ -1,0 +1,48 @@
+[
+    { "name": "empty", "text": "", "length": 0 },
+    { "name": "plain", "text": "Salut", "length": 5 },
+    {
+        "name": "entity ampersand counts once",
+        "text": "Pierre &amp; Marie",
+        "length": 14
+    },
+    { "name": "escaped less-than-3", "text": "&lt;3", "length": 2 },
+    {
+        "name": "tags are removed",
+        "text": "<p>Salut <a>toi</a></p>",
+        "length": 9
+    },
+    {
+        "name": "literal angle brackets with spaces",
+        "text": "a < b > c",
+        "length": 9
+    },
+    {
+        "name": "literal less-than glued to a letter",
+        "text": "x<y",
+        "length": 3
+    },
+    {
+        "name": "digit after less-than is text",
+        "text": "1 <2 and 3> 4",
+        "length": 13
+    },
+    { "name": "br tag", "text": "a<br>b", "length": 2 },
+    { "name": "self-closing br tag", "text": "a<br/>b", "length": 2 },
+    { "name": "emoji is one code point", "text": "😀😀", "length": 2 },
+    { "name": "numeric reference", "text": "&#128512;", "length": 1 },
+    { "name": "null reference stays as typed", "text": "&#0;", "length": 4 },
+    { "name": "line feed", "text": "a\nb", "length": 3 },
+    { "name": "carriage return and line feed", "text": "a\r\nb", "length": 4 },
+    { "name": "nbsp entity stays as typed", "text": "&nbsp;", "length": 6 },
+    {
+        "name": "double-escaped entity decodes once",
+        "text": "&amp;lt;",
+        "length": 4
+    },
+    {
+        "name": "escaped tag is text",
+        "text": "&lt;b&gt;x&lt;/b&gt;",
+        "length": 8
+    }
+]
