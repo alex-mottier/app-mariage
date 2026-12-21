@@ -6,7 +6,7 @@ namespace Tests\Support\Crypto;
 
 use App\Support\Crypto\HealthColumn;
 use App\Support\Crypto\HealthEncrypter;
-use Illuminate\Support\Facades\DB;
+use App\Support\Crypto\ReencryptTableColumn;
 
 /**
  * Source de test pour `health:reencrypt` : réécrit la colonne `allergies` de `health_crypto_test_rows`.
@@ -25,17 +25,6 @@ final class HealthNoteSource implements HealthColumn
 
     public function reencrypt(HealthEncrypter $encrypter): int
     {
-        $count = 0;
-
-        foreach (DB::table('health_crypto_test_rows')->whereNotNull('allergies')->get() as $row) {
-            $payload = (string) $row->allergies;
-
-            if ($encrypter->usesPreviousKey($payload)) {
-                DB::table('health_crypto_test_rows')->where('id', $row->id)->update(['allergies' => $encrypter->reencrypt($payload)]);
-                $count++;
-            }
-        }
-
-        return $count;
+        return (new ReencryptTableColumn)($encrypter, 'health_crypto_test_rows', 'allergies');
     }
 }

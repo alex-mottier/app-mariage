@@ -132,6 +132,7 @@ const BYPASS_ALLOWLIST = [
         'validation' => 'c\'est le helper : il construit Rule::exists/unique borné au mariage',
         'wedding_id' => 'borne la règle sur la colonne',
     ],
+    'app/Support/Crypto/ReencryptTableColumn.php' => ['db' => 'health:reencrypt est une opération de plateforme : elle réécrit une colonne chiffrée de tous les mariages, par id, sans jamais lire une valeur en clair (S13)'],
     'app/Support/Tenancy/WeddingScope.php' => ['wedding_id' => 'le scope global filtre cette colonne'],
 ];
 

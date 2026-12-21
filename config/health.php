@@ -1,6 +1,7 @@
 <?php
 
 declare(strict_types=1);
+use App\Domains\Guests\Public\PersonHealthColumn;
 
 /*
  * Chiffrement des données de santé (allergies, régimes) : S12, S13, tâche 33.
@@ -25,6 +26,6 @@ return [
 
     'cipher' => 'AES-256-CBC',
 
-    'sources' => [],
+    'sources' => [PersonHealthColumn::class],
 
 ];
