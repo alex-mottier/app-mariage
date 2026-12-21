@@ -142,7 +142,7 @@ it('seeds a few fictitious guests in each demo wedding, without touching existin
         fn (): int => Person::query()->count(),
     );
 
-    expect($count('demo'))->toBe(11)->and($count('autre'))->toBe(4);
+    expect($count('demo'))->toBe(13)->and($count('autre'))->toBe(4);
 });
 
 it('seeds groups, events, invitations, exceptions and invitation links per wedding, idempotently', function (): void {

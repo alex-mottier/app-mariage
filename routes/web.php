@@ -13,6 +13,7 @@ use App\Http\Controllers\GroupController;
 use App\Http\Controllers\GuestImportController;
 use App\Http\Controllers\GuestListController;
 use App\Http\Controllers\HouseholdController;
+use App\Http\Controllers\HouseholdSuggestionController;
 use App\Http\Controllers\InvitationLinkController;
 use App\Http\Controllers\PersonController;
 use App\Http\Controllers\PersonEventExceptionController;
@@ -89,6 +90,12 @@ Route::prefix('w/{wedding}')
             // une route nommée entrerait dans l'objet `wedding` de Wayfinder et alourdirait l'entrée du back-office (budget de poids).
             Route::post('people', [PersonController::class, 'store']);
             Route::put('people/{person}', [PersonController::class, 'update'])->whereUuid('person');
+
+            // Propositions de foyers (tâche 57b) : fusion d'une proposition ou de toutes, déplacement d'une personne. Sans nom, comme
+            // les personnes : le client les appelle par l'action du contrôleur (budget de poids de l'entrée du back-office).
+            Route::post('households/merge', [HouseholdSuggestionController::class, 'accept']);
+            Route::post('households/merge-all', [HouseholdSuggestionController::class, 'acceptAll']);
+            Route::post('people/{person}/move', [HouseholdSuggestionController::class, 'move'])->whereUuid('person');
 
             // Lien d'invitation du foyer (tâche 28a, S2) : le lien ne sort que par le POST `reveal` (réponse `no-store`).
             Route::prefix('households/{household}/invitation-link')->whereUuid('household')->group(function (): void {
