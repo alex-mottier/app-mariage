@@ -39,6 +39,7 @@ use App\Domains\Guests\Public\Actions\SetPersonEventException;
 use App\Domains\Guests\Public\Actions\SetPlusOneAllowance;
 use App\Domains\Guests\Public\Actions\SetRsvpDeadline;
 use App\Domains\Guests\Public\Actions\SubmitRsvp;
+use App\Domains\Guests\Public\Data\HealthChange;
 use App\Domains\Guests\Public\Data\PersonHealthInput;
 use App\Domains\Guests\Public\Data\PersonInput;
 use App\Domains\Guests\Public\Data\RsvpAnswerInput;
@@ -136,6 +137,7 @@ class DatabaseSeeder extends Seeder
         $this->auditLogBurst($demo, $user);
         $this->consentTexts();
         $this->allergiesForCamille($demo);
+        $this->allergiesFromHouseholdLink($demo);
     }
 
     /**
@@ -146,6 +148,36 @@ class DatabaseSeeder extends Seeder
         app(SyncConsentTexts::class)();
     }
 
+    /**
+     * Allergies d'un membre de la Famille Nguyen (tâche 34b2), saisies comme depuis le lien du foyer : `SubmitRsvp`, pour le compte
+     * de la personne qui saisit. Idempotent ; sans textes publiés ou sans la famille, rien n'est écrit.
+     */
+    private function allergiesFromHouseholdLink(Wedding $wedding): void
+    {
+        app(WeddingContext::class)->run($wedding, function (): void {
+            $household = Household::query()->where('name', 'Famille Nguyen')->first();
+            $allergies = app(ShowConsentText::class)('health_allergies');
+            $onBehalf = app(ShowConsentText::class)('health_on_behalf');
+            $form = $household === null ? null : app(ShowHouseholdRsvp::class)($household->id);
+
+            if ($household === null || $allergies === null || $onBehalf === null || $form === null || $form->health === null) {
+                return;
+            }
+
+            // Le membre saisi pour le compte d'un autre : tout autre que la personne qui saisit côté serveur (`enteredById`).
+            $enteredById = $form->health->enteredById;
+            $member = collect($form->people)->first(fn ($person): bool => $person->id !== $enteredById);
+
+            if ($member !== null && ! app(HasRecordedAllergies::class)($member->id)) {
+                app(SubmitRsvp::class)($household->id, [], [], [new HealthChange($member->id, 'Lactose', true, $allergies->id, true, $onBehalf->id)]);
+            }
+        });
+    }
+
+    /**
+     * Allergies de Camille Rey (tâche 34b1), par l'Action publique `RecordPersonHealth` avec les versions en vigueur des textes.
+     * Idempotent : rien n'est écrit si une valeur existe déjà ; une Camille absente est ignorée.
+     */
     /**
      * Allergies de Camille Rey (tâche 34b1), par l'Action publique `RecordPersonHealth` avec les versions en vigueur des textes.
      * Idempotent : rien n'est écrit si une valeur existe déjà ; une Camille absente est ignorée.
