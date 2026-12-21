@@ -33,8 +33,8 @@ export const safeUrl = (): z.ZodString =>
 
 /**
  * Texte riche d'un bloc : du TEXTE, des paragraphes séparés par une ligne vide, jamais de balisage (S4 : aucun HTML dans le
- * document, donc rien à injecter ; le rendu crée un `<p>` par paragraphe). Le vrai texte riche assaini côté serveur
- * (tâche 37) remplacera ce helper à un seul endroit. L'éditeur le montre comme une zone de texte.
+ * document, donc rien à injecter ; le rendu crée un `<p>` par paragraphe). Le serveur assainit ces champs à
+ * l'enregistrement (tâche 37a : liste blanche de balises, `RichTextSanitizer`) ; le rendu reste du texte, jamais du HTML. L'éditeur le montre comme une zone de texte.
  */
 export const richText = (max: number, label: string): z.ZodString =>
     z
