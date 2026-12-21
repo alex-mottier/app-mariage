@@ -29,6 +29,7 @@ enum AuditAction: string
     case InvitationLinkRegenerated = 'invitation_link.regenerated';
     case InvitationLinkRevoked = 'invitation_link.revoked';
     case InvitationLinkRevealed = 'invitation_link.revealed';
+    case InvitationLinkMoved = 'invitation_link.moved';
     case QrPdfRequested = 'qr_pdf.requested';
     case QrPdfDownloaded = 'qr_pdf.downloaded';
     case EventDeleted = 'event.deleted';
@@ -67,6 +68,8 @@ enum AuditAction: string
             self::HouseholdDeleteRefused, self::HouseholdUpdateRefused => ['rule' => ['linked_account']],
             // Jamais le jeton ni son empreinte (S2, m47) : le foyer est le sujet, rien d'autre.
             self::InvitationLinkCreated, self::InvitationLinkRegenerated, self::InvitationLinkRevoked, self::InvitationLinkRevealed => [],
+            // 57b : le lien passe du foyer fusionné (meta) au foyer gardé (sujet) ; identifiants seulement, jamais le jeton.
+            self::InvitationLinkMoved => ['from_household_id' => 'uuid'],
             // Le PDF porte les liens de tous les foyers : l'export est le sujet, seul le nombre de foyers est noté, jamais un lien.
             self::QrPdfRequested => ['households' => 'int'],
             self::QrPdfDownloaded => [],

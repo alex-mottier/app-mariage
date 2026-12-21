@@ -17,7 +17,7 @@ use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
 
 /**
- * Propositions de foyers (tâche 57b) : fusionner une proposition ou toutes, déplacer une personne. Les routes exigent
+ * Propositions de foyers (tâche 57b) : fusionner une proposition ou les propositions affichées (A1 : jamais plus que ce que les mariés ont vu), déplacer une personne. Les routes exigent
  * `guests.edit` et `throttle:guests-write` ; le contrôleur ne fait que déléguer aux Actions, qui cherchent chaque foyer et la
  * personne dans le mariage du contexte (inconnu ou d'un autre mariage : 404, S5). Les identifiants sont validés comme UUID,
  * rien d'autre n'est lu de la requête. Après écriture, redirection vers la liste.
@@ -46,9 +46,17 @@ final class HouseholdSuggestionController extends Controller
 
     public function acceptAll(Request $request, Wedding $wedding, AcceptAllHouseholdSuggestions $acceptAll): RedirectResponse
     {
-        $acceptAll($this->actor($request));
+        $data = $request->validate([
+            'groups' => ['present', 'array', 'max:100'],
+            'groups.*' => ['array', 'min:2', 'max:50'],
+            'groups.*.*' => ['uuid', 'distinct:ignore_case'],
+        ]);
 
-        return to_route('wedding.guests', ['wedding' => $wedding], 303);
+        /** @var list<list<string>> $groups */
+        $groups = array_values(array_map(array_values(...), $data['groups']));
+        $result = $acceptAll($this->actor($request), $groups);
+
+        return to_route('wedding.guests', ['wedding' => $wedding], 303)->with('merge_all', $result);
     }
 
     public function move(Request $request, Wedding $wedding, string $person, MovePersonToHousehold $move): RedirectResponse

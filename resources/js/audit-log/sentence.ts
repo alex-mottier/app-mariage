@@ -36,6 +36,7 @@ const sentenceKey = (entry: Entry): Key => {
         case 'invitation_link.regenerated':
         case 'invitation_link.revoked':
         case 'invitation_link.revealed':
+        case 'invitation_link.moved':
         case 'qr_pdf.requested':
         case 'qr_pdf.downloaded':
         case 'event.deleted':

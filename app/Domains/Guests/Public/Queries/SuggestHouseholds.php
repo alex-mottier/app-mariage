@@ -59,6 +59,20 @@ final readonly class SuggestHouseholds
         return array_values($household->people->map(fn ($person): HouseholdSuggestionPersonData => new HouseholdSuggestionPersonData($person->id, $person->first_name, $person->last_name))->all());
     }
 
+    /**
+     * Clé d'un groupe d'identifiants : l'ensemble de foyers, sans ordre ni doublon de casse. Deux groupes ont la même clé
+     * s'ils désignent exactement les mêmes foyers (A1 : on ne fusionne que ce que les mariés ont vu).
+     *
+     * @param  list<string>  $householdIds
+     */
+    public static function keyOf(array $householdIds): string
+    {
+        $ids = array_values(array_unique(array_map(strtolower(...), $householdIds)));
+        sort($ids);
+
+        return implode(',', $ids);
+    }
+
     private static function peopleOf(Household $household): int
     {
         $count = $household->getAttribute('people_count');
