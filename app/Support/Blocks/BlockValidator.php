@@ -56,7 +56,7 @@ final readonly class BlockValidator
     {
         $validator = new Validator;
         $validator->setMaxErrors(self::MAX_ERRORS);
-        $result = $validator->validate($document, $this->schema->document());
+        $result = $validator->validate($this->withVisibleRichText($document), $this->schema->document());
 
         $error = $result->error();
 
@@ -71,6 +71,72 @@ final readonly class BlockValidator
         }
 
         return [...$this->nullByteErrors($document, ''), ...$this->structureErrors($document)];
+    }
+
+    /**
+     * Copie du document où chaque champ de texte riche est remplacé par son texte visible : le `maxLength` du schéma
+     * compte alors ce que les mariés voient (`&amp;` = 1 caractère), avant comme après assainissement (m398).
+     */
+    private function withVisibleRichText(mixed $document): mixed
+    {
+        if (! $document instanceof stdClass) {
+            return $document;
+        }
+
+        $copy = unserialize(serialize($document));
+        $fields = $this->schema->richTextFields();
+
+        foreach (get_object_vars($copy) as $puckData) {
+            if ($puckData instanceof stdClass && is_array($puckData->content ?? null)) {
+                $this->visibleWalk($puckData->content, $fields);
+            }
+        }
+
+        return $copy;
+    }
+
+    /**
+     * @param  array<mixed>  $blocks
+     * @param  array<string, list<string>>  $fields
+     */
+    private function visibleWalk(array $blocks, array $fields): void
+    {
+        foreach ($blocks as $block) {
+            if (! $block instanceof stdClass || ! ($block->props ?? null) instanceof stdClass) {
+                continue;
+            }
+
+            $type = $block->type ?? null;
+            $keys = is_string($type) ? ($fields[$type] ?? []) : [];
+
+            foreach (get_object_vars($block->props) as $name => $value) {
+                if (in_array($name, SiteLayout::COLUMN_KEYS, true) && is_array($value)) {
+                    $this->visibleWalk($value, $fields);
+                } elseif ($keys !== []) {
+                    $block->props->{$name} = $this->visible($value, $keys, $name);
+                }
+            }
+        }
+    }
+
+    /** @param  list<string>  $keys */
+    private function visible(mixed $value, array $keys, string|int $name): mixed
+    {
+        if (is_string($value)) {
+            return in_array($name, $keys, true) ? RichTextLength::visible($value) : $value;
+        }
+
+        if (is_array($value)) {
+            foreach ($value as $index => $child) {
+                $value[$index] = $this->visible($child, $keys, $index);
+            }
+        } elseif ($value instanceof stdClass) {
+            foreach (get_object_vars($value) as $key => $child) {
+                $value->{$key} = $this->visible($child, $keys, $key);
+            }
+        }
+
+        return $value;
     }
 
     /**

@@ -17,4 +17,18 @@ final class InvalidSiteDocument extends RuntimeException
     {
         parent::__construct('Invalid site document: '.implode('; ', $errors));
     }
+
+    /** @return list<string> chemin de chaque champ de texte plus long que son plafond (ex. `/fr/content/0/props/body`) */
+    public function tooLongFields(): array
+    {
+        $paths = [];
+
+        foreach ($this->errors as $error) {
+            if (str_ends_with($error, ': maxLength')) {
+                $paths[] = substr($error, 0, -strlen(': maxLength'));
+            }
+        }
+
+        return array_values(array_unique($paths));
+    }
 }

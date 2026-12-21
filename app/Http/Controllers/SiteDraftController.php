@@ -30,7 +30,17 @@ final class SiteDraftController extends Controller
         try {
             $save($page, $request->document());
         } catch (InvalidSiteDocument $e) {
-            throw ValidationException::withMessages(['document' => $e->errors]);
+            $messages = ['document' => $e->errors];
+
+            // Champ en cause désigné par son chemin, en français (m398) ; jamais la valeur reçue.
+            if ($e->tooLongFields() !== []) {
+                $messages['document_fields'] = array_map(
+                    static fn (string $path): string => __('site.draft.too_long', ['path' => $path]),
+                    $e->tooLongFields(),
+                );
+            }
+
+            throw ValidationException::withMessages($messages);
         }
 
         return response()->noContent();
