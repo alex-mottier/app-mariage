@@ -8,6 +8,9 @@ export const guests = {
     'guests.suggest.accept': 'Regrouper ({count} personnes)',
     'guests.suggest.tooBig':
         'Ces {count} personnes dépassent la taille maximale d’un foyer : déplacez-en avant de regrouper.',
+    'guests.suggest.result': '{merged} regroupés.',
+    'guests.suggest.resultIgnored':
+        '{merged} regroupés, {ignored} ignorés car modifiés depuis l’affichage.',
     'guests.suggest.move': 'Déplacer vers…',
     'guests.suggest.moveLabel': 'Déplacer {name} vers un autre foyer',
     'guests.suggest.pagination': 'Propositions de foyers',

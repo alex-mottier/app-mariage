@@ -46,6 +46,7 @@ const HouseholdSuggestions = lazy(() =>
 
 type GuestsProps = {
     householdSuggestions?: App.Domains.Guests.Public.Data.HouseholdSuggestionData[];
+    mergeAll?: { merged: number; ignored: number } | null;
     guests: App.Domains.Guests.Public.Data.GuestListData;
     canEdit: boolean;
     canExport: boolean;
@@ -58,7 +59,7 @@ type GuestsProps = {
  * personne s'ouvre d'un clic sur sa ligne (`?panel=person:<id>`) et « + Invité » ouvre `?panel=person` (tâche 24d).
  */
 export default function WeddingGuests() {
-    const { guests, canEdit, canExport, householdSuggestions } =
+    const { guests, canEdit, canExport, householdSuggestions, mergeAll } =
         usePage<GuestsProps>().props;
     const { url } = usePage();
     const slug = currentWeddingSlug(url) ?? '';
@@ -167,14 +168,17 @@ export default function WeddingGuests() {
                     </section>
                 ) : (
                     <>
-                        {canEdit && (householdSuggestions?.length ?? 0) > 0 && (
-                            <Suspense fallback={null}>
-                                <HouseholdSuggestions
-                                    slug={slug}
-                                    suggestions={householdSuggestions ?? []}
-                                />
-                            </Suspense>
-                        )}
+                        {canEdit &&
+                            ((householdSuggestions?.length ?? 0) > 0 ||
+                                mergeAll) && (
+                                <Suspense fallback={null}>
+                                    <HouseholdSuggestions
+                                        slug={slug}
+                                        suggestions={householdSuggestions ?? []}
+                                        result={mergeAll ?? null}
+                                    />
+                                </Suspense>
+                            )}
                         {canExport && (
                             <Suspense fallback={null}>
                                 <QrPdfSection />

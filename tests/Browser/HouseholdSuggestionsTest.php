@@ -53,11 +53,14 @@ it('shows one proposal at a time with title and pagination in view, then merges 
         ->assertNoJavaScriptErrors();
 })->with([[1280, 800], [375, 812]]);
 
-it('accepts every proposal at once', function (): void {
-    $page = visit('/w/alpha/guests')->on()->desktop()->resize(1280, 800);
+it('accepts every proposal at once and shows the result', function (int $width, int $height): void {
+    $page = visit('/w/alpha/guests')->on()->desktop()->resize($width, $height);
 
-    $page->click('button:has-text("Tout accepter")')->assertDontSee('Regroupements de foyers proposés')->assertNoJavaScriptErrors();
-});
+    $page->click('button:has-text("Tout accepter")')->assertDontSee('Regroupements de foyers proposés')
+        ->assertSee('2 regroupés')
+        ->assertNoJavaScriptErrors()
+        ->screenshot(false, '57c-result-'.$width);
+})->with([[1280, 800], [375, 812]]);
 
 it('moves a person to the other household of the proposal', function (): void {
     // Gaillard garde une personne : un foyer vidé par le déplacement disparaît de la proposition (57b).

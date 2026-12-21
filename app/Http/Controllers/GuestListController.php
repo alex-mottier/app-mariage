@@ -49,6 +49,8 @@ final class GuestListController extends Controller
         return Inertia::render('wedding/guests', [
             // Foyers proposés (tâche 57c, m439) : adresses et noms, calculés et envoyés seulement à qui a `guests.edit` ; absents sinon.
             ...($canEdit ? ['householdSuggestions' => fn () => $suggestions()] : []),
+            // Résultat de « Tout accepter » (57b : flash `merge_all`), lu une fois puis oublié.
+            ...($canEdit ? ['mergeAll' => fn () => $request->session()->get('merge_all')] : []),
             'guests' => fn () => $guests($request->view(), $request->household(), $request->group(), $request->response(), $memberships(), $eventList()),
             'household' => fn () => $householdId === null ? null : ($household($householdId, $memberships(), $canEdit) ?? abort(404)),
             'canEdit' => $canEdit,

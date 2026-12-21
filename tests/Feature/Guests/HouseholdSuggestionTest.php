@@ -496,4 +496,12 @@ describe('guest list prop (57c)', function (): void {
         $this->actingAs($this->editor)->get('https://'.config('hosts.app').'/w/alpha/guests')->assertOk()
             ->assertInertia(fn ($page) => $page->missing('householdSuggestions'));
     });
+
+    it('sends the accept-all result when flashed, and null otherwise', function (): void {
+        $url = 'https://'.config('hosts.app').'/w/alpha/guests';
+
+        $this->actingAs($this->editor)->get($url)->assertInertia(fn ($page) => $page->where('mergeAll', null));
+        $this->actingAs($this->editor)->withSession(['merge_all' => ['merged' => 2, 'ignored' => 1]])->get($url)
+            ->assertInertia(fn ($page) => $page->where('mergeAll', ['merged' => 2, 'ignored' => 1]));
+    });
 });

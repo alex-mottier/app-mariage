@@ -70,7 +70,7 @@ describe('HouseholdSuggestions', () => {
 
         expect(mocks.post).toHaveBeenCalledWith(
             '/w/lea-marc/guests/households/merge',
-            { householdIds: ['h1', 'h2'] },
+            { household_ids: ['h1', 'h2'] },
             expect.objectContaining({ preserveScroll: true }),
         );
     });
@@ -100,7 +100,7 @@ describe('HouseholdSuggestions', () => {
             />,
         );
         const select = document.querySelector<HTMLSelectElement>(
-            'select[aria-label="Déplacer Paul vers un autre foyer"]',
+            'select[aria-label^="Déplacer Paul"]',
         )!;
 
         expect(Array.from(select.options).map((o) => o.value)).toEqual([
@@ -140,5 +140,56 @@ describe('HouseholdSuggestions', () => {
         expect(document.body.textContent).toContain('Proposition 2 sur 2');
         expect(button('Regrouper (2 personnes)')).toBeNull();
         expect(document.body.textContent).toContain('taille maximale');
+    });
+
+    it('shows the form error when the group is stale', () => {
+        mocks.post.mockImplementation(
+            (
+                _url: string,
+                _data: unknown,
+                options: { onError: (e: object) => void },
+            ) =>
+                options.onError({
+                    household_ids: 'Ces foyers ne sont plus à jour.',
+                }),
+        );
+        mount(
+            <HouseholdSuggestions
+                slug="lea-marc"
+                suggestions={[suggestion('h1')]}
+            />,
+        );
+
+        click(button('Regrouper (2 personnes)')!);
+
+        expect(document.querySelector('[role="alert"]')?.textContent).toBe(
+            'Ces foyers ne sont plus à jour.',
+        );
+    });
+
+    it('shows the result of accept all, even with no suggestion left', () => {
+        mount(
+            <HouseholdSuggestions
+                slug="lea-marc"
+                suggestions={[]}
+                result={{ merged: 3, ignored: 2 }}
+            />,
+        );
+
+        expect(document.querySelector('[role="status"]')?.textContent).toBe(
+            '3 regroupés, 2 ignorés car modifiés depuis l’affichage.',
+        );
+    });
+
+    it('omits the ignored count when nothing was ignored', () => {
+        mount(
+            <HouseholdSuggestions
+                slug="lea-marc"
+                suggestions={[]}
+                result={{ merged: 1, ignored: 0 }}
+            />,
+        );
+
+        expect(document.body.textContent).toBe('1 regroupés.');
     });
 });
