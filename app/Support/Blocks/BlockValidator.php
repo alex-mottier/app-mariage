@@ -84,6 +84,11 @@ final readonly class BlockValidator
         }
 
         $copy = unserialize(serialize($document));
+
+        if (! $copy instanceof stdClass) {
+            return $document;
+        }
+
         $fields = $this->schema->richTextFields();
 
         foreach (get_object_vars($copy) as $puckData) {
