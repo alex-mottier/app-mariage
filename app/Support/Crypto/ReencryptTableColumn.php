@@ -8,7 +8,7 @@ use Illuminate\Support\Facades\DB;
 
 /**
  * Rechiffre une colonne de santé d'une table, tous mariages confondus (S13). `health:reencrypt` est une opération de
- * plateforme : elle lit la seule colonne chiffrée et la clé primaire, jamais une valeur en clair, et réécrit par `id`. Les
+ * plateforme : elle lit la seule colonne chiffrée et la clé primaire, jamais une valeur en clair, et réécrit par `id`, sous condition que la valeur lue soit toujours là. Les
  * domaines ne touchent pas `DB` (TenantBypassTest) : leur source (`HealthColumn`) délègue ici, en nommant sa table.
  */
 final readonly class ReencryptTableColumn
@@ -17,14 +17,22 @@ final readonly class ReencryptTableColumn
     {
         $count = 0;
 
-        foreach (DB::table($table)->whereNotNull($column)->select(['id', $column])->get() as $row) {
-            $payload = (string) $row->{$column};
+        DB::table($table)->whereNotNull($column)->select(['id', $column])->chunkById(500, function ($rows) use ($encrypter, $table, $column, &$count): void {
+            foreach ($rows as $row) {
+                $payload = (string) $row->{$column};
 
-            if ($encrypter->usesPreviousKey($payload)) {
-                DB::table($table)->where('id', $row->id)->update([$column => $encrypter->reencrypt($payload)]);
-                $count++;
+                if (! $encrypter->usesPreviousKey($payload)) {
+                    continue;
+                }
+
+                // Écriture sous condition : si l'invité a effacé ou corrigé la valeur depuis la lecture, la ligne est sautée
+                // (la nouvelle valeur est déjà sous la clé courante) au lieu de ressusciter l'ancienne.
+                $count += DB::table($table)
+                    ->where('id', $row->id)
+                    ->where($column, $payload)
+                    ->update([$column => $encrypter->reencrypt($payload)]);
             }
-        }
+        }, 'id');
 
         return $count;
     }
