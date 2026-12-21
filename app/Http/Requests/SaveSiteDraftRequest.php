@@ -9,9 +9,10 @@ use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Validator;
 
 /**
- * Enregistrement du brouillon d'une page du site (tâche 39a1). Le corps de la requête EST le document de site (JSON brut) : il
- * n'est jamais décodé en tableau (`{}` deviendrait `[]`), l'Action le valide avec le JSON Schema généré. L'accès est refusé avant,
- * par la route (`can:site.edit`) ; ici on borne seulement la taille avant tout décodage et on exige un corps JSON.
+ * Enregistrement du brouillon d'une page du site (tâche 39a1). Le corps de la requête EST le document de site (JSON brut) : l'Action
+ * valide le texte brut avec le JSON Schema généré, jamais le tableau décodé (`{}` deviendrait `[]`). Les middlewares globaux de Laravel
+ * (`TrimStrings`, `ConvertEmptyStringsToNull`) ont déjà décodé ce corps avant d'arriver ici (m463) : la borne de taille ci-dessous protège
+ * l'Action, pas la mémoire du processus (limite de corps devant PHP : m464). L'accès est refusé avant, par la route (`can:site.edit`).
  */
 final class SaveSiteDraftRequest extends FormRequest
 {

@@ -24,6 +24,9 @@ final class SiteDraftController extends Controller
     /** `$wedding` (modèle lié) doit précéder `$page` : Laravel passe les paramètres de route restants dans l'ordre. */
     public function update(SaveSiteDraftRequest $request, Wedding $wedding, string $page, SaveSiteDraft $save): Response
     {
+        // Une colonne `slug` fait 64 caractères : au-delà, la page ne peut pas exister (404, et non 500 sous Postgres : m462).
+        abort_if(strlen($page) > 64, 404);
+
         try {
             $save($page, $request->document());
         } catch (InvalidSiteDocument $e) {

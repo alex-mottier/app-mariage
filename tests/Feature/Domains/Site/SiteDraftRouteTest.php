@@ -85,6 +85,11 @@ it('answers 404 to a malformed page slug', function (): void {
     putDraft($this->actingAs($this->user), sitePageUrl('alpha', 'Bad_Slug'), siteDocument([]))->assertNotFound();
 });
 
+it('answers 404, not 500, to a page slug longer than the column (m462)', function (): void {
+    putDraft($this->actingAs($this->user), sitePageUrl('alpha', str_repeat('a', 65)), siteDocument([]))->assertNotFound();
+    putDraft($this->actingAs($this->user), sitePageUrl('alpha', str_repeat('a', 64)), siteDocument([]))->assertNoContent();
+});
+
 it('accepts a page at the block ceiling and refuses one above it', function (): void {
     $this->actingAs($this->user);
     $max = BlockValidator::MAX_BLOCKS_PER_PAGE;
