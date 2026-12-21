@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace App\Domains\Guests\Public\Actions;
 
+use App\Domains\Compliance\Public\Actions\RecordAuditEvent;
 use App\Domains\Compliance\Public\Actions\RecordConsent;
 use App\Domains\Compliance\Public\Actions\RequirePublishedHealthConsentTexts;
+use App\Domains\Compliance\Public\AuditAction;
 use App\Domains\Compliance\Public\Exceptions\ConsentTextStale;
 use App\Domains\Compliance\Public\Exceptions\ConsentTextUnpublished;
 use App\Domains\Core\Internal\Person;
@@ -28,7 +30,8 @@ use Illuminate\Database\Eloquent\ModelNotFoundException;
  *   consentement exigé pour retirer une donnée, ni de texte publié.
  *
  * Une personne inconnue, d'un autre mariage ou supprimée lève `ModelNotFoundException` (aucun oracle d'existence, S5).
- * Rien n'est journalisé ici avec la valeur : la santé ne sort jamais dans le journal.
+ * Rien n'est journalisé ici avec la valeur : la santé ne sort jamais dans le journal. Quand un organisateur agit (`$actor`), la
+ * correction ou l'effacement entre au journal d'audit avec la personne et l'acteur, sans la valeur (m389).
  *
  * @throws ModelNotFoundException
  * @throws PersonHealthRefused
@@ -37,7 +40,7 @@ use Illuminate\Database\Eloquent\ModelNotFoundException;
  */
 final readonly class RecordPersonHealth
 {
-    public function __construct(private RequirePublishedHealthConsentTexts $requireTexts, private RecordConsent $recordConsent, private Atomically $atomically) {}
+    public function __construct(private RequirePublishedHealthConsentTexts $requireTexts, private RecordConsent $recordConsent, private Atomically $atomically, private RecordAuditEvent $audit) {}
 
     public function __invoke(string $personId, PersonHealthInput $input, ?User $actor = null): void
     {
@@ -53,7 +56,13 @@ final readonly class RecordPersonHealth
             ($this->requireTexts)($actor);
         }
 
-        ($this->atomically)(fn () => $this->write($personId, $value, $input));
+        ($this->atomically)(function () use ($personId, $value, $input, $actor): void {
+            $this->write($personId, $value, $input);
+
+            if ($actor !== null) {
+                ($this->audit)($value === null ? AuditAction::PersonHealthCleared : AuditAction::PersonHealthCorrected, $actor, null, ['person_id' => $personId]);
+            }
+        });
     }
 
     private function requireConsents(string $personId, PersonHealthInput $input): void

@@ -74,6 +74,12 @@ export const auditLog = {
         'Un lien d’accès à ce mariage a été annulé automatiquement : la personne visée a été supprimée.',
     'audit.sentence.consent.text_unpublished':
         'Une information de santé n’a pas été enregistrée : le texte de consentement n’est pas encore publié.',
+    'audit.sentence.person_health.read':
+        '{actor} a consulté les allergies de {person}.',
+    'audit.sentence.person_health.corrected':
+        '{actor} a corrigé les allergies de {person}.',
+    'audit.sentence.person_health.cleared':
+        '{actor} a effacé les allergies de {person}.',
     'audit.permission.guests.view': 'voir les invités',
     'audit.permission.guests.edit': 'modifier les invités',
     'audit.permission.guests.health.view': 'voir les informations de santé',
