@@ -235,6 +235,33 @@ describe('Puck fields: optional, number, rich text', () => {
 
         expect(html).toContain('5 / 100 caractères');
     });
+
+    it('flags an overflow in words, with aria-invalid, and keeps the live region from the first render (m398)', () => {
+        const field = fieldFromSchema(
+            'r',
+            richText(100, 'blocks.programme.intro'),
+        ) as unknown as {
+            render: (props: Record<string, unknown>) => never;
+        };
+        const render = (value: string) =>
+            renderToStaticMarkup(
+                field.render({ value, onChange: () => {}, name: 'r' }),
+            );
+        const normal = render('abc');
+        const over = render('a'.repeat(104));
+
+        expect(normal).toContain('aria-live="polite"');
+        expect(normal).toContain('aria-invalid="false"');
+        expect(over).toContain('aria-live="polite"');
+        expect(over).toContain('aria-invalid="true"');
+        expect(over).toContain('104 / 100 caractères (4 en trop)');
+        expect(over).not.toContain('role="alert"');
+
+        for (const html of [normal, over]) {
+            expect(html).not.toContain('style=');
+            expect(html).not.toMatch(/#[0-9a-f]{3,6}/i);
+        }
+    });
 });
 
 describe('layout: sections, columns, sub-sections (task 36)', () => {
