@@ -307,6 +307,12 @@ class WeddingQueryBuilder extends Builder
         parent::whereSub($column, $operator, $callback, $boolean);
 
         $key = array_key_last($this->wheres);
+
+        if ($key === null) {
+            // Impossible après l'appel parent ; refus plutôt que de laisser passer une sous-requête non bornée.
+            throw new \LogicException('Sous-requête introuvable après son ajout.');
+        }
+
         $this->assertSubQuery($this->wheres[$key]['query'] ?? null);
         $this->wheres[$key]['query'] = self::unpinned($this->wheres[$key]['query'] ?? null);
 
@@ -319,6 +325,12 @@ class WeddingQueryBuilder extends Builder
 
         $unions = $this->unions ?? [];
         $key = array_key_last($unions);
+
+        if ($key === null) {
+            // Impossible après l'appel parent ; refus plutôt que de laisser passer une sous-requête non bornée.
+            throw new \LogicException('Sous-requête introuvable après son ajout.');
+        }
+
         $this->assertSubQuery($unions[$key]['query'] ?? null);
         $this->unions[$key]['query'] = self::unpinned($this->unions[$key]['query'] ?? null);
 

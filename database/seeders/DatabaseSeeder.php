@@ -45,6 +45,7 @@ use App\Domains\Guests\Public\Data\PersonInput;
 use App\Domains\Guests\Public\Data\RsvpAnswerInput;
 use App\Domains\Guests\Public\Queries\HasRecordedAllergies;
 use App\Domains\Guests\Public\Queries\ShowHouseholdRsvp;
+use App\Domains\Site\Public\Actions\SaveSiteDraft;
 use App\Models\User;
 use App\Support\Tenancy\WeddingContext;
 use Illuminate\Database\Seeder;
@@ -129,6 +130,7 @@ class DatabaseSeeder extends Seeder
         $this->plusOneAllowanceForHugo($demo, $user);
         $this->changedAnswersForMartin($demo);
         $this->partialAnswersForNguyen($demo);
+        $this->sanitizedSiteDraft($demo);
         $this->platformAdmin();
         $this->platformAuditSample();
         $this->auditLogSample($demo, $user);
@@ -594,6 +596,36 @@ class DatabaseSeeder extends Seeder
             for ($i = 0; $i < $missing; $i++) {
                 app(CopyInvitationLink::class)($user, $household->id);
             }
+        });
+    }
+
+    /**
+     * Brouillon de la page d'accueil du site `demo` (37a, S4) : un texte volontairement piégé (script, gestionnaire, lien
+     * `javascript:`) passe par l'Action, qui l'assainit avant l'écriture. Voir `site_pages.draft` : seul reste le texte sûr. Idempotent.
+     */
+    private function sanitizedSiteDraft(Wedding $wedding): void
+    {
+        $common = ['enabled' => true, 'audience' => ['kind' => 'public', 'groups' => []], 'reveal' => 'none'];
+
+        app(WeddingContext::class)->run($wedding, function () use ($common): void {
+            app(SaveSiteDraft::class)('home', (string) json_encode([
+                'fr' => [
+                    'root' => ['props' => new \stdClass],
+                    'content' => [[
+                        'type' => 'section',
+                        'props' => [
+                            'id' => 'accueil', ...$common, 'name' => '', 'layout' => '1', 'gap' => 'md', 'spaceBefore' => 'md', 'spaceAfter' => 'md',
+                            'background' => 'none', 'width' => 'centered', 'mobileOrder' => 'normal',
+                            'column1' => [[
+                                'type' => 'texte',
+                                'props' => ['id' => 'texte-demo', ...$common, 'align' => 'left', 'body' => 'Bienvenue à notre mariage.<script>alert(1)</script> <a href="javascript:alert(1)" onclick="x()">Programme</a>'],
+                            ]],
+                            'column2' => [], 'column3' => [], 'column4' => [],
+                        ],
+                    ]],
+                    'zones' => new \stdClass,
+                ],
+            ], JSON_UNESCAPED_UNICODE));
         });
     }
 
