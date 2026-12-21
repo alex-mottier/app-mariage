@@ -23,6 +23,7 @@ use App\Domains\Compliance\Public\PlatformAuditAction;
 use App\Domains\Compliance\Public\Queries\CountPlatformAuditEvents;
 use App\Domains\Compliance\Public\Queries\ListAuditEvents;
 use App\Domains\Compliance\Public\Queries\ListAuditLog;
+use App\Domains\Compliance\Public\Queries\ShowConsentText;
 use App\Domains\Core\Internal\Household;
 use App\Domains\Core\Internal\Person;
 use App\Domains\Core\Internal\Wedding;
@@ -33,12 +34,15 @@ use App\Domains\Core\Public\PersonKind;
 use App\Domains\Core\Public\Queries\ListEvents;
 use App\Domains\Guests\Public\Actions\CreatePerson;
 use App\Domains\Guests\Public\Actions\InviteGroupToEvent;
+use App\Domains\Guests\Public\Actions\RecordPersonHealth;
 use App\Domains\Guests\Public\Actions\SetPersonEventException;
 use App\Domains\Guests\Public\Actions\SetPlusOneAllowance;
 use App\Domains\Guests\Public\Actions\SetRsvpDeadline;
 use App\Domains\Guests\Public\Actions\SubmitRsvp;
+use App\Domains\Guests\Public\Data\PersonHealthInput;
 use App\Domains\Guests\Public\Data\PersonInput;
 use App\Domains\Guests\Public\Data\RsvpAnswerInput;
+use App\Domains\Guests\Public\Queries\HasRecordedAllergies;
 use App\Domains\Guests\Public\Queries\ShowHouseholdRsvp;
 use App\Models\User;
 use App\Support\Tenancy\WeddingContext;
@@ -129,6 +133,7 @@ class DatabaseSeeder extends Seeder
         $this->auditLogSample($demo, $user);
         $this->auditLogBurst($demo, $user);
         $this->consentTexts();
+        $this->allergiesForCamille($demo);
     }
 
     /**
@@ -137,6 +142,22 @@ class DatabaseSeeder extends Seeder
     private function consentTexts(): void
     {
         app(SyncConsentTexts::class)();
+    }
+
+    /**
+     * Allergies de Camille Rey (tâche 34b1), par l'Action publique `RecordPersonHealth` avec les versions en vigueur des textes.
+     * Idempotent : rien n'est écrit si une valeur existe déjà ; une Camille absente est ignorée.
+     */
+    private function allergiesForCamille(Wedding $wedding): void
+    {
+        app(WeddingContext::class)->run($wedding, function (): void {
+            $camille = Person::query()->where('first_name', 'Camille')->where('last_name', 'Rey')->first();
+            $text = app(ShowConsentText::class)('health_allergies');
+
+            if ($camille instanceof Person && $text !== null && ! app(HasRecordedAllergies::class)($camille->id)) {
+                app(RecordPersonHealth::class)($camille->id, new PersonHealthInput('Arachides, fruits à coque', true, $text->id));
+            }
+        });
     }
 
     /**
