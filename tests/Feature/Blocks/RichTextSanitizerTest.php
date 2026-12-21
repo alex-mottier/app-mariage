@@ -109,7 +109,7 @@ it('accepts the literal text backslash-u0000 (an escaped backslash is not a null
 });
 
 it('counts the visible length of rich text: escaped characters pass under the ceiling, a longer text is refused (m398)', function (): void {
-    expect(savedRichFields(richDocumentJson(str_repeat('&', 4500) . str_repeat('<3', 100)))['texte'])->toContain('&amp;');
+    expect(savedRichFields(richDocumentJson(str_repeat('&', 4500).str_repeat('<3', 100)))['texte'])->toContain('&amp;');
 
     $refused = fn (string $body) => fn () => savedRichFields(richDocumentJson($body));
 
