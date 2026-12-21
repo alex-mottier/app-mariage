@@ -1,0 +1,61 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Domains\Guests\Public\Queries;
+
+use App\Domains\Core\Internal\Household;
+use App\Domains\Guests\Internal\AddressKey;
+use App\Domains\Guests\Public\Data\HouseholdSuggestionData;
+use App\Domains\Guests\Public\Data\HouseholdSuggestionMemberData;
+
+/**
+ * Query : propose de fusionner les foyers du mariage du contexte (importés ou saisis à la main) dont l'adresse normalisée
+ * (casse, accents, ponctuation, espaces : `AddressKey`) est identique et non vide (57b, S5). Jamais de regroupement sans
+ * adresse commune : le nom seul ne suffit pas, et deux foyers sans adresse ne se regroupent pas. Le foyer gardé est le plus
+ * ancien (identifiant UUIDv7 croissant). Les foyers supprimés n'y figurent pas.
+ */
+final readonly class SuggestHouseholds
+{
+    /** @return list<HouseholdSuggestionData> */
+    public function __invoke(): array
+    {
+        $groups = [];
+
+        foreach (Household::query()->whereNotNull('address')->withCount('people')->orderBy('id')->get() as $household) {
+            $key = AddressKey::of($household->address);
+
+            if ($key !== null) {
+                $groups[$key][] = $household;
+            }
+        }
+
+        $max = config()->integer('guests.max_household_members', 20);
+        $suggestions = [];
+
+        foreach ($groups as $households) {
+            if (count($households) < 2) {
+                continue;
+            }
+
+            $people = array_sum(array_map(self::peopleOf(...), $households));
+
+            $suggestions[] = new HouseholdSuggestionData(
+                $households[0]->id,
+                (string) $households[0]->address,
+                array_map(fn (Household $household): HouseholdSuggestionMemberData => new HouseholdSuggestionMemberData($household->id, $household->name, self::peopleOf($household)), $households),
+                $people,
+                $people <= $max,
+            );
+        }
+
+        return $suggestions;
+    }
+
+    private static function peopleOf(Household $household): int
+    {
+        $count = $household->getAttribute('people_count');
+
+        return is_numeric($count) ? (int) $count : 0;
+    }
+}
