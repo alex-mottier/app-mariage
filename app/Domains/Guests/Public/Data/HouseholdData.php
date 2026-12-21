@@ -8,7 +8,7 @@ use Spatie\LaravelData\Data;
 use Spatie\TypeScriptTransformer\Attributes\TypeScript;
 
 /**
- * La fiche d'un foyer : nom, contact, membres (S8 : liste blanche ; aucun régime ni donnée de santé, S12).
+ * La fiche d'un foyer : nom, contact, adresse postale, membres (S8 : liste blanche ; aucun régime ni donnée de santé, S12).
  */
 #[TypeScript]
 final class HouseholdData extends Data
@@ -21,6 +21,7 @@ final class HouseholdData extends Data
         public string $name,
         public ?string $email,
         public ?string $phone,
+        public ?string $address,
         public array $members,
     ) {}
 }

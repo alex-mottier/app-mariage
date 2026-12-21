@@ -21,6 +21,7 @@ final class ColumnMapping extends Data
         public ?int $kind,
         public ?int $email,
         public ?int $phone,
+        public ?int $address = null,
     ) {}
 
     /**
@@ -35,6 +36,7 @@ final class ColumnMapping extends Data
             'kind' => $this->kind,
             'email' => $this->email,
             'phone' => $this->phone,
+            'address' => $this->address,
         ];
     }
 
@@ -52,6 +54,7 @@ final class ColumnMapping extends Data
             $column('kind'),
             $column('email'),
             $column('phone'),
+            $column('address'),
         );
     }
 }

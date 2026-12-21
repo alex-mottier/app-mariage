@@ -44,6 +44,7 @@ final readonly class ShowHousehold
             $household->name,
             $household->email,
             $household->phone,
+            $household->address,
             array_values($people->map(fn (Person $person): HouseholdMemberData => new HouseholdMemberData(
                 $person->id,
                 $person->first_name,
