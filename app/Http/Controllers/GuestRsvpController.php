@@ -26,7 +26,8 @@ use Inertia\Response;
  * du serveur : 422 avec l'erreur `answers` (`closed` : date limite passée ; `refused` : tout le reste, sans détail). Succès : 303
  * vers l'écran (`show`, tâche 32b) qui affiche la confirmation. `show` : GET sans effet de bord (S1), lit le foyer de la session ;
  * sans foyer reconnu, retour à l'accueil. Les adresses d'action sont passées en props (relatives, jamais en dur côté client, m122) ;
- * les props sont des DTO sans santé ni coordonnées (S8, S12).
+ * les props sont des DTO sans coordonnées (S8) ni valeur de santé, seulement « allergie renseignée » (S12, m88).
+ * Allergies (34b2) : l'écriture santé a sa propre limite par foyer et par heure (limiteur `guest-health`, `hosts.guest_health_rate_limit`, m378), comptée à chaque envoi qui en porte ; un refus s'affiche sur `health.<personId>` avec le motif (`RsvpRefusal::Health*`), jamais la valeur.
  */
 final readonly class GuestRsvpController
 {
@@ -70,8 +71,12 @@ final readonly class GuestRsvpController
         abort_if($householdId === null, 403);
 
         try {
-            ($this->submit)($householdId, $request->answers(), $request->companions());
+            ($this->submit)($householdId, $request->answers(), $request->companions(), $request->health());
         } catch (RsvpRefused $refused) {
+            if ($refused->personId !== null && str_starts_with($refused->reason->value, 'health_')) {
+                throw ValidationException::withMessages(['health.'.$refused->personId => $refused->reason->value]);
+            }
+
             // Un refus d'accompagnant (32d) s'affiche sur le champ de la personne qui l'amène ; la date limite, sur tout l'envoi.
             if ($refused->personId !== null && $refused->reason !== RsvpRefusal::Closed) {
                 throw ValidationException::withMessages(['companions.'.$refused->personId => match ($refused->reason) {

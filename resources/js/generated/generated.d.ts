@@ -254,6 +254,11 @@ plusOneName: string | null,
 plusOneOfName: string | null,
 };
 export type GuestResponseStatus = 'pending' | 'answered' | 'none';
+export type HealthTextData = {
+id: string,
+version: number,
+body: string,
+};
 export type HouseholdData = {
 id: string,
 name: string,
@@ -268,6 +273,11 @@ exceptions: App.Domains.Guests.Public.Data.PersonEventExceptionData[],
 };
 export type HouseholdGreetingData = {
 firstNames: string[],
+};
+export type HouseholdHealthFormData = {
+allergies: App.Domains.Guests.Public.Data.HealthTextData,
+onBehalf: App.Domains.Guests.Public.Data.HealthTextData,
+enteredById: string | null,
 };
 export type HouseholdMemberData = {
 id: string,
@@ -292,6 +302,7 @@ open: boolean,
 events: App.Domains.Core.Public.Data.EventData[],
 people: App.Domains.Guests.Public.Data.RsvpPersonData[],
 companions: App.Domains.Guests.Public.Data.RsvpCompanionData[],
+health: App.Domains.Guests.Public.Data.HouseholdHealthFormData | null,
 };
 export type HouseholdSubmissionData = {
 id: string,
@@ -352,8 +363,9 @@ id: string,
 firstName: string,
 isChild: boolean,
 answers: App.Domains.Guests.Public.Data.RsvpEventAnswerData[],
+hasAllergies: boolean,
 };
-export type RsvpRefusal = 'closed' | 'refused' | 'full' | 'invalid_name';
+export type RsvpRefusal = 'closed' | 'refused' | 'full' | 'invalid_name' | 'health_refused' | 'health_consent' | 'health_on_behalf' | 'health_too_long' | 'health_stale' | 'health_unavailable';
 export type SubmissionAnswerData = {
 personName: string | null,
 eventName: string | null,
