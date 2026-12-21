@@ -6,12 +6,16 @@ use App\Domains\Access\Public\Actions\CreateWeddingAsPlatformAdmin;
 use App\Domains\Core\Internal\Wedding;
 use App\Domains\Core\Public\Actions\CreateWedding;
 use App\Domains\Core\Public\Data\NewWeddingInput;
+use App\Domains\Core\Public\Events\WeddingCreated;
 use App\Domains\Site\Internal\SitePage;
+use App\Domains\Site\Internal\StarterSite;
 use App\Domains\Site\Public\Actions\ApplyStarterSite;
+use App\Domains\Site\Public\Actions\SaveSiteDraft;
 use App\Domains\Site\Public\Queries\ReadSiteDraft;
 use App\Models\User;
 use App\Support\Blocks\BlockSchema;
 use App\Support\Tenancy\WeddingContext;
+use Illuminate\Support\Facades\Event;
 use Tests\Support\Tenancy\TenantAB;
 
 /*
@@ -72,4 +76,45 @@ it('isolates tenants: creating a wedding touches neither A nor B', function (): 
     $charlie = app(CreateWedding::class)(new NewWeddingInput('hotel', 'Léa', 'Marc', null));
 
     expect([$count($ab->a), $count($ab->b), $count($charlie)])->toBe([0, 0, 1]);
+});
+
+it('writes the starter exactly as SaveSiteDraft would, and never saves the page itself (m399)', function (): void {
+    $wedding = app(CreateWedding::class)(new NewWeddingInput('golf', 'Léa', 'Marc', null));
+
+    [$home, $reference] = inWeddingContext($wedding, function (): array {
+        app(SaveSiteDraft::class)('reference', StarterSite::json());
+
+        return [SitePage::query()->where('slug', 'home')->firstOrFail(), SitePage::query()->where('slug', 'reference')->firstOrFail()];
+    });
+
+    expect($home->draft)->toBe($reference->draft)
+        ->and($home->schema_version)->toBe($reference->schema_version);
+
+    $source = (string) file_get_contents((new ReflectionClass(ApplyStarterSite::class))->getFileName());
+
+    expect($source)->toContain('SaveSiteDraft')
+        ->not->toContain('updateOrCreate')
+        ->not->toContain('::create(')
+        ->not->toContain('->save(');
+});
+
+it('cancels the wedding creation when the starter listener fails', function (): void {
+    Event::listen(WeddingCreated::class, function (): void {
+        throw new RuntimeException('listener failed');
+    });
+
+    expect(fn () => app(CreateWedding::class)(new NewWeddingInput('hotel2', 'Léa', 'Marc', null)))->toThrow(RuntimeException::class, 'listener failed')
+        ->and(Wedding::query()->where('slug', 'hotel2')->exists())->toBeFalse();
+});
+
+it('restores the context of the calling wedding after creating another one', function (): void {
+    $ab = TenantAB::fresh();
+
+    $after = app(WeddingContext::class)->run($ab->a, function (): string {
+        app(CreateWedding::class)(new NewWeddingInput('india', 'Léa', 'Marc', null));
+
+        return app(WeddingContext::class)->id();
+    });
+
+    expect($after)->toBe($ab->a->id);
 });

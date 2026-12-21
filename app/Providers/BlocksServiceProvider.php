@@ -4,15 +4,12 @@ declare(strict_types=1);
 
 namespace App\Providers;
 
-use App\Domains\Core\Public\Events\WeddingCreated;
-use App\Domains\Site\Public\Listeners\ApplyStarterSiteOnWeddingCreated;
 use App\Domains\Site\Public\Providers\HouseholdEventsProvider;
 use App\Domains\Site\Public\Providers\RsvpDeadlineProvider;
 use App\Support\Blocks\BlockSchema;
 use App\Support\Blocks\ContentMigrator;
 use App\Support\Blocks\DataProviders;
 use Illuminate\Contracts\Foundation\Application;
-use Illuminate\Support\Facades\Event;
 use Illuminate\Support\ServiceProvider;
 
 /**
@@ -33,11 +30,5 @@ class BlocksServiceProvider extends ServiceProvider
             $app->make(HouseholdEventsProvider::class),
             $app->make(RsvpDeadlineProvider::class),
         ]));
-    }
-
-    /** Site de départ (39a3) : tout nouveau mariage, quel que soit le chemin de création, reçoit le modèle n° 1. */
-    public function boot(): void
-    {
-        Event::listen(WeddingCreated::class, [ApplyStarterSiteOnWeddingCreated::class, 'handle']);
     }
 }
