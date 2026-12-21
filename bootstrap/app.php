@@ -16,6 +16,7 @@ use App\Http\Middleware\ResolveGuestWedding;
 use App\Http\Middleware\StartHostBoundSession;
 use App\Http\Middleware\ThrottleGuestInvitation;
 use App\Http\Middleware\ThrottleGuestSite;
+use App\Support\Health\ForbiddenFields;
 use App\Support\Hosts\HostGroup;
 use Illuminate\Contracts\Auth\Middleware\AuthenticatesRequests;
 use Illuminate\Foundation\Application;
@@ -101,9 +102,9 @@ return Application::configure(basePath: dirname(__DIR__))
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         // Après une erreur de validation, Laravel remet la saisie dans la session (`database`) sauf ces champs : un tableur collé
-        // ou envoyé (tâche 25) et les contacts des membres d'un foyer sont des données de personnes (S12). `$dontFlash` d'une
+        // ou envoyé (tâche 25) et les contacts des membres d'un foyer sont des données de personnes (S12), comme les allergies (34b2, `ForbiddenFields`). `$dontFlash` d'une
         // FormRequest n'a aucun effet : seul ce réglage du gestionnaire d'exceptions compte.
-        $exceptions->dontFlash(['text', 'file', 'members', 'phone']);
+        $exceptions->dontFlash(['text', 'file', 'members', 'phone', ...ForbiddenFields::BODY]);
 
         $exceptions->shouldRenderJsonWhen(
             fn (Request $request) => $request->is('api/*') || $request->expectsJson(),

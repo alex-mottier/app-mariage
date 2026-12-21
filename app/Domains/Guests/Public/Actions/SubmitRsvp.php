@@ -4,15 +4,22 @@ declare(strict_types=1);
 
 namespace App\Domains\Guests\Public\Actions;
 
+use App\Domains\Compliance\Public\Exceptions\ConsentTextStale;
+use App\Domains\Compliance\Public\Exceptions\ConsentTextUnpublished;
+use App\Domains\Core\Internal\Person;
 use App\Domains\Guests\Internal\Attendance;
 use App\Domains\Guests\Internal\CompanionWriter;
+use App\Domains\Guests\Internal\HouseholdReferent;
 use App\Domains\Guests\Internal\RsvpDeadline;
 use App\Domains\Guests\Internal\RsvpSubmission;
 use App\Domains\Guests\Public\Data\AccessKind;
 use App\Domains\Guests\Public\Data\AttendanceStatus;
 use App\Domains\Guests\Public\Data\CompanionChange;
+use App\Domains\Guests\Public\Data\HealthChange;
+use App\Domains\Guests\Public\Data\PersonHealthInput;
 use App\Domains\Guests\Public\Data\RsvpAnswerInput;
 use App\Domains\Guests\Public\Data\RsvpRefusal;
+use App\Domains\Guests\Public\Exceptions\PersonHealthRefused;
 use App\Domains\Guests\Public\Exceptions\RsvpRefused;
 use App\Domains\Guests\Public\Queries\CountRemainingGuestSlots;
 use App\Domains\Guests\Public\Queries\InvitedEvents;
@@ -35,6 +42,11 @@ use Illuminate\Support\Str;
  * réponses d'un +1 qui vient d'être créé valent « Oui » à tous ses événements ouverts, comme celles des autres avant qu'on y touche ;
  * l'invité ne peut pas les envoyer, il n'en connaît pas encore l'identifiant.
  *
+ * Allergies (34b2, S12, m387) : `$health` porte, par personne du foyer, une saisie, une correction ou un effacement. Elles passent par
+ * `RecordPersonHealth`, jamais par `rsvp_submissions` ni par le journal ; la personne doit être du foyer de la session, et c'est le
+ * serveur qui fixe qui saisit (`HouseholdReferent`), jamais la requête. Elles s'écrivent avant les réponses (un consentement refusé
+ * n'écrit alors aucune réponse) ; une correction ou un effacement seul (sans réponse) reste possible après la date limite.
+ *
  * @throws RsvpRefused
  */
 final readonly class SubmitRsvp
@@ -45,16 +57,27 @@ final readonly class SubmitRsvp
         private RecordAccess $access,
         private SerializedPerWedding $serialized,
         private CompanionWriter $companions,
+        private RecordPersonHealth $recordHealth,
+        private HouseholdReferent $referent,
     ) {}
 
     /**
      * @param  list<RsvpAnswerInput>  $answers
      * @param  list<CompanionChange>  $companions
+     * @param  list<HealthChange>  $health
      */
-    public function __invoke(string $householdId, array $answers, array $companions = []): void
+    public function __invoke(string $householdId, array $answers, array $companions = [], array $health = []): void
     {
-        if (! $this->deadline->isOpen()) {
+        $healthOnly = $answers === [] && $companions === [] && $health !== [];
+
+        if (! $healthOnly && ! $this->deadline->isOpen()) {
             throw new RsvpRefused(RsvpRefusal::Closed);
+        }
+
+        $this->writeHealth($householdId, $health);
+
+        if ($healthOnly) {
+            return;
         }
 
         $write = fn (): mixed => ($this->serialized)('rsvp', function () use ($householdId, $answers, $companions): bool {
@@ -71,6 +94,61 @@ final readonly class SubmitRsvp
         }
 
         ($this->serialized)(CountRemainingGuestSlots::LOCK, fn () => ($this->serialized)(SetPlusOneAllowance::LOCK, $write));
+    }
+
+    /**
+     * @param  list<HealthChange>  $health
+     *
+     * @throws RsvpRefused
+     */
+    private function writeHealth(string $householdId, array $health): void
+    {
+        if ($health === []) {
+            return;
+        }
+
+        $householdId = strtolower($householdId);
+        $members = Person::query()->where('household_id', $householdId)->pluck('id')->map(strtolower(...))->all();
+        $seen = [];
+
+        foreach ($health as $change) {
+            $personId = strtolower($change->personId);
+
+            if (isset($seen[$personId]) || ! in_array($personId, $members, true)) {
+                throw new RsvpRefused(RsvpRefusal::HealthRefused, $personId);
+            }
+
+            $seen[$personId] = true;
+        }
+
+        $referent = $this->referent->of($householdId);
+
+        foreach ($health as $change) {
+            $personId = strtolower($change->personId);
+
+            try {
+                // `enteredBy` : le serveur, jamais la requête (m387). Soi-même ou sans adulte : `null`.
+                ($this->recordHealth)($personId, new PersonHealthInput(
+                    $change->allergies,
+                    $change->consent,
+                    $change->consentTextId,
+                    $referent === $personId ? null : $referent,
+                    $change->onBehalfConsent,
+                    $change->onBehalfTextId,
+                ));
+            } catch (PersonHealthRefused $refused) {
+                throw new RsvpRefused(match ($refused->reason) {
+                    'consent' => RsvpRefusal::HealthConsent,
+                    'on_behalf' => RsvpRefusal::HealthOnBehalf,
+                    'too_long' => RsvpRefusal::HealthTooLong,
+                    default => RsvpRefusal::HealthRefused,
+                }, $personId);
+            } catch (ConsentTextStale) {
+                throw new RsvpRefused(RsvpRefusal::HealthStale, $personId);
+            } catch (ConsentTextUnpublished) {
+                throw new RsvpRefused(RsvpRefusal::HealthUnavailable, $personId);
+            }
+        }
     }
 
     /**
