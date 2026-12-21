@@ -16,6 +16,7 @@ use App\Domains\Guests\Public\Data\HouseholdMemberInput;
 use App\Domains\Guests\Public\Data\PersonInput;
 use App\Support\Tenancy\WeddingContext;
 use Illuminate\Database\QueryException;
+use Illuminate\Support\Facades\DB;
 use Tests\Support\Tenancy\TenantAB;
 
 /*
@@ -26,7 +27,16 @@ use Tests\Support\Tenancy\TenantAB;
 /** Rend la colonne nullable (état d'avant la tâche) pour fabriquer des personnes sans foyer ; annulé avec la transaction du test. */
 function allowPeopleWithoutHousehold(): void
 {
-    (require base_path('database/migrations/2026_12_12_100100_make_people_household_id_not_null.php'))->down();
+    // SQLite : reconstruire `people` échoue tant qu'un déclencheur d'une autre table la nomme (`consents`, 34a) ; le mode
+    // historique de `ALTER TABLE` ne revalide pas les déclencheurs (sans effet sous Postgres).
+    $sqlite = DB::getDriverName() === 'sqlite';
+    $sqlite && DB::statement('PRAGMA legacy_alter_table = ON');
+
+    try {
+        (require base_path('database/migrations/2026_12_12_100100_make_people_household_id_not_null.php'))->down();
+    } finally {
+        $sqlite && DB::statement('PRAGMA legacy_alter_table = OFF');
+    }
 }
 
 function runAttachMigration(): void

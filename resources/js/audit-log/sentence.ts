@@ -44,6 +44,7 @@ const sentenceKey = (entry: Entry): Key => {
         case 'access_link.expired':
         case 'access_link.revoked':
         case 'access_link.auto_revoked':
+        case 'consent.text_unpublished':
             return `audit.sentence.${entry.action}` as Key;
     }
 };
