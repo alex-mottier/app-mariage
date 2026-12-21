@@ -8,6 +8,7 @@ use App\Domains\Core\Internal\Household;
 use App\Domains\Guests\Internal\AddressKey;
 use App\Domains\Guests\Public\Data\HouseholdSuggestionData;
 use App\Domains\Guests\Public\Data\HouseholdSuggestionMemberData;
+use App\Domains\Guests\Public\Data\HouseholdSuggestionPersonData;
 
 /**
  * Query : propose de fusionner les foyers du mariage du contexte (importés ou saisis à la main) dont l'adresse normalisée
@@ -22,7 +23,7 @@ final readonly class SuggestHouseholds
     {
         $groups = [];
 
-        foreach (Household::query()->whereNotNull('address')->withCount('people')->orderBy('id')->get() as $household) {
+        foreach (Household::query()->whereNotNull('address')->withCount('people')->with(['people' => fn ($people) => $people->orderBy('last_name')->orderBy('first_name')])->orderBy('id')->get() as $household) {
             $key = AddressKey::of($household->address);
 
             if ($key !== null) {
@@ -43,13 +44,19 @@ final readonly class SuggestHouseholds
             $suggestions[] = new HouseholdSuggestionData(
                 $households[0]->id,
                 (string) $households[0]->address,
-                array_map(fn (Household $household): HouseholdSuggestionMemberData => new HouseholdSuggestionMemberData($household->id, $household->name, self::peopleOf($household)), $households),
+                array_map(fn (Household $household): HouseholdSuggestionMemberData => new HouseholdSuggestionMemberData($household->id, $household->name, self::peopleOf($household), self::membersOf($household)), $households),
                 $people,
                 $people <= $max,
             );
         }
 
         return $suggestions;
+    }
+
+    /** @return list<HouseholdSuggestionPersonData> */
+    private static function membersOf(Household $household): array
+    {
+        return array_values($household->people->map(fn ($person): HouseholdSuggestionPersonData => new HouseholdSuggestionPersonData($person->id, $person->first_name, $person->last_name))->all());
     }
 
     private static function peopleOf(Household $household): int
