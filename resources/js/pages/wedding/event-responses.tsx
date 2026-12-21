@@ -11,10 +11,13 @@ import { currentWeddingSlug } from '@/shell/wedding-switcher';
 
 type Responses = App.Domains.Guests.Public.Data.EventResponsesData;
 type Row = App.Domains.Guests.Public.Data.EventResponseRowData;
+type Health = App.Domains.Guests.Public.Data.PersonHealthData;
 type EventResponsesProps = {
     responses: Responses;
     events: { id: string; name: string }[];
     history: App.Domains.Guests.Public.Data.HouseholdResponseLogData | null;
+    /** Présente seulement pour `guests.health.view` (S12) : sans ce droit, la clé n'existe pas. */
+    health?: Health[];
 };
 
 const BADGE = {
@@ -28,7 +31,9 @@ const BADGE = {
  * leur réponse, et l'historique d'un foyer (`?household=<id>`). Lecture seule, `rsvp.manage` (S9). Les props sont des DTO (S8).
  */
 export default function EventResponses() {
-    const { responses, events, history } = usePage<EventResponsesProps>().props;
+    const { responses, events, history, health } =
+        usePage<EventResponsesProps>().props;
+    const healthOf = new Map((health ?? []).map((h) => [h.personId, h]));
     const { url } = usePage();
     const slug = currentWeddingSlug(url) ?? '';
     const [filter, setFilter] = useState<StatusFilter>('all');
@@ -149,6 +154,7 @@ export default function EventResponses() {
                                     <ResponseRow
                                         key={row.personId}
                                         row={row}
+                                        health={healthOf.get(row.personId)}
                                         eventId={responses.event.id}
                                         slug={slug}
                                     />
@@ -171,10 +177,12 @@ export default function EventResponses() {
 
 function ResponseRow({
     row,
+    health,
     eventId,
     slug,
 }: {
     row: Row;
+    health: Health | undefined;
     eventId: string;
     slug: string;
 }) {
@@ -185,6 +193,15 @@ function ResponseRow({
                 <span className="block text-xs text-muted-foreground">
                     {row.householdName}
                 </span>
+                {health !== undefined && (
+                    <span className="block text-xs">
+                        {health.readable
+                            ? t('responses.health.allergies', {
+                                  value: health.allergies ?? '',
+                              })
+                            : t('responses.health.unreadable')}
+                    </span>
+                )}
             </span>
             {row.answeredAt !== null && (
                 <span className="text-xs text-muted-foreground tabular-nums">
