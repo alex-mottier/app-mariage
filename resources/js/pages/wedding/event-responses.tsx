@@ -219,6 +219,8 @@ function ResponseRow({
                     { query: { household: row.householdId } },
                 )}
                 preserveScroll
+                preserveState
+                only={['history']}
                 aria-label={t('responses.history.open', {
                     household: row.householdName,
                 })}

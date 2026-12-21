@@ -15,6 +15,8 @@ use App\Domains\Guests\Public\Actions\InviteGroupToEvent;
 use App\Domains\Guests\Public\Actions\RecordPersonHealth;
 use App\Domains\Guests\Public\Actions\RevealPeopleHealth;
 use App\Domains\Guests\Public\Data\PersonHealthInput;
+use App\Http\Middleware\HandleInertiaRequests;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Log;
@@ -90,6 +92,37 @@ describe('permission guests.health.view (S12)', function (): void {
         Log::shouldReceive('warning')->never();
 
         $this->actingAs($this->user)->get(ehUrl('alpha', $this->event->id))->assertOk()->assertInertia(fn ($page) => $page->missing('health'));
+    });
+
+    it('decrypts and audits nothing on a partial reload of the history only', function (): void {
+        Gate::define('guests.health.view', fn (): bool => true);
+        $household = Person::query()->findOrFail($this->anna->id)->household_id;
+        $url = ehUrl('alpha', $this->event->id).'?household='.$household;
+        $version = (string) app(HandleInertiaRequests::class)->version(Request::create('/'));
+        $this->ab->actAsA();
+        $before = AuditEvent::query()->where('action', AuditAction::PersonHealthRead)->count();
+        // An undecryptable value would be logged if it were read.
+        DB::table('person_health')->update(['allergies' => 'garbage']);
+        Log::shouldReceive('warning')->never();
+
+        $this->actingAs($this->user)->get($url, [
+            'X-Inertia' => 'true',
+            'X-Inertia-Partial-Component' => 'wedding/event-responses',
+            'X-Inertia-Partial-Data' => 'history',
+            'X-Inertia-Version' => $version,
+        ])->assertOk()->assertJsonMissingPath('props.health')->assertJsonPath('props.history.householdName', 'Foyer Anna');
+
+        $this->ab->actAsA();
+        expect(AuditEvent::query()->where('action', AuditAction::PersonHealthRead)->count())->toBe($before);
+    });
+
+    it('records one read per displayed person on a full page', function (): void {
+        Gate::define('guests.health.view', fn (): bool => true);
+
+        $this->actingAs($this->user)->get(ehUrl('alpha', $this->event->id))->assertOk();
+
+        $this->ab->actAsA();
+        expect(AuditEvent::query()->where('action', AuditAction::PersonHealthRead)->count())->toBe(1);
     });
 
     it('sends nothing for a person who has no allergy recorded', function (): void {

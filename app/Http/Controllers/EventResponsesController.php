@@ -24,7 +24,7 @@ use Inertia\Response;
  * (une route nommée de plus entrerait dans l'objet `wedding` de Wayfinder, que l'entrée du back-office importe en entier).
  *
  * Allergies (35c, S12) : la prop `health` n'existe que pour un compte qui détient `guests.health.view` ; sans ce droit, la clé est
- * absente des props (pas seulement vide) et rien n'est déchiffré. La lecture est journalisée (m389). La page n'est jamais mise
+ * absente des props (pas seulement vide) et rien n'est déchiffré. La lecture est journalisée (m389) ; la prop est une closure, évaluée seulement si elle est demandée (un rechargement partiel `only: ['history']` ne déchiffre ni ne journalise rien). La page n'est jamais mise
  * en cache (`NoStoreResponses`) et son historique est chiffré (`EncryptHistory`), tous deux posés sur l'hôte du back-office.
  */
 final class EventResponsesController extends Controller
@@ -44,7 +44,8 @@ final class EventResponsesController extends Controller
         $user = $request->user();
 
         if ($user !== null && $user->can(Permission::GuestsHealthView->value)) {
-            $props['health'] = $health(array_map(static fn (EventResponseRowData $row): string => $row->personId, $data->rows), $user);
+            // Closure: Inertia only evaluates it when the prop is requested, so a partial reload (`only: ['history']`) neither decrypts nor audits.
+            $props['health'] = fn (): array => $health(array_map(static fn (EventResponseRowData $row): string => $row->personId, $data->rows), $user);
         }
 
         return Inertia::render('wedding/event-responses', $props);
