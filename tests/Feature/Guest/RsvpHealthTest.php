@@ -250,6 +250,14 @@ describe('throttle (m378)', function (): void {
         expect(rhInA(fn () => AuditEvent::query()->count()) - $before)->toBe(2);
     });
 
+    it('never echoes a health field in the 429 page (m163)', function (): void {
+        config(['hosts.guest_health_rate_limit' => 1, 'hosts.guest_rsvp_rate_limit' => 100, 'hosts.guest_rsvp_household_rate_limit' => 100, 'hosts.guest_rate_limit' => 1000]);
+
+        $this->post($this->url, ['health' => [rhEntry($this->referent)]]);
+
+        $this->post($this->url, ['health' => [rhEntry($this->referent)]])->assertStatus(429)->assertDontSee(RH_SECRET)->assertDontSee('allergies');
+    });
+
     it('does not count the sends without health', function (): void {
         config(['hosts.guest_health_rate_limit' => 1]);
 
