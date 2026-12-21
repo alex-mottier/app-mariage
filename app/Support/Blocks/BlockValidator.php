@@ -67,7 +67,35 @@ final readonly class BlockValidator
             return $errors === [] ? ['/: invalid'] : array_values(array_unique($errors));
         }
 
-        return $this->structureErrors($document);
+        return [...$this->nullByteErrors($document, ''), ...$this->structureErrors($document)];
+    }
+
+    /**
+     * `\u0000` dans un texte ou une clé : PostgreSQL le refuse en JSONB, il faut donc un 422 et non un 500.
+     *
+     * @return list<string>
+     */
+    private function nullByteErrors(mixed $node, string $path): array
+    {
+        if (is_string($node)) {
+            return str_contains($node, "\0") ? ["{$path}: null byte"] : [];
+        }
+
+        $errors = [];
+
+        if (is_array($node) || $node instanceof stdClass) {
+            foreach ((array) $node as $key => $child) {
+                $childPath = "{$path}/{$key}";
+
+                if (str_contains((string) $key, "\0")) {
+                    $errors[] = "{$path}: null byte in key";
+                }
+
+                $errors = [...$errors, ...$this->nullByteErrors($child, $childPath)];
+            }
+        }
+
+        return $errors;
     }
 
     /**
