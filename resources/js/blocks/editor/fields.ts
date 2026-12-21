@@ -5,10 +5,12 @@
  * produit jamais un champ silencieusement faux.
  */
 import type { Field } from '@puckeditor/core';
+import { createElement } from 'react';
 import type { z } from 'zod';
 import { t } from '@/i18n';
 import type { FieldMeta } from '../define-block.ts';
 import { app } from '@/i18n/fr/app';
+import { visibleLength } from '../decode-entities.ts';
 
 const dictionary: Readonly<Record<string, string>> = app;
 
@@ -26,6 +28,42 @@ function metaOf(schema: z.ZodType): Partial<FieldMeta> {
         : own;
 }
 
+/** Zone de texte d'un texte riche avec son compteur « n / max » ; le compteur passe en alerte au-delà du plafond. */
+function richTextField(label: string, max: number): Field {
+    return {
+        type: 'custom',
+        label,
+        render: ({ value, onChange, name, readOnly }) => {
+            const text = typeof value === 'string' ? value : '';
+            const used = visibleLength(text);
+
+            return createElement(
+                'div',
+                null,
+                createElement('textarea', {
+                    name,
+                    value: text,
+                    readOnly,
+                    rows: 6,
+                    style: { width: '100%' },
+                    'aria-describedby': `${name}-count`,
+                    onChange: (event: { currentTarget: { value: string } }) =>
+                        onChange(event.currentTarget.value),
+                }),
+                createElement(
+                    'p',
+                    {
+                        id: `${name}-count`,
+                        role: used > max ? 'alert' : undefined,
+                        style: { color: used > max ? '#b42318' : 'inherit' },
+                    },
+                    t('blocks.richtext.count', { used, max }),
+                ),
+            );
+        },
+    };
+}
+
 export function fieldFromSchema(name: string, schema: z.ZodType): Field {
     const meta = metaOf(schema);
     const label = labelFor(meta['x-label'] ?? name);
@@ -40,7 +78,14 @@ export function fieldFromSchema(name: string, schema: z.ZodType): Field {
 
             return { ...inner, label };
         }
-        case 'string':
+        case 'string': {
+            const { maxLength } = schema as z.ZodString;
+
+            // Texte riche borné : zone de texte avec compteur sur la longueur visible, comme le serveur (m398).
+            if (meta['x-widget'] === 'richtext' && maxLength !== null) {
+                return richTextField(label, maxLength);
+            }
+
             return {
                 type:
                     meta['x-widget'] === 'textarea' ||
@@ -49,6 +94,7 @@ export function fieldFromSchema(name: string, schema: z.ZodType): Field {
                         : 'text',
                 label,
             };
+        }
         case 'number': {
             const { minValue, maxValue } = schema as z.ZodNumber;
 

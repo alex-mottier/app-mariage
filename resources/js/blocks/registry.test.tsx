@@ -214,10 +214,26 @@ describe('Puck fields: optional, number, rich text', () => {
         ).toMatchObject({ type: 'number', min: 1, max: 5 });
     });
 
-    it('maps rich text to a text area for now (HTML is task 37)', () => {
+    it('maps rich text to a text area with a visible-length counter (m398)', () => {
         expect(
             fieldFromSchema('r', richText(100, 'blocks.programme.intro')),
-        ).toMatchObject({ type: 'textarea' });
+        ).toMatchObject({ type: 'custom' });
+    });
+
+    it('shows the visible length against the ceiling, escaped characters counting once (m398)', () => {
+        const field = fieldFromSchema(
+            'r',
+            richText(100, 'blocks.programme.intro'),
+        );
+        const html = renderToStaticMarkup(
+            (
+                field as unknown as {
+                    render: (props: Record<string, unknown>) => never;
+                }
+            ).render({ value: 'A &amp; B', onChange: () => {}, name: 'r' }),
+        );
+
+        expect(html).toContain('5 / 100 caractères');
     });
 });
 

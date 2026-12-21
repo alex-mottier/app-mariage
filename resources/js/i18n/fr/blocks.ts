@@ -101,6 +101,7 @@ export const blocks = {
     'blocks.espace.size': 'Hauteur',
     'blocks.common.yes': 'Oui',
     'blocks.common.no': 'Non',
+    'blocks.richtext.count': '{used} / {max} caractères',
     'blocks.editor.title': 'Éditeur de site (essai)',
     'blocks.editor.sections': 'Sections',
     'blocks.editor.edit': 'Modifier',

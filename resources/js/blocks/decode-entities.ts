@@ -32,3 +32,11 @@ export function decodeEntities(text: string): string {
         },
     );
 }
+
+/**
+ * Longueur d'un texte riche telle que les mariés la voient : balises retirées, entités décodées, en points de code. Même
+ * règle que `RichTextLength` côté serveur (m398) : `&amp;` compte 1, jamais 5.
+ */
+export function visibleLength(text: string): number {
+    return [...decodeEntities(text.replace(/<[^>]*>/g, ''))].length;
+}
