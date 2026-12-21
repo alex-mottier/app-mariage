@@ -45,6 +45,7 @@ use App\Domains\Guests\Public\Data\PersonInput;
 use App\Domains\Guests\Public\Data\RsvpAnswerInput;
 use App\Domains\Guests\Public\Queries\HasRecordedAllergies;
 use App\Domains\Guests\Public\Queries\ShowHouseholdRsvp;
+use App\Domains\Site\Public\Actions\ApplyStarterSite;
 use App\Domains\Site\Public\Actions\SaveSiteDraft;
 use App\Models\User;
 use App\Support\Tenancy\WeddingContext;
@@ -130,6 +131,7 @@ class DatabaseSeeder extends Seeder
         $this->plusOneAllowanceForHugo($demo, $user);
         $this->changedAnswersForMartin($demo);
         $this->partialAnswersForNguyen($demo);
+        $this->starterSite($demo);
         $this->sanitizedSiteDraft($demo);
         $this->platformAdmin();
         $this->platformAuditSample();
@@ -620,6 +622,12 @@ class DatabaseSeeder extends Seeder
                 app(CopyInvitationLink::class)($user, $household->id);
             }
         });
+    }
+
+    /** Site de départ du mariage `demo` (39a3) : posé par l'Action publique si la page d'accueil n'existe pas encore. Idempotent. */
+    private function starterSite(Wedding $wedding): void
+    {
+        app(WeddingContext::class)->run($wedding, fn (): bool => app(ApplyStarterSite::class)());
     }
 
     /**

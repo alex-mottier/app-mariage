@@ -6,6 +6,7 @@ namespace App\Domains\Core\Public\Actions;
 
 use App\Domains\Core\Internal\Wedding;
 use App\Domains\Core\Public\Data\NewWeddingInput;
+use App\Domains\Core\Public\Events\WeddingCreated;
 use App\Domains\Core\Public\Exceptions\InvalidWeddingInput;
 use App\Domains\Core\Public\Exceptions\WeddingSlugTaken;
 use App\Support\Database\Atomically;
@@ -55,6 +56,8 @@ final readonly class CreateWedding
             if ($names !== []) {
                 WeddingContext::current()->run($wedding, fn (): array => ($this->events)($names));
             }
+
+            event(new WeddingCreated($wedding));
 
             return $wedding;
         });
