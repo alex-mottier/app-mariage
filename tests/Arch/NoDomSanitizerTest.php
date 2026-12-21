@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+pest()->group('front');
+
 /*
  * Tâche 36 (relecture de la tâche 17, S4) : `happy-dom` est un DOM simulé pour les tests de l'éditeur. Il n'assainit rien
  * et ne doit jamais servir à nettoyer du texte riche, ni côté serveur ni dans le code livré. L'assainissement du texte

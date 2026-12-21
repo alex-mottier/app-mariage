@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+pest()->group('front');
+
 use App\Domains\Access\Public\Queries\ListWeddingsAsPlatformAdmin;
 use App\Domains\Compliance\Internal\PlatformAuditEvent;
 use App\Domains\Compliance\Public\PlatformAuditAction;

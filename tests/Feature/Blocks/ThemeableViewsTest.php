@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+pest()->group('front');
+
 /*
  * Le site invité aura son propre thème (choisi par les mariés), indépendant de celui du back-office : les composants de
  * rendu des blocs n'emploient que des variables CSS (jetons Tailwind `bg-background`, `text-muted-foreground`, `rounded-md`…),

@@ -8,8 +8,10 @@ use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Inertia\Testing\AssertableInertia as Assert;
 use Laravel\Fortify\Features;
+use PHPUnit\Framework\Attributes\Group;
 use Tests\TestCase;
 
+#[Group('front')]
 class TwoFactorChallengeTest extends TestCase
 {
     use RefreshDatabase;

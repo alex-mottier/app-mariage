@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+pest()->group('front');
+
 use App\Auth\AdminGuard;
 use App\Domains\Access\Internal\Membership;
 use App\Domains\Access\Public\MembershipPreset;
