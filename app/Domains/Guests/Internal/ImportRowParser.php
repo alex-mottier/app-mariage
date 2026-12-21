@@ -16,7 +16,7 @@ use Illuminate\Support\Facades\Validator;
  * du foyer (longueurs, e-mail, téléphone).
  *
  * Regroupement : les lignes qui portent le même foyer (sans tenir compte de la casse) forment un foyer ; une ligne sans foyer
- * en forme un à elle seule, nommé d'après son nom (ou son prénom). Le contact du foyer est celui de son premier membre qui en a un.
+ * en forme un à elle seule, nommé d'après son nom (ou son prénom). Le contact et l'adresse du foyer sont ceux de sa première ligne qui en a un.
  *
  * Cellule dangereuse (S15) : une valeur qui commence par `=`, `@` ou `-`, ou par `+` hors téléphone, serait lue comme une formule
  * par un tableur qui rouvrirait l'export ; la ligne est refusée (`unsafe_cell`). Le lecteur a déjà retiré les tabulations
@@ -38,6 +38,9 @@ final readonly class ImportRowParser
 
     public const string HOUSEHOLD_FULL = 'household_full';
 
+    /** Même plafond que le formulaire du foyer (`SaveHouseholdRequest::ADDRESS_MAX`). */
+    private const int ADDRESS_MAX = 300;
+
     /** Même motif que le formulaire du foyer (`SaveHouseholdRequest`). */
     private const string PHONE_PATTERN = '/^\+?[0-9 ().\/-]{6,32}$/';
 
@@ -54,6 +57,8 @@ final readonly class ImportRowParser
         $members = [];
         /** @var array<string, string> $names */
         $names = [];
+        /** @var array<string, string> $addresses */
+        $addresses = [];
         /** @var list<array{row: int, reason: string}> $problems */
         $problems = [];
 
@@ -86,6 +91,10 @@ final readonly class ImportRowParser
             }
 
             $names[$key] ??= $cells['household'] !== '' ? $cells['household'] : ($cells['last_name'] !== '' ? $cells['last_name'] : $cells['first_name']);
+            if ($cells['address'] !== '') {
+                $addresses[$key] ??= $cells['address'];
+            }
+
             $members[$key][] = new HouseholdMemberInput(
                 null,
                 $cells['first_name'],
@@ -104,6 +113,7 @@ final readonly class ImportRowParser
                 $this->firstFilled(array_map(fn (HouseholdMemberInput $member): ?string => $member->email, $list)),
                 $this->firstFilled(array_map(fn (HouseholdMemberInput $member): ?string => $member->phone, $list)),
                 $list,
+                address: $addresses[$key] ?? null,
             );
         }
 
@@ -112,7 +122,7 @@ final readonly class ImportRowParser
 
     /**
      * @param  list<string>  $row
-     * @return array{first_name: string, last_name: string, household: string, kind: string, email: string, phone: string}
+     * @return array{first_name: string, last_name: string, household: string, kind: string, email: string, phone: string, address: string}
      */
     private function cells(array $row, ColumnMapping $mapping): array
     {
@@ -125,11 +135,12 @@ final readonly class ImportRowParser
             'kind' => $at($mapping->kind),
             'email' => $at($mapping->email),
             'phone' => $at($mapping->phone),
+            'address' => $at($mapping->address),
         ];
     }
 
     /**
-     * @param  array{first_name: string, last_name: string, household: string, kind: string, email: string, phone: string}  $cells
+     * @param  array{first_name: string, last_name: string, household: string, kind: string, email: string, phone: string, address: string}  $cells
      */
     private function problemOf(array $cells): ?string
     {
@@ -143,7 +154,7 @@ final readonly class ImportRowParser
             return self::FIRST_NAME_MISSING;
         }
 
-        if (mb_strlen($cells['first_name']) > 100 || mb_strlen($cells['last_name']) > 100 || mb_strlen($cells['household']) > 120) {
+        if (mb_strlen($cells['first_name']) > 100 || mb_strlen($cells['last_name']) > 100 || mb_strlen($cells['household']) > 120 || mb_strlen($cells['address']) > self::ADDRESS_MAX) {
             return self::TOO_LONG;
         }
 
