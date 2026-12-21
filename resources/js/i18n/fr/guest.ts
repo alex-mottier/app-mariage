@@ -67,6 +67,8 @@ export const guest = {
         'Les réponses sont closes : nous ne pouvons plus rien enregistrer.',
     'guest.rsvp.error.refused':
         'Nous n’avons pas pu enregistrer vos réponses. Rechargez la page puis réessayez.',
+    'guest.rsvp.error.rateLimited':
+        'Vous avez fait beaucoup d’envois en peu de temps. Patientez un moment puis réessayez : ce que vous avez saisi est toujours là.',
     'guest.companion.title': '{name}, venez-vous accompagné(e) ?',
     'guest.companion.yes': 'Oui, avec un accompagnant',
     'guest.companion.no': 'Non, je viens seul(e)',

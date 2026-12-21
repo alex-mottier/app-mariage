@@ -1,14 +1,26 @@
 import { Head, Link, router } from '@inertiajs/react';
-import { useState } from 'react';
+import { lazy, Suspense, useState } from 'react';
 import {
     CompanionForm,
     isDirty,
     savedDraft,
     type CompanionDraft,
 } from '@/guest/companion-form';
+import {
+    asHealthCode,
+    emptyHealth,
+    healthEntries,
+    healthProblems,
+    touchedPeople,
+    type HealthErrorCode,
+    type HealthState,
+} from '@/guest/health-draft';
 import { joinFirstNames } from '@/guest/greeting';
 import { t } from '@/guest/i18n';
 import { NotYouButton } from '@/guest/not-you-button';
+
+// L’étape des allergies (34c) ne pèse que pour qui l’ouvre : chargée à la demande, avec son dictionnaire.
+const HealthStep = lazy(() => import('@/guest/health-step'));
 
 type Form = App.Domains.Guests.Public.Data.HouseholdRsvpData;
 type Event = App.Domains.Core.Public.Data.EventData;
@@ -67,6 +79,10 @@ export default function Rsvp({ household, form, sent, routes }: Props) {
     const [companionErrors, setCompanionErrors] = useState<
         Record<string, string>
     >({});
+    const [health, setHealth] = useState<HealthState>(emptyHealth);
+    const [healthErrors, setHealthErrors] = useState<
+        Record<string, HealthErrorCode>
+    >({});
     const [processing, setProcessing] = useState(false);
     const [error, setError] = useState<string | null>(null);
     const saved = savedChoices(form);
@@ -77,8 +93,13 @@ export default function Rsvp({ household, form, sent, routes }: Props) {
     const dirtyCompanions = form.companions.filter((companion) =>
         isDirty(companion, draftOf(companion)),
     );
+    const healthForm = form.open ? form.health : null;
+    const healthTouched = healthForm
+        ? touchedPeople(form.people, health).length
+        : 0;
     const changed =
         dirtyCompanions.length > 0 ||
+        healthTouched > 0 ||
         Object.keys(touched).some(
             (key) => touched[key] !== (saved[key] ?? true),
         );
@@ -92,6 +113,23 @@ export default function Rsvp({ household, form, sent, routes }: Props) {
     const send = () => {
         setError(null);
         setCompanionErrors({});
+        setHealthErrors({});
+
+        // Pas d’aller-retour pour une case oubliée : le serveur la refuserait, et chaque envoi d’allergies compte dans la limite du foyer.
+        const problems = healthForm
+            ? healthProblems(form.people, healthForm, health)
+            : {};
+
+        if (Object.keys(problems).length > 0) {
+            setHealthErrors(problems);
+
+            return;
+        }
+
+        const entries = healthForm
+            ? healthEntries(form.people, healthForm, health)
+            : [];
+
         // Un accompagnant qu’on retire n’a plus de réponse à envoyer.
         const removed = new Set(
             dirtyCompanions
@@ -130,9 +168,20 @@ export default function Rsvp({ household, form, sent, routes }: Props) {
                           }),
                       }
                     : {}),
+                ...(entries.length > 0 ? { health: entries } : {}),
             },
             {
                 preserveScroll: true,
+                // Un 429 (limite par foyer) n’ouvre pas la page d’erreur brute d’Inertia : un message, et la saisie reste là.
+                onHttpException: (response) => {
+                    if (response.status === 429) {
+                        setError(t('guest.rsvp.error.rateLimited'));
+
+                        return false;
+                    }
+                },
+                // L’envoi a réussi : l’étape repart vide (les valeurs ne restent pas dans le navigateur) et les cases décochées.
+                onSuccess: () => setHealth(emptyHealth),
                 onStart: () => setProcessing(true),
                 onFinish: () => setProcessing(false),
                 onError: (errors) => {
@@ -163,7 +212,29 @@ export default function Rsvp({ household, form, sent, routes }: Props) {
 
                     setCompanionErrors(fields);
 
-                    if (Object.keys(fields).length === 0) {
+                    // Un refus d’allergie s’affiche sur la personne : `health.<id>` (motif) ou `health.<n>.…` (forme du champ).
+                    const refused: Record<string, HealthErrorCode> = {};
+
+                    entries.forEach((entry, index) => {
+                        const code =
+                            asHealthCode(errors[`health.${entry.personId}`]) ??
+                            (Object.keys(errors).some((key) =>
+                                key.startsWith(`health.${index}.`),
+                            )
+                                ? 'health_refused'
+                                : null);
+
+                        if (code) {
+                            refused[entry.personId] = code;
+                        }
+                    });
+
+                    setHealthErrors(refused);
+
+                    if (
+                        Object.keys(fields).length === 0 &&
+                        Object.keys(refused).length === 0
+                    ) {
                         setError(
                             errors.answers === 'closed'
                                 ? t('guest.rsvp.error.closed')
@@ -296,6 +367,18 @@ export default function Rsvp({ household, form, sent, routes }: Props) {
                     </ul>
                 </section>
             ))}
+
+            {healthForm && form.people.length > 0 && (
+                <Suspense fallback={null}>
+                    <HealthStep
+                        people={form.people}
+                        health={healthForm}
+                        state={health}
+                        errors={healthErrors}
+                        onChange={setHealth}
+                    />
+                </Suspense>
+            )}
 
             {form.open ? (
                 <button
