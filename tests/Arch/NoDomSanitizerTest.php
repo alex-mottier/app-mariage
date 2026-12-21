@@ -23,7 +23,7 @@ it('keeps happy-dom a dev dependency used by tests only', function (): void {
         foreach ($files as $file) {
             $path = $file->getPathname();
 
-            if (! in_array($file->getExtension(), ['ts', 'tsx', 'js', 'mjs', 'php'], true) || preg_match('/(\.test|test-support)\.tsx?$/', $path) === 1) {
+            if (! in_array($file->getExtension(), ['ts', 'tsx', 'js', 'jsx', 'mjs', 'php'], true) || preg_match('/(\.test|test-support)\.[jt]sx?$/', $path) === 1) {
                 continue;
             }
 
@@ -46,13 +46,13 @@ it('never injects raw markup anywhere in the shipped front code (S4)', function 
     foreach ($files as $file) {
         $path = substr($file->getPathname(), strlen(ROOT) + 1);
 
-        if (! in_array($file->getExtension(), ['ts', 'tsx', 'js', 'mjs'], true) || preg_match('/(\.test|test-support)\.tsx?$/', $path) === 1 || in_array($path, $allowed, true)) {
+        if (! in_array($file->getExtension(), ['ts', 'tsx', 'js', 'jsx', 'mjs'], true) || preg_match('/(\.test|test-support)\.[jt]sx?$/', $path) === 1 || in_array($path, $allowed, true)) {
             continue;
         }
 
         $source = (string) file_get_contents($file->getPathname());
 
-        if (preg_match('/dangerouslySetInnerHTML|\.innerHTML\s*=|\.outerHTML\s*=|insertAdjacentHTML|document\.write\(/', $source) === 1) {
+        if (preg_match('/dangerouslySetInnerHTML|\.innerHTML\s*=|\.outerHTML\s*=|insertAdjacentHTML|document\.write\(|innerHTML\s*\+=|outerHTML\s*\+=|createContextualFragment|srcDoc/i', $source) === 1) {
             $offenders[] = $path;
         }
     }

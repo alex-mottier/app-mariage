@@ -307,6 +307,11 @@ class WeddingQueryBuilder extends Builder
         parent::whereSub($column, $operator, $callback, $boolean);
 
         $key = array_key_last($this->wheres);
+
+        if ($key === null) {
+            return $this;
+        }
+
         $this->assertSubQuery($this->wheres[$key]['query'] ?? null);
         $this->wheres[$key]['query'] = self::unpinned($this->wheres[$key]['query'] ?? null);
 
@@ -319,6 +324,11 @@ class WeddingQueryBuilder extends Builder
 
         $unions = $this->unions ?? [];
         $key = array_key_last($unions);
+
+        if ($key === null) {
+            return $this;
+        }
+
         $this->assertSubQuery($unions[$key]['query'] ?? null);
         $this->unions[$key]['query'] = self::unpinned($this->unions[$key]['query'] ?? null);
 
