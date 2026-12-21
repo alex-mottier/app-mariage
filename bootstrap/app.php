@@ -34,8 +34,9 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
         then: function (): void {
             // Trois groupes de routes, un par hôte (ADR 003). Un groupe dont l'hôte n'est pas configuré n'existe pas.
-            // Back-office : jamais mis en cache (S8).
-            Route::middleware(['web', NoStoreResponses::class])
+            // Back-office : jamais mis en cache (S8). Historique Inertia chiffré sur tout l'hôte (m220), donc sur tout `w/{wedding}` :
+            // l'écran des réponses porte des allergies ; vidé à la déconnexion (`LogoutResponse`).
+            Route::middleware(['web', NoStoreResponses::class, EncryptHistory::class])
                 ->domain(config()->string('hosts.app'))
                 ->group(base_path('routes/web.php'));
 
