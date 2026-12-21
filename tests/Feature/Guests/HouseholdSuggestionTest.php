@@ -24,11 +24,21 @@ use App\Domains\Guests\Public\Exceptions\PlusOneRefused;
 use App\Domains\Guests\Public\Queries\SuggestHouseholds;
 use App\Models\User;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
+use Illuminate\Support\Str;
 use Tests\Support\Tenancy\TenantAB;
 
 /*
  * Tâche 57b : propositions de foyers (même adresse normalisée), fusion, déplacement d'une personne. Mariage du contexte seulement (S5).
  */
+
+/** Les groupes tels que les mariés les voient : un groupe d'identifiants de foyers par proposition courante. @return list<list<string>> */
+function shown(): array
+{
+    return array_map(
+        fn ($suggestion): array => array_map(fn ($household): string => $household->id, $suggestion->households),
+        app(SuggestHouseholds::class)(),
+    );
+}
 
 function householdAt(?string $address, string $name = 'Foyer', int $people = 1): Household
 {
@@ -181,6 +191,17 @@ describe('accepting a suggestion', function (): void {
         expect(InvitationLink::query()->whereNull('revoked_at')->pluck('household_id')->all())->toBe([$keep->id]);
     });
 
+    it('records the move of the link to the kept household without any token', function (): void {
+        $keep = householdAt('Rue du Lac 4');
+        $drop = householdAt('Rue du Lac 4');
+        app(IssueInvitationLink::class)($this->editor, $drop->id);
+
+        app(AcceptHouseholdSuggestion::class)($this->editor, [$keep->id, $drop->id]);
+
+        $event = AuditEvent::query()->where('action', AuditAction::InvitationLinkMoved->value)->sole();
+        expect($event->subject_id)->toBe($keep->id)->and($event->meta)->toBe(['from_household_id' => $drop->id]);
+    });
+
     it('keeps a plus-one with the guest who brings it', function (): void {
         $keep = householdAt('Rue du Lac 4');
         $drop = householdAt('Rue du Lac 4', 'Dupont', 0);
@@ -202,6 +223,18 @@ describe('accepting a suggestion', function (): void {
             ->and(fn () => app(AcceptHouseholdSuggestion::class)($this->editor, [$none->id, householdAt(null)->id]))->toThrow(HouseholdMergeRefused::class)
             ->and(fn () => app(AcceptHouseholdSuggestion::class)($this->editor, [$a->id]))->toThrow(HouseholdMergeRefused::class)
             ->and(Household::query()->count())->toBe(5);
+    });
+
+    it('refuses a group that is no longer exactly a current suggestion', function (): void {
+        $a = householdAt('Rue du Lac 4', 'A');
+        $b = householdAt('Rue du Lac 4', 'B');
+        $c = householdAt('Rue du Lac 4', 'C');
+
+        $before = Household::query()->count();
+
+        expect(fn () => app(AcceptHouseholdSuggestion::class)($this->editor, [$a->id, $b->id]))->toThrow(HouseholdMergeRefused::class)
+            ->and(fn () => app(AcceptHouseholdSuggestion::class)($this->editor, [$a->id, $b->id, $c->id]))->not->toThrow(HouseholdMergeRefused::class)
+            ->and(Household::query()->count())->toBe($before - 2);
     });
 
     it('refuses a merge above the household size', function (): void {
@@ -243,18 +276,37 @@ describe('accepting all suggestions', function (): void {
         householdAt('Rue 3', 'C2', 2);
         householdAt('Rue 4', 'D');
 
-        $merged = app(AcceptAllHouseholdSuggestions::class)($this->editor);
+        $merged = app(AcceptAllHouseholdSuggestions::class)($this->editor, shown());
 
-        expect($merged)->toBe(2)
+        expect($merged)->toBe(['merged' => 2, 'ignored' => 1])
             ->and(Household::query()->count())->toBe(6)
             ->and(Person::query()->count())->toBe(10)
             ->and(app(SuggestHouseholds::class)())->toHaveCount(1);
     });
 
+    it('ignores a household added to the address after the display and a group that was never shown', function (): void {
+        $a = householdAt('Rue 1', 'A1');
+        $b = householdAt('Rue 1', 'A2');
+        $c = householdAt('Rue 2', 'B1');
+        $d = householdAt('Rue 2', 'B2');
+        $shown = shown();
+        $late = householdAt('Rue 1', 'Late');
+        $other = householdAt('Rue 9', 'X');
+        $other2 = householdAt('Rue 8', 'Y');
+
+        $result = app(AcceptAllHouseholdSuggestions::class)($this->editor, [...$shown, [$other->id, $other2->id], [$c->id], [$c->id, $c->id, $d->id]]);
+
+        expect($result['merged'])->toBe(1)
+            ->and($result['ignored'])->toBe(4)
+            ->and(Household::query()->whereKey([$a->id, $b->id, $late->id])->count())->toBe(3)
+            ->and(Household::query()->whereKey([$c->id, $d->id])->count())->toBe(1)
+            ->and(Household::query()->whereKey([$other->id, $other2->id])->count())->toBe(2);
+    });
+
     it('does nothing without a suggestion', function (): void {
         householdAt('Rue 1');
 
-        expect(app(AcceptAllHouseholdSuggestions::class)($this->editor))->toBe(0)
+        expect(app(AcceptAllHouseholdSuggestions::class)($this->editor, []))->toBe(['merged' => 0, 'ignored' => 0])
             ->and(AuditEvent::query()->where('action', AuditAction::HouseholdsMerged->value)->count())->toBe(0);
     });
 
@@ -356,9 +408,30 @@ describe('routes', function (): void {
 
         $e = householdAt('Rue 3');
         householdAt('Rue 3');
-        $this->actingAs($this->editor)->post($url('households/merge-all'))->assertRedirect();
+        $this->actingAs($this->editor)->post($url('households/merge-all'), ['groups' => shown()])->assertRedirect();
         $this->ab->actAsA();
         expect(app(SuggestHouseholds::class)())->toBe([])->and($e->fresh())->not->toBeNull();
+    });
+
+    it('validates merge-all strictly and ignores a group modified after the display', function () use ($url): void {
+        $a = householdAt('Rue 1');
+        $b = householdAt('Rue 1');
+        $shown = shown();
+        householdAt('Rue 1');
+        $before = Household::query()->count();
+        $post = fn (array $payload) => $this->actingAs($this->editor)->post($url('households/merge-all'), $payload);
+
+        $post([])->assertSessionHasErrors('groups');
+        $post(['groups' => [['nope', $a->id]]])->assertSessionHasErrors('groups.0.0');
+        $post(['groups' => [[$a->id]]])->assertSessionHasErrors('groups.0');
+        $post(['groups' => [[$a->id, $a->id]]])->assertSessionHasErrors('groups.0.1');
+        $post(['groups' => array_fill(0, 101, [$a->id, $b->id])])->assertSessionHasErrors('groups');
+        $this->ab->actAsA();
+        expect(Household::query()->count())->toBe($before);
+
+        $post(['groups' => $shown])->assertRedirect()->assertSessionHasNoErrors();
+        $this->ab->actAsA();
+        expect(Household::query()->count())->toBe($before);
     });
 
     it('shows a form error for a stale suggestion', function () use ($url): void {
@@ -380,16 +453,16 @@ describe('routes', function (): void {
     it('is refused to a guest without an account', function () use ($url): void {
         auth()->logout();
 
-        $this->post($url('households/merge-all'))->assertRedirect();
+        $this->post($url('households/merge-all'), ['groups' => [[Str::uuid()->toString(), Str::uuid()->toString()]]])->assertRedirect();
     });
 
     it('is throttled by guests-write', function () use ($url): void {
         config()->set('guests.write_rate_limit', 2);
 
         foreach ([200, 200] as $ignored) {
-            $this->actingAs($this->editor)->post($url('households/merge-all'));
+            $this->actingAs($this->editor)->post($url('households/merge-all'), ['groups' => []]);
         }
 
-        $this->actingAs($this->editor)->post($url('households/merge-all'))->assertStatus(429);
+        $this->actingAs($this->editor)->post($url('households/merge-all'), ['groups' => []])->assertStatus(429);
     });
 });

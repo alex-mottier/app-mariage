@@ -53,6 +53,8 @@ export const auditLog = {
         '{actor} a régénéré le lien d’invitation du foyer {subject}.',
     'audit.sentence.invitation_link.revoked':
         '{actor} a révoqué le lien d’invitation du foyer {subject}.',
+    'audit.sentence.invitation_link.moved':
+        '{actor} a rattaché au foyer {subject} le lien d’invitation d’un foyer fusionné.',
     'audit.sentence.invitation_link.revealed':
         '{actor} a affiché le lien d’invitation du foyer {subject}.',
     'audit.sentence.qr_pdf.requested':

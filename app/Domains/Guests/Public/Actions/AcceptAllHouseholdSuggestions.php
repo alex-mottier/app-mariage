@@ -14,9 +14,11 @@ use App\Models\User;
 use App\Support\Tenancy\SerializedPerWedding;
 
 /**
- * Action : accepte d'un coup toutes les propositions de foyers du mariage du contexte (57b), calculées sous le verrou des
- * invités. Une proposition dont le total dépasse la taille maximale d'un foyer est laissée de côté (les mariés la règlent un
- * foyer à la fois). `guests.edit` vérifié ici. Renvoie le nombre de fusions faites ; une seule transaction : tout ou rien.
+ * Action : accepte les propositions de foyers que les mariés ont vues (57b, A1). Le client envoie les groupes affichés (un
+ * groupe = les identifiants des foyers d'une proposition) ; sous le verrou des invités, un groupe n'est fusionné que s'il est
+ * encore exactement une proposition courante (mêmes foyers, ni plus ni moins) et qu'il tient dans un foyer. Tout autre groupe
+ * (modifié depuis l'affichage, inconnu, d'un autre mariage, trop gros) est ignoré sans rien écrire. `guests.edit` vérifié ici.
+ * Renvoie le nombre de groupes fusionnés et ignorés ; une seule transaction : tout ou rien.
  *
  * @throws GuestsEditRefused
  */
@@ -24,25 +26,43 @@ final readonly class AcceptAllHouseholdSuggestions
 {
     public function __construct(private SerializedPerWedding $serialized, private ResolvePermissions $permissions, private SuggestHouseholds $suggest, private HouseholdMerger $merger) {}
 
-    public function __invoke(User $actor): int
+    /**
+     * @param  list<list<string>>  $groups
+     * @return array{merged: int, ignored: int}
+     */
+    public function __invoke(User $actor, array $groups): array
     {
         if (! ($this->permissions)($actor)->has(Permission::GuestsEdit)) {
             throw GuestsEditRefused::notAllowed();
         }
 
-        return ($this->serialized)(CountRemainingGuestSlots::LOCK, function () use ($actor): int {
-            $merged = 0;
+        return ($this->serialized)(CountRemainingGuestSlots::LOCK, function () use ($actor, $groups): array {
+            $current = [];
 
             foreach (($this->suggest)() as $suggestion) {
-                if (! $suggestion->fits) {
+                if ($suggestion->fits) {
+                    $current[SuggestHouseholds::keyOf(array_map(fn ($household): string => $household->id, $suggestion->households))] = true;
+                }
+            }
+
+            $merged = 0;
+            $ignored = 0;
+
+            foreach ($groups as $group) {
+                $key = SuggestHouseholds::keyOf($group);
+
+                if (! isset($current[$key])) {
+                    $ignored++;
+
                     continue;
                 }
 
-                ($this->merger)($actor, array_map(fn ($household): string => $household->id, $suggestion->households));
+                unset($current[$key]);
+                ($this->merger)($actor, explode(',', $key));
                 $merged++;
             }
 
-            return $merged;
+            return ['merged' => $merged, 'ignored' => $ignored];
         });
     }
 }
