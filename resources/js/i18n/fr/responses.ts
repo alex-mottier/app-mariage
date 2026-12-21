@@ -17,6 +17,8 @@ export const responses = {
     'responses.status.no': 'Ne vient pas',
     'responses.status.pending': 'Sans réponse',
     'responses.answeredOn': 'Réponse du {date}',
+    'responses.health.allergies': 'Allergies : {value}',
+    'responses.health.unreadable': 'Allergies : illisible',
     'responses.history.open': 'Historique de {household}',
     'responses.history.title': 'Historique de {household}',
     'responses.history.close': 'Fermer l’historique',
