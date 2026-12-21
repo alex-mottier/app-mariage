@@ -494,7 +494,7 @@ describe('guest list prop (57c)', function (): void {
         Gate::define('guests.edit', fn (): bool => false);
 
         $this->actingAs($this->editor)->get('https://'.config('hosts.app').'/w/alpha/guests')->assertOk()
-            ->assertInertia(fn ($page) => $page->missing('householdSuggestions'));
+            ->assertInertia(fn ($page) => $page->missing('householdSuggestions')->missing('mergeAll'));
     });
 
     it('sends the accept-all result when flashed, and null otherwise', function (): void {
