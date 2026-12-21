@@ -33,10 +33,10 @@ final class SiteDraftController extends Controller
             $messages = ['document' => $e->errors];
 
             // Champ en cause désigné par son chemin, en français (m398) ; jamais la valeur reçue.
-            if ($e->tooLongFields() !== []) {
+            if ($e->tooLongFields !== []) {
                 $messages['document_fields'] = array_map(
                     static fn (string $path): string => __('site.draft.too_long', ['path' => $path]),
-                    $e->tooLongFields(),
+                    $e->tooLongFields,
                 );
             }
 

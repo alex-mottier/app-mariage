@@ -30,10 +30,10 @@ final readonly class BlockValidator
     /** @throws InvalidSiteDocument */
     public function assertValid(mixed $document): void
     {
-        $errors = $this->errors($document);
+        ['errors' => $errors, 'tooLong' => $tooLong] = $this->check($document);
 
         if ($errors !== []) {
-            throw new InvalidSiteDocument($errors);
+            throw new InvalidSiteDocument($errors, $tooLong);
         }
     }
 
@@ -54,6 +54,17 @@ final readonly class BlockValidator
     /** @return list<string> chemin et règle de chaque erreur, jamais la valeur reçue */
     public function errors(mixed $document): array
     {
+        return $this->check($document)['errors'];
+    }
+
+    /**
+     * Erreurs et, à part, le chemin de chaque texte plus long que son plafond (mot-clé `maxLength`) : le contrôleur
+     * désigne ces champs sans relire le texte des erreurs (m472).
+     *
+     * @return array{errors: list<string>, tooLong: list<string>}
+     */
+    public function check(mixed $document): array
+    {
         $validator = new Validator;
         $validator->setMaxErrors(self::MAX_ERRORS);
         $result = $validator->validate($this->withVisibleRichText($document), $this->schema->document());
@@ -61,16 +72,28 @@ final readonly class BlockValidator
         $error = $result->error();
 
         if ($error !== null) {
+            $tooLong = [];
             // Chemin de la donnée + mot-clé refusé ; jamais le message d'opis, qui peut citer la valeur reçue.
             $errors = (new ErrorFormatter)->formatFlat(
                 $error,
-                static fn (ValidationError $error): string => '/'.implode('/', $error->data()->fullPath()).': '.$error->keyword(),
+                static function (ValidationError $error) use (&$tooLong): string {
+                    $path = '/'.implode('/', $error->data()->fullPath());
+
+                    if ($error->keyword() === 'maxLength') {
+                        $tooLong[] = $path;
+                    }
+
+                    return $path.': '.$error->keyword();
+                },
             );
 
-            return $errors === [] ? ['/: invalid'] : array_values(array_unique($errors));
+            return [
+                'errors' => $errors === [] ? ['/: invalid'] : array_values(array_unique($errors)),
+                'tooLong' => array_values(array_unique($tooLong)),
+            ];
         }
 
-        return [...$this->nullByteErrors($document, ''), ...$this->structureErrors($document)];
+        return ['errors' => [...$this->nullByteErrors($document, ''), ...$this->structureErrors($document)], 'tooLong' => []];
     }
 
     /**

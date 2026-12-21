@@ -119,6 +119,6 @@ it('counts the visible length of rich text: escaped characters pass under the ce
     try {
         savedRichFields(richDocumentJson(str_repeat('a', 5001)));
     } catch (InvalidSiteDocument $e) {
-        expect($e->tooLongFields())->toBe(['/fr/content/0/props/column1/0/props/body']);
+        expect($e->tooLongFields)->toBe(['/fr/content/0/props/column1/0/props/body']);
     }
 });
