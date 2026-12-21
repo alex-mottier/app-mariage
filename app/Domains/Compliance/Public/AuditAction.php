@@ -23,6 +23,8 @@ enum AuditAction: string
     case HouseholdDeleted = 'household.deleted';
     case HouseholdDeleteRefused = 'household.delete_refused';
     case HouseholdUpdateRefused = 'household.update_refused';
+    case HouseholdsMerged = 'household.merged';
+    case PersonMoved = 'person.moved';
     case InvitationLinkCreated = 'invitation_link.created';
     case InvitationLinkRegenerated = 'invitation_link.regenerated';
     case InvitationLinkRevoked = 'invitation_link.revoked';
@@ -58,6 +60,10 @@ enum AuditAction: string
             self::GroupMemberRemoved => ['person_id' => 'uuid'],
             self::GroupMemberRefused => ['rule' => self::REFUSAL_RULES],
             self::HouseholdDeleted => ['members' => 'int'],
+            // 57b : le foyer gardé est le sujet, seul le nombre de personnes réunies est noté (jamais un nom ni une adresse).
+            self::HouseholdsMerged => ['members' => 'int'],
+            // 57b : le foyer d'arrivée est le sujet, jamais le nom de la personne ni une adresse.
+            self::PersonMoved => [],
             self::HouseholdDeleteRefused, self::HouseholdUpdateRefused => ['rule' => ['linked_account']],
             // Jamais le jeton ni son empreinte (S2, m47) : le foyer est le sujet, rien d'autre.
             self::InvitationLinkCreated, self::InvitationLinkRegenerated, self::InvitationLinkRevoked, self::InvitationLinkRevealed => [],
