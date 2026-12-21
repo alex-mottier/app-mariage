@@ -30,16 +30,18 @@ final class RichTextLength
         $text = preg_replace(self::TAG, '', $html) ?? $html;
 
         return preg_replace_callback(self::ENTITY, static function (array $m): string {
-            if (($m[3] ?? '') !== '') {
-                return self::NAMED[$m[3]];
+            [$entity, $decimal, $hex, $named] = $m;
+
+            if ($named !== null) {
+                return self::NAMED[$named];
             }
 
-            $code = ($m[1] ?? '') !== '' ? (int) $m[1] : (int) hexdec($m[2]);
+            $code = $decimal !== null ? (int) $decimal : (int) hexdec((string) $hex);
 
             return $code > 0 && $code <= 0x10FFFF && ! ($code >= 0xD800 && $code <= 0xDFFF)
-                ? (mb_chr($code, 'UTF-8') ?: $m[0])
-                : $m[0];
-        }, $text) ?? $text;
+                ? (mb_chr($code, 'UTF-8') ?: $entity)
+                : $entity;
+        }, $text, -1, $count, PREG_UNMATCHED_AS_NULL) ?? $text;
     }
 
     public static function length(string $html): int
