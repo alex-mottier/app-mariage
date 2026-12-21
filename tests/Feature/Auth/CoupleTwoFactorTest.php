@@ -102,3 +102,70 @@ it('refuses a wrong two-step code', function (): void {
     $this->post(route('two-factor.login.store'), ['code' => '000000'])->assertSessionHasErrors('code');
     $this->assertGuest();
 });
+
+it('stops wrong two-step codes at an hourly ceiling per account, past the per-minute limit', function (): void {
+    $user = coupleWithTwoFactor();
+
+    $this->post(route('login.store'), ['email' => $user->email, 'password' => 'correct-horse-battery-9']);
+
+    // 20 wrong codes in an hour, spread over minutes so the per-minute tier never trips.
+    foreach (range(1, 4) as $window) {
+        foreach (range(1, 5) as $attempt) {
+            $this->post(route('two-factor.login.store'), ['code' => '000000'])->assertSessionHasErrors('code');
+        }
+        $this->travel(61)->seconds();
+    }
+
+    // Per-minute tier is fresh again (more than a minute since the burst), but the hourly ceiling is reached.
+    $this->post(route('two-factor.login.store'), ['code' => '000000'])->assertStatus(429);
+    $this->assertGuest();
+});
+
+it('answers 429 after five wrong codes in a minute', function (): void {
+    $user = coupleWithTwoFactor();
+
+    $this->post(route('login.store'), ['email' => $user->email, 'password' => 'correct-horse-battery-9']);
+
+    foreach (range(1, 5) as $attempt) {
+        $this->post(route('two-factor.login.store'), ['code' => '000000'])->assertSessionHasErrors('code');
+    }
+
+    $this->post(route('two-factor.login.store'), ['code' => '000000'])->assertStatus(429);
+});
+
+it('refuses to disable the code without a recent password confirmation', function (): void {
+    $user = coupleWithTwoFactor();
+
+    $this->actingAs($user)
+        ->delete(route('two-factor.disable'))
+        ->assertRedirect(route('password.confirm'));
+
+    expect($user->refresh()->two_factor_secret)->not->toBeNull();
+
+    $this->actingAs($user)
+        ->withSession(['auth.password_confirmed_at' => time()])
+        ->deleteJson(route('two-factor.disable'))
+        ->assertSuccessful();
+
+    expect($user->refresh()->two_factor_secret)->toBeNull();
+});
+
+it('refuses the old recovery codes once they are regenerated', function (): void {
+    $user = coupleWithTwoFactor();
+    $old = json_decode((string) decrypt($user->two_factor_recovery_codes), true, flags: JSON_THROW_ON_ERROR);
+
+    $this->actingAs($user)
+        ->withSession(['auth.password_confirmed_at' => time()])
+        ->postJson(route('two-factor.regenerate-recovery-codes'))
+        ->assertSuccessful();
+
+    $new = json_decode((string) decrypt($user->refresh()->two_factor_recovery_codes), true, flags: JSON_THROW_ON_ERROR);
+    expect($new)->toHaveCount(8)->and(array_intersect($old, $new))->toBeEmpty();
+
+    $this->post(route('logout'));
+    $this->flushSession();
+
+    $this->post(route('login.store'), ['email' => $user->email, 'password' => 'correct-horse-battery-9']);
+    $this->post(route('two-factor.login.store'), ['recovery_code' => $old[0]])->assertSessionHasErrors('recovery_code');
+    $this->assertGuest();
+});
