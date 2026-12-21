@@ -1,9 +1,12 @@
+import { useEffect } from 'react';
 import { PRIVACY_PATH } from '@/guest/layouts/guest-layout';
 import { th } from '@/guest/health-i18n';
 import {
     draftOf,
     MAX_HEALTH_LENGTH,
     needsOnBehalf,
+    noReferentForChild,
+    withoutSaved,
     type HealthErrorCode,
     type HealthState,
 } from '@/guest/health-draft';
@@ -25,12 +28,15 @@ export default function HealthStep({
     health,
     state,
     errors,
+    attempted,
     onChange,
 }: {
     people: Form['people'];
     health: HealthForm;
     state: HealthState;
     errors: Record<string, HealthErrorCode>;
+    /** Les personnes dont une saisie est partie lors du dernier envoi refusé en partie (A1). */
+    attempted: string[];
     onChange: (state: HealthState) => void;
 }) {
     const setDraft = (personId: string, text: string, clear: boolean) =>
@@ -40,6 +46,32 @@ export default function HealthStep({
         });
     const another = needsOnBehalf(people, health, state);
     const codes = Object.values(errors);
+    const refusedIds = attempted.filter((id) => errors[id] !== undefined);
+    const savedIds = attempted.filter((id) => errors[id] === undefined);
+    const firstNames = (ids: string[]) =>
+        people
+            .filter((person) => ids.includes(person.id))
+            .map((person) => person.firstName)
+            .join(', ');
+    const enteredBy = people.find((person) => person.id === health.enteredById);
+
+    // Ce qui vient d'être enregistré est relu côté serveur (`hasAllergies`) : le champ se vide, « Déjà renseigné » le dit.
+    const toClear = people
+        .filter(
+            (person) =>
+                savedIds.includes(person.id) &&
+                person.hasAllergies &&
+                draftOf(state, person.id).text !== '',
+        )
+        .map((person) => person.id);
+    const clearKey = toClear.join(',');
+
+    useEffect(() => {
+        if (clearKey !== '') {
+            onChange(withoutSaved(state, clearKey.split(',')));
+        }
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [clearKey]);
 
     return (
         <section
@@ -60,10 +92,46 @@ export default function HealthStep({
                 {th('guest.health.intro')}
             </p>
 
+            {refusedIds.length > 0 && (
+                <div
+                    role="status"
+                    data-test="health-result"
+                    className="mt-4 space-y-1 rounded-md border border-border p-4 text-lg"
+                >
+                    {savedIds.length > 0 && (
+                        <p>
+                            {th('guest.health.result.saved', {
+                                names: firstNames(savedIds),
+                            })}
+                        </p>
+                    )}
+                    <p className="text-destructive-foreground">
+                        {th('guest.health.result.refused', {
+                            names: firstNames(refusedIds),
+                        })}
+                    </p>
+                </div>
+            )}
+
             <ul className="mt-4 space-y-5">
                 {people.map((person) => {
                     const draft = draftOf(state, person.id);
                     const error = errors[person.id];
+
+                    if (noReferentForChild(health, person)) {
+                        return (
+                            <li key={person.id} data-test="health-no-referent">
+                                <p className="text-lg font-semibold">
+                                    {th('guest.health.field', {
+                                        name: person.firstName,
+                                    })}
+                                </p>
+                                <p className="mt-1 text-lg text-muted-foreground">
+                                    {th('guest.health.noReferent')}
+                                </p>
+                            </li>
+                        );
+                    }
 
                     return (
                         <li key={person.id}>
@@ -180,6 +248,13 @@ export default function HealthStep({
                     />
                     <span>{health.allergies.body}</span>
                 </label>
+                {another && enteredBy && (
+                    <p className="text-lg" data-test="health-on-behalf-note">
+                        {th('guest.health.onBehalf.note', {
+                            name: enteredBy.firstName,
+                        })}
+                    </p>
+                )}
                 {another && (
                     <label className="flex min-h-12 items-start gap-3 text-lg">
                         <input

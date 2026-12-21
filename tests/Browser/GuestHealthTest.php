@@ -97,3 +97,41 @@ it('answers a 429 with a message instead of the raw error window, keeping what w
         ->and($page->script("() => document.querySelector('iframe, dialog[open]')"))->toBeNull()
         ->and($page->script("() => document.body.innerText.includes('Too Many Requests')"))->toBeFalse();
 });
+
+it('shows what is saved and what is refused after a partial refusal, and for whom the entry is written (A1)', function (): void {
+    $page = visit($this->entry)->on()->mobile()->resize(375, 812);
+    $page->click('a[href="/repondre"]')->assertSee('Allergies et régime');
+
+    $page->fill('#health-'.$this->referent->id, 'Arachides')->fill('#health-'.$this->other->id, 'Lactose')
+        ->assertSee('au nom de '.$this->referent->first_name)
+        ->check('[data-test=health-consent]')->check('[data-test=health-on-behalf]');
+
+    // Le texte « pour le compte de » change pendant la saisie : la ligne de l'autre personne est refusée, celle du référent passe.
+    app(PublishConsentText::class)('health_on_behalf', 'Texte pour le compte de v2');
+    $page->click('[data-test=rsvp-send]')->assertSee('Enregistré pour '.$this->referent->first_name)->assertSee('Refusé pour '.$this->other->first_name);
+
+    expect($this->ab->inA(fn () => [app(HasRecordedAllergies::class)($this->referent->id), app(HasRecordedAllergies::class)($this->other->id)]))->toBe([true, false])
+        ->and($page->script("() => document.querySelector('#health-".$this->referent->id."').value"))->toBe('')
+        ->and($page->script("() => document.querySelector('#health-".$this->other->id."').value"))->toBe('Lactose')
+        ->and($page->script("() => document.querySelectorAll('[data-test=health-saved]').length"))->toBe(1)
+        ->and($page->script("() => document.body.innerHTML.includes('Arachides')"))->toBeFalse();
+});
+
+it('offers no allergy field for a child when the household has no adult to enter for them (A2)', function (): void {
+    $dinner = Event::query()->firstOrFail();
+    $household = Household::factory()->create(['name' => 'Famille Roux']);
+    $child = Person::factory()->child()->create(['first_name' => 'Zoé', 'household_id' => $household->id]);
+    $plusOne = Person::factory()->create(['first_name' => 'Yann', 'household_id' => $household->id]);
+    $plusOne->forceFill(['plus_one_of' => $child->id])->save();
+    $group = Group::factory()->create(['name' => 'Roux']);
+    $group->people()->attach([$child->id, $plusOne->id]);
+    app(InviteGroupToEvent::class)($dinner->id, $group->id);
+    app(IssueInvitationLink::class)(User::factory()->create(), $household->id);
+    $entry = '/i/'.basename((string) parse_url((string) app(RevealInvitationLink::class)($household->id), PHP_URL_PATH));
+
+    $page = visit($entry)->on()->mobile()->resize(375, 812);
+    $page->click('a[href="/repondre"]')->assertSee('Allergies et régime')->assertSee('par un adulte du foyer');
+
+    expect($page->script("() => document.querySelector('#health-".$child->id."')"))->toBeNull()
+        ->and($page->script("() => document.querySelector('[data-test=health-on-behalf]')"))->toBeNull();
+});

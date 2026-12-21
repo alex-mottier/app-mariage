@@ -18,6 +18,7 @@ import {
 import { joinFirstNames } from '@/guest/greeting';
 import { t } from '@/guest/i18n';
 import { NotYouButton } from '@/guest/not-you-button';
+import { StepBoundary } from '@/guest/step-boundary';
 
 // L’étape des allergies (34c) ne pèse que pour qui l’ouvre : chargée à la demande, avec son dictionnaire.
 const HealthStep = lazy(() => import('@/guest/health-step'));
@@ -83,6 +84,7 @@ export default function Rsvp({ household, form, sent, routes }: Props) {
     const [healthErrors, setHealthErrors] = useState<
         Record<string, HealthErrorCode>
     >({});
+    const [attempted, setAttempted] = useState<string[]>([]);
     const [processing, setProcessing] = useState(false);
     const [error, setError] = useState<string | null>(null);
     const saved = savedChoices(form);
@@ -114,6 +116,7 @@ export default function Rsvp({ household, form, sent, routes }: Props) {
         setError(null);
         setCompanionErrors({});
         setHealthErrors({});
+        setAttempted([]);
 
         // Pas d’aller-retour pour une case oubliée : le serveur la refuserait, et chaque envoi d’allergies compte dans la limite du foyer.
         const problems = healthForm
@@ -230,6 +233,14 @@ export default function Rsvp({ household, form, sent, routes }: Props) {
                     });
 
                     setHealthErrors(refused);
+                    // Refus partiel : l'écran dit ce qui est enregistré et ce qui est refusé (A1).
+                    setAttempted(
+                        Object.keys(refused).length > 0
+                            ? entries
+                                  .filter((entry) => entry.allergies !== null)
+                                  .map((entry) => entry.personId)
+                            : [],
+                    );
 
                     if (
                         Object.keys(fields).length === 0 &&
@@ -369,15 +380,18 @@ export default function Rsvp({ household, form, sent, routes }: Props) {
             ))}
 
             {healthForm && form.people.length > 0 && (
-                <Suspense fallback={null}>
-                    <HealthStep
-                        people={form.people}
-                        health={healthForm}
-                        state={health}
-                        errors={healthErrors}
-                        onChange={setHealth}
-                    />
-                </Suspense>
+                <StepBoundary message={t('guest.rsvp.health.loadError')}>
+                    <Suspense fallback={null}>
+                        <HealthStep
+                            people={form.people}
+                            health={healthForm}
+                            state={health}
+                            errors={healthErrors}
+                            attempted={attempted}
+                            onChange={setHealth}
+                        />
+                    </Suspense>
+                </StepBoundary>
             )}
 
             {form.open ? (

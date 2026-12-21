@@ -59,6 +59,12 @@ const filled = (draft: HealthDraft) => draft.text.trim() !== '';
 const forAnother = (health: HealthForm, personId: string) =>
     health.enteredById !== null && health.enteredById !== personId;
 
+/** Sans adulte pour saisir (`enteredById` nul), le serveur refuse toute allergie d'enfant : l'écran ne propose pas le champ (A2). */
+export const noReferentForChild = (
+    health: HealthForm,
+    person: Form['people'][number],
+): boolean => health.enteredById === null && person.isChild;
+
 /** Les personnes dont on envoie quelque chose : un texte, ou un effacement. Une case vide laisse l’existant intact (m88). */
 export function touchedPeople(
     people: Form['people'],
@@ -137,4 +143,18 @@ export function healthProblems(
     }
 
     return problems;
+}
+
+/** Après un refus partiel : vide le brouillon des personnes dont l'allergie vient d'être enregistrée (le champ reste vide, m88). */
+export function withoutSaved(
+    state: HealthState,
+    savedIds: readonly string[],
+): HealthState {
+    const drafts = { ...state.drafts };
+
+    for (const id of savedIds) {
+        delete drafts[id];
+    }
+
+    return { ...state, drafts };
 }

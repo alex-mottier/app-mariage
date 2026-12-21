@@ -4,6 +4,8 @@ import {
     healthEntries,
     healthProblems,
     needsOnBehalf,
+    noReferentForChild,
+    withoutSaved,
     touchedPeople,
     type HealthState,
 } from '@/guest/health-draft';
@@ -115,5 +117,27 @@ describe('health draft', () => {
                 state({ drafts: typed, consent: true, onBehalf: true }),
             ),
         ).toEqual({});
+    });
+
+    it('empties the draft of people just saved after a partial refusal (A1)', () => {
+        const typed = {
+            p1: { text: 'Arachides', clear: false },
+            p2: { text: 'Lactose', clear: false },
+        };
+        const next = withoutSaved(state({ drafts: typed, consent: true }), [
+            'p1',
+        ]);
+
+        expect(next.drafts).toEqual({ p2: typed.p2 });
+        expect(next.consent).toBe(true);
+    });
+
+    it('hides the field of a child when nobody can enter for them (A2)', () => {
+        const child = { ...people[0], isChild: true };
+        const noReferent = { ...health, enteredById: null };
+
+        expect(noReferentForChild(noReferent, child)).toBe(true);
+        expect(noReferentForChild(noReferent, people[0])).toBe(false);
+        expect(noReferentForChild(health, child)).toBe(false);
     });
 });

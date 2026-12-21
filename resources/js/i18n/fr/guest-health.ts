@@ -14,7 +14,12 @@ export const guestHealth = {
     'guest.health.consent.legend': 'Votre accord',
     'guest.health.privacy': 'Lire la page de confidentialité',
     'guest.health.onBehalf.note':
-        'Vous écrivez pour une autre personne du foyer.',
+        'Ces informations seront inscrites au nom de {name}.',
+    'guest.health.noReferent':
+        'Les allergies d’un enfant sont saisies par un adulte du foyer : il n’y en a pas ici, nous ne pouvons donc pas les enregistrer. Dites-le aux mariés.',
+    'guest.health.result.saved': 'Enregistré pour {names}.',
+    'guest.health.result.refused':
+        'Refusé pour {names} : voir le message sous son champ. Le reste de vos réponses est conservé.',
     'guest.health.error.health_consent':
         'Cochez la case d’accord ci-dessous pour que nous puissions garder cette information.',
     'guest.health.error.health_on_behalf':
