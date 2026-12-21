@@ -39,10 +39,14 @@ use App\Domains\Guests\Public\Actions\SetPersonEventException;
 use App\Domains\Guests\Public\Actions\SetPlusOneAllowance;
 use App\Domains\Guests\Public\Actions\SetRsvpDeadline;
 use App\Domains\Guests\Public\Actions\SubmitRsvp;
+use App\Domains\Guests\Public\Actions\UpdateHousehold;
+use App\Domains\Guests\Public\Data\HouseholdInput;
+use App\Domains\Guests\Public\Data\HouseholdMemberInput;
 use App\Domains\Guests\Public\Data\PersonHealthInput;
 use App\Domains\Guests\Public\Data\PersonInput;
 use App\Domains\Guests\Public\Data\RsvpAnswerInput;
 use App\Domains\Guests\Public\Queries\HasRecordedAllergies;
+use App\Domains\Guests\Public\Queries\ShowHousehold;
 use App\Domains\Guests\Public\Queries\ShowHouseholdRsvp;
 use App\Models\User;
 use App\Support\Tenancy\WeddingContext;
@@ -134,6 +138,7 @@ class DatabaseSeeder extends Seeder
         $this->auditLogBurst($demo, $user);
         $this->consentTexts();
         $this->allergiesForCamille($demo);
+        $this->householdAddresses($demo, $user);
     }
 
     /**
@@ -561,6 +566,30 @@ class DatabaseSeeder extends Seeder
 
             for ($i = 0; $i < $missing; $i++) {
                 app(CopyInvitationLink::class)($user, $household->id);
+            }
+        });
+    }
+
+    /**
+     * Adresses postales de démonstration (57a), posées par `UpdateHousehold` sur des foyers sans adresse. Idempotent.
+     */
+    private function householdAddresses(Wedding $wedding, User $user): void
+    {
+        app(WeddingContext::class)->run($wedding, function () use ($user): void {
+            $addresses = ['Famille Rochat' => 'Chemin des Vignes 12, 1096 Cully', 'Famille Martin' => 'Rue du Lac 4, 1800 Vevey'];
+
+            foreach ($addresses as $name => $address) {
+                $household = Household::query()->where('name', $name)->first();
+                $data = $household === null || $household->address !== null ? null : app(ShowHousehold::class)($household->id);
+
+                if ($household === null || $data === null) {
+                    continue;
+                }
+
+                $members = array_map(fn ($member): HouseholdMemberInput => new HouseholdMemberInput($member->id, $member->firstName, $member->lastName, $member->kind, $member->email, $member->phone), $data->members);
+                $seen = array_map(fn ($member): string => $member->id, $data->members);
+
+                app(UpdateHousehold::class)($user, $household->id, new HouseholdInput($data->name, $data->email, $data->phone, $members, $seen, $address));
             }
         });
     }
