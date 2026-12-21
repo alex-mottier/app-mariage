@@ -62,7 +62,7 @@ final readonly class ShowHouseholdRsvp
             ->concat($people->filter(fn (Person $person): bool => $person->kind !== PersonKind::Adult));
 
         // Seulement les identifiants : la colonne chiffrée n'est jamais lue ici (m88).
-        $withAllergies = $personIds === [] ? [] : array_flip(PersonHealth::query()->whereIn('person_id', $personIds)->whereNotNull('allergies')->pluck('person_id')->all());
+        $withAllergies = $personIds === [] ? [] : PersonHealth::query()->whereIn('person_id', $personIds)->whereNotNull('allergies')->get(['person_id'])->mapWithKeys(fn (PersonHealth $health): array => [$health->person_id => true])->all();
         $rows = [];
         $companions = [];
         $used = [];

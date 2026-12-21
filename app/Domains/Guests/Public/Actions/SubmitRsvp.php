@@ -108,7 +108,7 @@ final readonly class SubmitRsvp
         }
 
         $householdId = strtolower($householdId);
-        $members = Person::query()->where('household_id', $householdId)->pluck('id')->map(strtolower(...))->all();
+        $members = Person::query()->where('household_id', $householdId)->get(['id'])->map(fn (Person $person): string => strtolower($person->id))->all();
         $seen = [];
 
         foreach ($health as $change) {

@@ -163,7 +163,8 @@ class DatabaseSeeder extends Seeder
             }
 
             // Le membre saisi pour le compte d'un autre : tout autre que la personne qui saisit côté serveur (`enteredById`).
-            $member = collect($form->people)->first(fn ($person): bool => $person->id !== $form->health->enteredById);
+            $enteredById = $form->health->enteredById;
+            $member = collect($form->people)->first(fn ($person): bool => $person->id !== $enteredById);
 
             if ($member !== null && ! app(HasRecordedAllergies::class)($member->id)) {
                 app(SubmitRsvp::class)($household->id, [], [], [new HealthChange($member->id, 'Lactose', true, $allergies->id, true, $onBehalf->id)]);
