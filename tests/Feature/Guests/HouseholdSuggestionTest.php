@@ -24,6 +24,7 @@ use App\Domains\Guests\Public\Exceptions\PlusOneRefused;
 use App\Domains\Guests\Public\Queries\SuggestHouseholds;
 use App\Models\User;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
+use Illuminate\Support\Facades\Gate;
 use Tests\Support\Tenancy\TenantAB;
 
 /*
@@ -391,5 +392,35 @@ describe('routes', function (): void {
         }
 
         $this->actingAs($this->editor)->post($url('households/merge-all'))->assertStatus(429);
+    });
+});
+
+describe('guest list prop (57c)', function (): void {
+    it('lists the suggestions with their people for an editor, and only the own wedding', function (): void {
+        $first = householdAt('Rue 1', 'Un', 2);
+        householdAt('rue 1', 'Deux', 1);
+        $this->ab->seed(function (string $label): Household {
+            householdAt('Rue 1', $label.'1');
+
+            return householdAt('Rue 1', $label.'2');
+        });
+        $this->ab->actAsA();
+
+        $this->actingAs($this->editor)->get('https://'.config('hosts.app').'/w/alpha/guests')->assertOk()
+            ->assertInertia(fn ($page) => $page->component('wedding/guests')
+                ->has('householdSuggestions', 1)
+                ->where('householdSuggestions.0.keepId', $first->id)
+                ->has('householdSuggestions.0.households.0.members', 2)
+                ->has('householdSuggestions.0.households.1.members', 1)
+                ->has('householdSuggestions.0.households.0.members.0', fn ($member) => $member->hasAll(['id', 'firstName', 'lastName'])));
+    });
+
+    it('sends no suggestion without guests.edit', function (): void {
+        householdAt('Rue 1');
+        householdAt('Rue 1');
+        Gate::define('guests.edit', fn (): bool => false);
+
+        $this->actingAs($this->editor)->get('https://'.config('hosts.app').'/w/alpha/guests')->assertOk()
+            ->assertInertia(fn ($page) => $page->missing('householdSuggestions'));
     });
 });

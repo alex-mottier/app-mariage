@@ -1,6 +1,19 @@
 /** Textes de la liste des invités (tâche 24a). « Invité » désigne une personne ; un foyer est un groupe de personnes qui répondent ensemble. */
 export const guests = {
     'guests.pageTitle': 'Invités',
+    'guests.suggest.title': 'Regroupements de foyers proposés : {count}',
+    'guests.suggest.hint':
+        'Ces foyers ont la même adresse : regroupez-les pour n’envoyer qu’une invitation.',
+    'guests.suggest.acceptAll': 'Tout accepter',
+    'guests.suggest.accept': 'Regrouper ({count} personnes)',
+    'guests.suggest.tooBig':
+        'Ces {count} personnes dépassent la taille maximale d’un foyer : déplacez-en avant de regrouper.',
+    'guests.suggest.move': 'Déplacer vers…',
+    'guests.suggest.moveLabel': 'Déplacer {name} vers un autre foyer',
+    'guests.suggest.pagination': 'Propositions de foyers',
+    'guests.suggest.previous': 'Proposition précédente',
+    'guests.suggest.next': 'Proposition suivante',
+    'guests.suggest.page': 'Proposition {page} sur {count}',
     'guests.title': 'Invités',
     'guests.summary': '{people} dans {households}.',
     'guests.summary.people': '{count} invités',
