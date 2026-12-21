@@ -39,6 +39,7 @@ check "injection"       'weird"$(touch PWN)\n'                     "1 1 1 1 1 1 
 check "front js"        'resources/js/pages/a.tsx\n'               "1 1 0 1 0 1 1"
 check "front css"       'resources/css/app.css\n'                  "1 1 0 1 0 1 1"
 check "front outils"    'vite.config.ts\ntsconfig.json\ncomponents.json\nbundle-budget.json\nscripts/x.mjs\n' "1 1 0 1 0 1 1"
+check "definition bloc" 'resources/js/blocks/definitions/hero.ts\n' "1 1 0 1 0 1 1"
 check "schema blocs"    'resources/blocks/site-document.schema.json\n' "1 1 1 1 0 1 1"
 check "front et back"   'resources/js/a.tsx\napp/A.php\n'          "1 1 1 1 0 1 1"
 check "front et docs"   'resources/js/a.tsx\ndocs/a.md\n'          "1 1 0 1 0 1 1"
