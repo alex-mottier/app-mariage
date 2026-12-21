@@ -88,7 +88,10 @@ class FortifyServiceProvider extends ServiceProvider
     private function configureRateLimiting(): void
     {
         RateLimiter::for('two-factor', function (Request $request) {
-            $loginId = (string) $request->session()->get('login.id');
+            // `login.id` is set by Fortify after a valid password; without it the challenge refuses anyway, so fall back to the IP
+            // rather than sharing one empty-key bucket between all such requests.
+            $id = $request->session()->get('login.id');
+            $loginId = is_int($id) || is_string($id) ? (string) $id : 'ip|'.$request->ip();
 
             // Two tiers per account: a burst limit, and an hourly ceiling so codes cannot be brute-forced over days (S19).
             return [
