@@ -138,6 +138,29 @@ class DatabaseSeeder extends Seeder
         $this->consentTexts();
         $this->allergiesForCamille($demo);
         $this->allergiesFromHouseholdLink($demo);
+        $this->coupleWithTwoFactor($demo);
+    }
+
+    /**
+     * Un marié avec le code à deux étapes activé (23b) : `2fa@example.com`, mot de passe `password`. Code de l'appli :
+     * secret `JBSWY3DPEHPK3PXP` (démo seulement) ; codes de secours `demo-recovery-1` à `demo-recovery-8`. Idempotent.
+     */
+    private function coupleWithTwoFactor(Wedding $wedding): void
+    {
+        $user = User::query()->firstOrCreate(
+            ['email' => '2fa@example.com'],
+            User::factory()->make(['name' => 'Marié avec code', 'email' => '2fa@example.com'])->getAttributes(),
+        );
+
+        if (! $user->hasEnabledTwoFactorAuthentication()) {
+            $user->forceFill([
+                'two_factor_secret' => encrypt('JBSWY3DPEHPK3PXP'),
+                'two_factor_recovery_codes' => encrypt(json_encode(array_map(fn (int $n): string => "demo-recovery-{$n}", range(1, 8)), JSON_THROW_ON_ERROR)),
+                'two_factor_confirmed_at' => now(),
+            ])->save();
+        }
+
+        app(EnsureMembership::class)($wedding, $user, MembershipPreset::Couple);
     }
 
     /**
