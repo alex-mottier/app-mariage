@@ -85,6 +85,71 @@ final readonly class BlockSchema
         return $public;
     }
 
+    /**
+     * Noms des champs de texte riche (`x-widget: richtext`) de chaque type de bloc, y compris dans les listes d'objets
+     * (ex. les éléments du bloc infos). On ne descend pas dans un autre bloc (colonnes d'un conteneur).
+     *
+     * @return array<string, list<string>>
+     */
+    public function richTextFields(): array
+    {
+        $document = $this->document();
+        $fields = [];
+        $this->collectRichText($document, $document, $fields);
+
+        return $fields;
+    }
+
+    /** @param  array<string, list<string>>  $fields */
+    private function collectRichText(mixed $node, stdClass $document, array &$fields): void
+    {
+        if (is_array($node)) {
+            foreach ($node as $child) {
+                $this->collectRichText($child, $document, $fields);
+            }
+
+            return;
+        }
+
+        if (! $node instanceof stdClass) {
+            return;
+        }
+
+        $meta = $node->{'x-block'} ?? null;
+
+        if ($meta instanceof stdClass && is_string($meta->type ?? null)) {
+            $names = [];
+            $this->richTextNames($this->resolve($node->properties->props ?? null, $document), $document, $names, 0);
+            $fields[$meta->type] = array_keys($names);
+        }
+
+        foreach (get_object_vars($node) as $child) {
+            $this->collectRichText($child, $document, $fields);
+        }
+    }
+
+    /** @param  array<string, true>  $names */
+    private function richTextNames(mixed $node, stdClass $document, array &$names, int $depth): void
+    {
+        $node = $this->resolve($node, $document);
+
+        if (! $node instanceof stdClass || $depth > 8 || isset($node->{'x-block'}) && $depth > 0) {
+            return;
+        }
+
+        foreach (get_object_vars($node->properties ?? new stdClass) as $name => $property) {
+            $property = $this->resolve($property, $document);
+
+            if ($property instanceof stdClass && ($property->{'x-widget'} ?? null) === 'richtext') {
+                $names[(string) $name] = true;
+            } elseif ($property instanceof stdClass && ($property->{'x-widget'} ?? null) !== 'slot') {
+                $this->richTextNames($property, $document, $names, $depth + 1);
+            }
+        }
+
+        $this->richTextNames($node->items ?? null, $document, $names, $depth + 1);
+    }
+
     /** @param  array<string, list<string>>  $public */
     private function collectProps(mixed $node, stdClass $document, array &$public): void
     {

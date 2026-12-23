@@ -70,7 +70,7 @@ venue: string | null,
 }
 namespace Compliance {
 namespace Public {
-export type AuditAction = 'grant.added' | 'grant.removed' | 'grant.refused' | 'group.member_added' | 'group.member_refused' | 'group.member_removed' | 'household.deleted' | 'household.delete_refused' | 'household.update_refused' | 'invitation_link.created' | 'invitation_link.regenerated' | 'invitation_link.revoked' | 'invitation_link.revealed' | 'qr_pdf.requested' | 'qr_pdf.downloaded' | 'event.deleted' | 'plus_one.allowance_set' | 'member.removed' | 'wedding.created_by_admin' | 'access_link.issued' | 'access_link.accepted' | 'access_link.expired' | 'access_link.revoked' | 'access_link.auto_revoked' | 'consent.text_unpublished';
+export type AuditAction = 'grant.added' | 'grant.removed' | 'grant.refused' | 'group.member_added' | 'group.member_refused' | 'group.member_removed' | 'household.deleted' | 'household.delete_refused' | 'household.update_refused' | 'invitation_link.created' | 'invitation_link.regenerated' | 'invitation_link.revoked' | 'invitation_link.revealed' | 'qr_pdf.requested' | 'qr_pdf.downloaded' | 'event.deleted' | 'plus_one.allowance_set' | 'member.removed' | 'wedding.created_by_admin' | 'access_link.issued' | 'access_link.accepted' | 'access_link.expired' | 'access_link.revoked' | 'access_link.auto_revoked' | 'consent.text_unpublished' | 'person_health.read' | 'person_health.corrected' | 'person_health.cleared';
 export type PlatformAuditAction = 'login.succeeded' | 'login.failed' | 'login.throttled' | 'totp.enabled' | 'totp.challenge_succeeded' | 'totp.challenge_failed' | 'weddings.listed' | 'wedding.created' | 'access_link.issued' | 'wedding.viewed' | 'access_link.throttled';
 namespace Data {
 export type AuditEventData = {
@@ -255,6 +255,11 @@ plusOneName: string | null,
 plusOneOfName: string | null,
 };
 export type GuestResponseStatus = 'pending' | 'answered' | 'none';
+export type HealthTextData = {
+id: string,
+version: number,
+body: string,
+};
 export type HouseholdData = {
 id: string,
 name: string,
@@ -270,6 +275,11 @@ exceptions: App.Domains.Guests.Public.Data.PersonEventExceptionData[],
 };
 export type HouseholdGreetingData = {
 firstNames: string[],
+};
+export type HouseholdHealthFormData = {
+allergies: App.Domains.Guests.Public.Data.HealthTextData,
+onBehalf: App.Domains.Guests.Public.Data.HealthTextData,
+enteredById: string | null,
 };
 export type HouseholdMemberData = {
 id: string,
@@ -294,6 +304,7 @@ open: boolean,
 events: App.Domains.Core.Public.Data.EventData[],
 people: App.Domains.Guests.Public.Data.RsvpPersonData[],
 companions: App.Domains.Guests.Public.Data.RsvpCompanionData[],
+health: App.Domains.Guests.Public.Data.HouseholdHealthFormData | null,
 };
 export type HouseholdSubmissionData = {
 id: string,
@@ -329,6 +340,11 @@ personId: string,
 eventId: string,
 invited: boolean,
 };
+export type PersonHealthData = {
+personId: string,
+allergies: string | null,
+readable: boolean,
+};
 export type RsvpCompanionData = {
 personId: string,
 bringerFirstName: string,
@@ -349,8 +365,9 @@ id: string,
 firstName: string,
 isChild: boolean,
 answers: App.Domains.Guests.Public.Data.RsvpEventAnswerData[],
+hasAllergies: boolean,
 };
-export type RsvpRefusal = 'closed' | 'refused' | 'full' | 'invalid_name';
+export type RsvpRefusal = 'closed' | 'refused' | 'full' | 'invalid_name' | 'health_refused' | 'health_consent' | 'health_on_behalf' | 'health_too_long' | 'health_stale' | 'health_unavailable';
 export type SubmissionAnswerData = {
 personName: string | null,
 eventName: string | null,

@@ -72,7 +72,7 @@ class HandleInertiaRequests extends Middleware
                 // Permissions du compte dans le mariage ouvert (tâche 20) : lue à la sérialisation, quand le contexte de
                 // `/w/{wedding}` est posé. Hors mariage, tout est faux. Pour cacher l'interface, jamais une autorisation.
                 'can' => fn (): CanData => CanData::fromSet(
-                    $request->user() instanceof User && app(WeddingContext::class)->has()
+                    $request->user() instanceof User && WeddingContext::current()->has()
                         ? app(ResolvePermissions::class)($request->user())
                         : null,
                 ),

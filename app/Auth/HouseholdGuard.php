@@ -147,7 +147,7 @@ final class HouseholdGuard implements Guard
             return null;
         }
 
-        $context = app(WeddingContext::class);
+        $context = WeddingContext::current();
 
         if (! $context->has() || $context->id() !== $wedding || ! app(IsInvitationLinkActive::class)($link, $household)) {
             $this->forget($request);

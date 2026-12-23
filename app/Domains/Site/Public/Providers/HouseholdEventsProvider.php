@@ -17,7 +17,7 @@ use App\Support\Tenancy\WeddingContextMismatch;
  */
 final readonly class HouseholdEventsProvider implements DataProviderInterface
 {
-    public function __construct(private WeddingContext $context, private InvitedEvents $invited) {}
+    public function __construct(private InvitedEvents $invited) {}
 
     public function key(): string
     {
@@ -32,8 +32,8 @@ final readonly class HouseholdEventsProvider implements DataProviderInterface
             return ['timezone' => $timezone, 'events' => []];
         }
 
-        if ($viewer->weddingId !== $this->context->id()) {
-            throw WeddingContextMismatch::forContextChange($viewer->weddingId, $this->context->id());
+        if ($viewer->weddingId !== WeddingContext::current()->id()) {
+            throw WeddingContextMismatch::forContextChange($viewer->weddingId, WeddingContext::current()->id());
         }
 
         // S8 : le lieu et l'adresse ne partent dans `data-page` que si le bloc les montre (la vue seule ne suffit pas).

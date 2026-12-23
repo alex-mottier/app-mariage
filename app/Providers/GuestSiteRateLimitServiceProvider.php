@@ -38,5 +38,15 @@ final class GuestSiteRateLimitServiceProvider extends ServiceProvider
 
             return $limits;
         });
+
+        // Allergies (34b2, m378) : par foyer et par heure, seulement pour un envoi qui porte `health` (refusé ou non : un refus répété
+        // écrirait sinon une entrée de journal à chaque essai). Les envois sans santé ne comptent pas.
+        RateLimiter::for('guest-health', static function (Request $request): Limit {
+            $householdId = app(HouseholdGuard::class)->id();
+
+            return $householdId === null || ! $request->has('health')
+                ? Limit::none()
+                : Limit::perHour(max(1, config()->integer('hosts.guest_health_rate_limit', 10)))->by('guest-health|'.$householdId);
+        });
     }
 }

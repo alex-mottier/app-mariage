@@ -39,7 +39,7 @@ final class WeddingFiles
             }
         }
 
-        return 'weddings/'.app(WeddingContext::class)->id().'/'.$relative;
+        return 'weddings/'.WeddingContext::current()->id().'/'.$relative;
     }
 
     /**

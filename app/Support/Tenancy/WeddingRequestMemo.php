@@ -19,8 +19,6 @@ final class WeddingRequestMemo
     /** @var array<string, mixed> */
     private array $values = [];
 
-    public function __construct(private readonly WeddingContext $context) {}
-
     /**
      * @template T
      *
@@ -29,7 +27,7 @@ final class WeddingRequestMemo
      */
     public function remember(string $key, Closure $compute): mixed
     {
-        $scoped = $this->context->id().'|'.$key;
+        $scoped = WeddingContext::current()->id().'|'.$key;
 
         if (! array_key_exists($scoped, $this->values)) {
             $this->values[$scoped] = $compute();

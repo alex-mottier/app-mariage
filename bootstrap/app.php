@@ -34,8 +34,9 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
         then: function (): void {
             // Trois groupes de routes, un par hôte (ADR 003). Un groupe dont l'hôte n'est pas configuré n'existe pas.
-            // Back-office : jamais mis en cache (S8).
-            Route::middleware(['web', NoStoreResponses::class])
+            // Back-office : jamais mis en cache (S8). Historique Inertia chiffré sur tout l'hôte (m220), donc sur tout `w/{wedding}` :
+            // l'écran des réponses porte des allergies ; vidé à la déconnexion (`LogoutResponse`).
+            Route::middleware(['web', NoStoreResponses::class, EncryptHistory::class])
                 ->domain(config()->string('hosts.app'))
                 ->group(base_path('routes/web.php'));
 
@@ -101,9 +102,9 @@ return Application::configure(basePath: dirname(__DIR__))
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         // Après une erreur de validation, Laravel remet la saisie dans la session (`database`) sauf ces champs : un tableur collé
-        // ou envoyé (tâche 25) et les contacts des membres d'un foyer sont des données de personnes (S12). `$dontFlash` d'une
+        // ou envoyé (tâche 25) et les contacts des membres d'un foyer sont des données de personnes (S12), comme les allergies (34b2 : tout le formulaire de santé est sous `health` ; les autres clés de `ForbiddenFields` ne sont pas masquées ici, pour ne pas effacer la saisie d'autres formulaires). `$dontFlash` d'une
         // FormRequest n'a aucun effet : seul ce réglage du gestionnaire d'exceptions compte.
-        $exceptions->dontFlash(['text', 'file', 'members', 'phone']);
+        $exceptions->dontFlash(['text', 'file', 'members', 'phone', 'health']);
 
         $exceptions->shouldRenderJsonWhen(
             fn (Request $request) => $request->is('api/*') || $request->expectsJson(),

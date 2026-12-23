@@ -17,14 +17,12 @@ use App\Support\Tenancy\WeddingContext;
  */
 final readonly class ListActiveInvitationUrls
 {
-    public function __construct(private WeddingContext $context) {}
-
     /**
      * @return list<HouseholdInvitationUrl>
      */
     public function __invoke(): array
     {
-        $slug = $this->context->wedding()->slug;
+        $slug = WeddingContext::current()->wedding()->slug;
         $urls = [];
 
         foreach (InvitationLink::query()->whereNull('revoked_at')->orderBy('created_at')->orderBy('id')->cursor() as $link) {
