@@ -49,6 +49,7 @@ use App\Domains\Guests\Public\Data\RsvpAnswerInput;
 use App\Domains\Guests\Public\Queries\HasRecordedAllergies;
 use App\Domains\Guests\Public\Queries\ShowHousehold;
 use App\Domains\Guests\Public\Queries\ShowHouseholdRsvp;
+use App\Domains\Site\Public\Actions\ApplyStarterSite;
 use App\Domains\Site\Public\Actions\SaveSiteDraft;
 use App\Models\User;
 use App\Support\Tenancy\WeddingContext;
@@ -134,6 +135,7 @@ class DatabaseSeeder extends Seeder
         $this->plusOneAllowanceForHugo($demo, $user);
         $this->changedAnswersForMartin($demo);
         $this->partialAnswersForNguyen($demo);
+        $this->starterSite($demo);
         $this->sanitizedSiteDraft($demo);
         $this->platformAdmin();
         $this->platformAuditSample();
@@ -627,6 +629,12 @@ class DatabaseSeeder extends Seeder
         });
     }
 
+    /** Site de départ du mariage `demo` (39a3) : posé par l'Action publique si la page d'accueil n'existe pas encore. Idempotent. */
+    private function starterSite(Wedding $wedding): void
+    {
+        app(WeddingContext::class)->run($wedding, fn (): bool => app(ApplyStarterSite::class)());
+    }
+
     /**
      * Adresses postales de démonstration (57a), posées par `UpdateHousehold` sur des foyers sans adresse. Idempotent.
      */
@@ -652,7 +660,7 @@ class DatabaseSeeder extends Seeder
     }
 
     /**
-     * Brouillon de la page d'accueil du site `demo` (37a, S4) : un texte volontairement piégé (script, gestionnaire, lien
+     * Brouillon d'une page d'essai (`essai-assainissement`) du site `demo` (37a, S4), distincte de `home` qui garde le site de départ (39a3) : un texte volontairement piégé (script, gestionnaire, lien
      * `javascript:`) passe par l'Action, qui l'assainit avant l'écriture. Voir `site_pages.draft` : seul reste le texte sûr. Idempotent.
      */
     private function sanitizedSiteDraft(Wedding $wedding): void
@@ -660,7 +668,7 @@ class DatabaseSeeder extends Seeder
         $common = ['enabled' => true, 'audience' => ['kind' => 'public', 'groups' => []], 'reveal' => 'none'];
 
         app(WeddingContext::class)->run($wedding, function () use ($common): void {
-            app(SaveSiteDraft::class)('home', (string) json_encode([
+            app(SaveSiteDraft::class)('essai-assainissement', (string) json_encode([
                 'fr' => [
                     'root' => ['props' => new \stdClass],
                     'content' => [[
