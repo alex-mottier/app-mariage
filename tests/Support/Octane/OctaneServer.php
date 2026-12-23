@@ -227,6 +227,9 @@ final class OctaneServer
 
         file_put_contents($this->directory.'/frankenphp-worker.php', $patched);
 
+        // Limite de corps : le fichier réel de la prod (tâche 69), importé tel quel.
+        $limit = base_path('docker/caddy/request-body-limit.caddy');
+
         // Dérivé du stub d'Octane : HTTP seul, sans journal d'accès ; un site `:{port}` accepte n'importe quel Host.
         file_put_contents($this->directory.'/Caddyfile', <<<CADDY
         {
@@ -243,6 +246,7 @@ final class OctaneServer
         {\$CADDY_SERVER_SERVER_NAME} {
         	route {
         		root * "{$this->directory}"
+        		import {$limit}
         		php_server {
         			index frankenphp-worker.php
         			try_files {path} frankenphp-worker.php
