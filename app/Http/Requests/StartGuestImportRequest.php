@@ -14,7 +14,7 @@ use Illuminate\Foundation\Http\FormRequest;
  */
 final class StartGuestImportRequest extends FormRequest
 {
-    private const array FIELDS = ['first_name', 'last_name', 'household', 'kind', 'email', 'phone'];
+    private const array FIELDS = ['first_name', 'last_name', 'household', 'kind', 'email', 'phone', 'address'];
 
     public function authorize(): bool
     {

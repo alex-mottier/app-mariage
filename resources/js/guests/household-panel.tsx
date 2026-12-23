@@ -227,6 +227,25 @@ function HouseholdForm({ household }: { household: Household | null }) {
                         }
                     />
                 </Field>
+                <Field
+                    id="household-address"
+                    label={t('guests.field.address')}
+                    error={errors.address}
+                >
+                    <Input
+                        id="household-address"
+                        value={fields.address}
+                        maxLength={300}
+                        autoComplete="off"
+                        aria-invalid={errors.address !== undefined}
+                        onChange={(event) =>
+                            setFields({
+                                ...fields,
+                                address: event.target.value,
+                            })
+                        }
+                    />
+                </Field>
             </fieldset>
 
             <section className="space-y-3" aria-labelledby="household-members">
@@ -354,6 +373,7 @@ function HouseholdReadOnly({ household }: { household: Household }) {
                 </h3>
                 <p className="text-sm">{value(household.email)}</p>
                 <p className="text-sm">{value(household.phone)}</p>
+                <p className="text-sm">{value(household.address)}</p>
             </section>
             <section className="space-y-2" aria-labelledby="ro-members">
                 <h3 id="ro-members" className="text-sm font-semibold">
