@@ -17,8 +17,8 @@ use App\Support\Tenancy\SerializedPerWedding;
  * Action : accepte les propositions de foyers que les mariés ont vues (57b, A1). Le client envoie les groupes affichés (un
  * groupe = les identifiants des foyers d'une proposition) ; sous le verrou des invités, un groupe n'est fusionné que s'il est
  * encore exactement une proposition courante (mêmes foyers, ni plus ni moins) et qu'il tient dans un foyer. Tout autre groupe
- * (modifié depuis l'affichage, inconnu, d'un autre mariage, trop gros) est ignoré sans rien écrire. `guests.edit` vérifié ici.
- * Renvoie le nombre de groupes fusionnés et ignorés ; une seule transaction : tout ou rien.
+ * (modifié depuis l'affichage, inconnu, d'un autre mariage, trop gros) est ignoré sans rien écrire. Un groupe aux noms de famille différents (`mixedFamilyNames`) n'est jamais fusionné ici : il ne s'accepte que seul (S1, 57b), et il est compté à part (`mixed`). `guests.edit` vérifié ici.
+ * Renvoie le nombre de groupes fusionnés, ignorés et sautés car mixtes ; une seule transaction : tout ou rien.
  *
  * @throws GuestsEditRefused
  */
@@ -28,7 +28,7 @@ final readonly class AcceptAllHouseholdSuggestions
 
     /**
      * @param  list<list<string>>  $groups
-     * @return array{merged: int, ignored: int}
+     * @return array{merged: int, ignored: int, mixed: int}
      */
     public function __invoke(User $actor, array $groups): array
     {
@@ -41,12 +41,13 @@ final readonly class AcceptAllHouseholdSuggestions
 
             foreach (($this->suggest)() as $suggestion) {
                 if ($suggestion->fits) {
-                    $current[SuggestHouseholds::keyOf(array_map(fn ($household): string => $household->id, $suggestion->households))] = true;
+                    $current[SuggestHouseholds::keyOf(array_map(fn ($household): string => $household->id, $suggestion->households))] = $suggestion->mixedFamilyNames;
                 }
             }
 
             $merged = 0;
             $ignored = 0;
+            $mixed = 0;
 
             foreach ($groups as $group) {
                 $key = SuggestHouseholds::keyOf($group);
@@ -57,12 +58,20 @@ final readonly class AcceptAllHouseholdSuggestions
                     continue;
                 }
 
+                $isMixed = $current[$key];
                 unset($current[$key]);
+
+                if ($isMixed) {
+                    $mixed++;
+
+                    continue;
+                }
+
                 ($this->merger)($actor, explode(',', $key));
                 $merged++;
             }
 
-            return ['merged' => $merged, 'ignored' => $ignored];
+            return ['merged' => $merged, 'ignored' => $ignored, 'mixed' => $mixed];
         });
     }
 }
