@@ -12,8 +12,11 @@ use RuntimeException;
  */
 final class InvalidSiteDocument extends RuntimeException
 {
-    /** @param  list<string>  $errors */
-    public function __construct(public readonly array $errors)
+    /**
+     * @param  list<string>  $errors
+     * @param  list<string>  $tooLongFields  chemin de chaque champ de texte plus long que son plafond (ex. `/fr/content/0/props/body`)
+     */
+    public function __construct(public readonly array $errors, public readonly array $tooLongFields = [])
     {
         parent::__construct('Invalid site document: '.implode('; ', $errors));
     }
