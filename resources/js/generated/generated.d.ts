@@ -168,6 +168,7 @@ household: number | null,
 kind: number | null,
 email: number | null,
 phone: number | null,
+address: number | null,
 };
 export type CompanionChangeKind = 'added' | 'renamed' | 'removed';
 export type EventInvitationGridData = {
@@ -264,6 +265,7 @@ id: string,
 name: string,
 email: string | null,
 phone: string | null,
+address: string | null,
 members: App.Domains.Guests.Public.Data.HouseholdMemberData[],
 };
 export type HouseholdEventsData = {

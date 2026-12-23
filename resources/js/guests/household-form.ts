@@ -25,6 +25,8 @@ export type HouseholdFields = {
     name: string;
     email: string;
     phone: string;
+    /** Adresse postale du foyer (57a), texte libre. */
+    address: string;
     members: MemberFields[];
     /** Les personnes que le formulaire a affichées à l'ouverture : seules celles-là peuvent être retirées (m160). */
     seenIds: string[];
@@ -52,6 +54,7 @@ export const blankHousehold = (): HouseholdFields => ({
     name: '',
     email: '',
     phone: '',
+    address: '',
     members: [blankMember()],
     seenIds: [],
 });
@@ -60,6 +63,7 @@ export const fieldsOf = (household: Household): HouseholdFields => ({
     name: household.name,
     email: household.email ?? '',
     phone: household.phone ?? '',
+    address: household.address ?? '',
     members: household.members.map((member) => ({
         id: member.id,
         first_name: member.firstName,
@@ -97,6 +101,7 @@ export function payloadOf(fields: HouseholdFields): Record<string, unknown> {
         name: fields.name.trim(),
         email: clean(fields.email),
         phone: clean(fields.phone),
+        address: clean(fields.address),
         seen_ids: fields.seenIds,
         members: fields.members.map((member) => ({
             id: member.id,

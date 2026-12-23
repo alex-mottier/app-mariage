@@ -13,6 +13,7 @@ const sheet: App.Domains.Guests.Public.Data.HouseholdData = {
     name: 'Famille Martin',
     email: null,
     phone: '+41 79 000 00 00',
+    address: null,
     members: [
         {
             plusOneAllowed: false,
@@ -98,6 +99,7 @@ describe('household form', () => {
             'name',
             'email',
             'phone',
+            'address',
             'seen_ids',
             'members',
         ]);
@@ -109,6 +111,19 @@ describe('household form', () => {
             'email',
             'phone',
         ]);
+    });
+
+    it('carries the postal address, trimmed, and sends null when empty', () => {
+        expect(blankHousehold().address).toBe('');
+        expect(fieldsOf({ ...sheet, address: 'Rue du Lac 4' }).address).toBe(
+            'Rue du Lac 4',
+        );
+        expect(fieldsOf(sheet).address).toBe('');
+        expect(
+            payloadOf({ ...fieldsOf(sheet), address: '  Rue du Lac 4  ' })
+                .address,
+        ).toBe('Rue du Lac 4');
+        expect(payloadOf(fieldsOf(sheet)).address).toBeNull();
     });
 
     it('sends no allowance for a plus-one, who cannot bring one', () => {
