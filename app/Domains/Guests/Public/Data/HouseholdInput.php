@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace App\Domains\Guests\Public\Data;
 
 /**
- * Demande de création ou de modification d'un foyer : nom, contact et liste complète de ses membres. Valeurs déjà
+ * Demande de création ou de modification d'un foyer : nom, contact, adresse postale facultative et liste complète de ses membres. Valeurs déjà
  * validées par la FormRequest ; l'Action revérifie ce qui touche le mariage (appartenance des identifiants, plafond).
  */
 final readonly class HouseholdInput
@@ -21,5 +21,6 @@ final readonly class HouseholdInput
         public ?string $phone,
         public array $members,
         public ?array $seenIds = null,
+        public ?string $address = null,
     ) {}
 }
