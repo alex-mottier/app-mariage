@@ -27,6 +27,8 @@ enum PlatformAuditAction: string
     case WeddingViewed = 'wedding.viewed';
     /** Limite de débit de la page « Accepter » dépassée (S1, m319) : le nom du limiteur seulement, jamais le jeton. */
     case AccessLinkThrottled = 'access_link.throttled';
+    /** Limite de débit de « mot de passe oublié » ou de la réinitialisation dépassée (23c2, A2) : le nom de la route seulement, jamais l'adresse ni le jeton. */
+    case PasswordResetThrottled = 'password_reset.throttled';
 
     /**
      * Clés admises dans `context` (toutes facultatives) : jamais de texte libre ni de donnée d'une personne.
@@ -37,7 +39,7 @@ enum PlatformAuditAction: string
     {
         return match ($this) {
             self::LoginFailed => ['email_fp'],
-            self::LoginThrottled, self::AccessLinkThrottled => ['limiter'],
+            self::LoginThrottled, self::AccessLinkThrottled, self::PasswordResetThrottled => ['limiter'],
             self::WeddingCreated, self::AccessLinkIssued, self::WeddingViewed => ['wedding'],
             default => [],
         };

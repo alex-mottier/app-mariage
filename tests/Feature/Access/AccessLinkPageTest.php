@@ -229,7 +229,10 @@ describe('rate limits (m319)', function (): void {
             $this->actingAs(User::factory()->create())->post(accessUrl('AAAAAAAAAAAAAAAAAAAAAA'))->assertRedirect();
         }
 
-        $this->actingAs(User::factory()->create())->post(accessUrl($this->token))->assertStatus(429);
+        $blocked = User::factory()->create();
+        $this->actingAs($blocked)->post(accessUrl($this->token))->assertStatus(429);
         expect(AccountInvitation::query()->whereNotNull('consumed_at')->count())->toBe(0);
+        // m336 : the per-IP limiter names the signed-in account too.
+        expect(PlatformAuditEvent::query()->where('action', PlatformAuditAction::AccessLinkThrottled)->sole()->user_id)->toBe($blocked->id);
     });
 });

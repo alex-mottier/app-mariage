@@ -88,7 +88,9 @@ it('records a sign in blocked by the rate limit, once per minute and IP', functi
 
     expect(PlatformAuditEvent::query()->where('action', PlatformAuditAction::LoginFailed->value)->count())->toBe(5);
     $blocked = PlatformAuditEvent::query()->where('action', PlatformAuditAction::LoginThrottled->value)->sole();
-    expect($blocked->context)->toBe(['limiter' => 'admin-login']);
+    // m336 : on the password step no account is known yet, so none is named (an unknown address is no actor).
+    expect($blocked->context)->toBe(['limiter' => 'admin-login'])
+        ->and($blocked->user_id)->toBeNull();
 });
 
 it('counts an IPv6 client by its /64, not by full address, but keeps separate /64 apart', function (): void {

@@ -146,11 +146,22 @@ it('ignores an identifier that is not a UUID (old remember cookie, old session) 
         ->and($provider->retrieveByToken($user->id, 'wrong'))->toBeNull();
 });
 
+// m29 : the cookie is encrypted with the app key, as a browser would send it, so it reaches the user provider. The fix of
+// 18c answers "unknown" without querying `users`; the stock Eloquent provider would query it (a 500 on Postgres).
 it('serves pages to a visitor holding an old integer remember cookie', function (): void {
     $cookie = Auth::guard('web')->getRecallerName();
     $hash = hash_hmac('sha256', 'tok', 'x');
+    $userQueries = [];
+    DB::listen(function ($query) use (&$userQueries): void {
+        if (preg_match('/from\s+"?users"?/i', $query->sql) === 1) {
+            $userQueries[] = $query->sql;
+        }
+    });
 
-    $this->withUnencryptedCookie($cookie, "1|tok|{$hash}")
+    $this->withCookie($cookie, "1|tok|{$hash}")
         ->get(route('login'))
         ->assertOk();
+
+    expect($userQueries)->toBe([]);
+    $this->assertGuest();
 });
