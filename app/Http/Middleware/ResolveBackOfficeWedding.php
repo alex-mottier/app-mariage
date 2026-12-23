@@ -21,8 +21,6 @@ use Symfony\Component\HttpFoundation\Response;
  */
 final readonly class ResolveBackOfficeWedding
 {
-    public function __construct(private WeddingContext $context) {}
-
     public function handle(Request $request, Closure $next): Response
     {
         $slug = $request->route('wedding');
@@ -31,7 +29,7 @@ final readonly class ResolveBackOfficeWedding
 
         abort_if($wedding === null || Gate::denies('access-wedding', $wedding), 404);
 
-        $this->context->set($wedding);
+        WeddingContext::current()->set($wedding);
 
         return $next($request);
     }
@@ -42,6 +40,6 @@ final readonly class ResolveBackOfficeWedding
      */
     public function terminate(Request $request, Response $response): void
     {
-        $this->context->clear();
+        WeddingContext::current()->clear();
     }
 }

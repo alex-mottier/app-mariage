@@ -13,13 +13,11 @@ use App\Support\Tenancy\WeddingContextMismatch;
  */
 final readonly class AudienceFilter
 {
-    public function __construct(private WeddingContext $context) {}
-
     /** @param  array<string, mixed>  $audience  `{ kind, groups: [{ groupId }] }` d'un bloc validé */
     public function allows(array $audience, ?GuestViewer $viewer): bool
     {
-        if ($viewer !== null && $viewer->weddingId !== $this->context->id()) {
-            throw WeddingContextMismatch::forContextChange($viewer->weddingId, $this->context->id());
+        if ($viewer !== null && $viewer->weddingId !== WeddingContext::current()->id()) {
+            throw WeddingContextMismatch::forContextChange($viewer->weddingId, WeddingContext::current()->id());
         }
 
         $kind = $audience['kind'] ?? null;

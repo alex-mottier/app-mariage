@@ -16,15 +16,13 @@ use InvalidArgumentException;
  */
 final readonly class SetRsvpDeadline
 {
-    public function __construct(private WeddingContext $context) {}
-
     public function __invoke(?string $day): void
     {
         if ($day !== null && (preg_match('/^\d{4}-\d{2}-\d{2}$/', $day) !== 1 || date('Y-m-d', (int) strtotime($day)) !== $day)) {
             throw new InvalidArgumentException('The RSVP deadline must be a valid Y-m-d date.');
         }
 
-        $wedding = $this->context->wedding();
+        $wedding = WeddingContext::current()->wedding();
         $wedding->forceFill(['rsvp_deadline' => $day])->save();
     }
 }

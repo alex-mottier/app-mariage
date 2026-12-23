@@ -18,6 +18,6 @@ final class WeddingScope implements Scope
 {
     public function apply(Builder $builder, Model $model): void
     {
-        $builder->where($model->qualifyColumn('wedding_id'), app(WeddingContext::class)->id());
+        $builder->where($model->qualifyColumn('wedding_id'), WeddingContext::current()->id());
     }
 }

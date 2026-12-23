@@ -44,7 +44,7 @@ class WeddingBelongsToMany extends BelongsToMany
                     $join->on($this->table.'.wedding_id', '=', $this->related->qualifyColumn('wedding_id'));
                 } else {
                     // Modèle lié global : la borne est dans le `on` (jamais dans un `where`, qu'un `or` de l'appelant absorberait).
-                    $join->where($this->table.'.wedding_id', '=', app(WeddingContext::class)->id());
+                    $join->where($this->table.'.wedding_id', '=', WeddingContext::current()->id());
                 }
             }
         });
