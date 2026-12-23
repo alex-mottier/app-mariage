@@ -62,6 +62,7 @@ const BYPASS_ALLOWLIST = [
 
     // Table globale : les utilisateurs n\'appartiennent à aucun mariage.
     'app/Concerns/ProfileValidationRules.php' => ['validation' => 'unicité de l\'e-mail sur la table users, globale'],
+    'app/Models/User.php' => ['scope' => 'm26 (23c1) : recharge un compte porté par un job en écartant les ids qui ne sont pas des UUID ; users (comme known_devices) est une table de plateforme sans wedding_id ni scope de mariage, la requête ne retire donc aucune borne'],
 
     // L'implémentation des protections : elles appellent ce qu'elles interdisent aux autres.
     'app/Support/Tenancy/BelongsToWedding.php' => [
