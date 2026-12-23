@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 use App\Models\User;
-use Illuminate\Auth\Notifications\ResetPassword;
+use App\Notifications\QueuedResetPassword;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Testing\TestResponse;
 
@@ -52,8 +52,8 @@ it('answers the same way whether the account exists or not', function (): void {
         ->and($known['status'])->toBe(302)
         ->and($known['errors'])->toBeFalse()
         ->and($known['flash'])->toBe(__('passwords.sent'));
-    Notification::assertSentTo($user, ResetPassword::class);
-    Notification::assertSentTimes(ResetPassword::class, 1);
+    Notification::assertSentTo($user, QueuedResetPassword::class);
+    Notification::assertSentTimes(QueuedResetPassword::class, 1);
 });
 
 it('answers the same way in JSON whether the account exists or not', function (): void {
@@ -76,7 +76,7 @@ it('does not reveal an account through the per-account broker throttle', functio
     $unknown = resetLinkFingerprint(requestResetLink('inconnu@example.com'));
 
     expect($again)->toBe($unknown);
-    Notification::assertSentTimes(ResetPassword::class, 1);
+    Notification::assertSentTimes(QueuedResetPassword::class, 1);
 });
 
 it('uses a message that does not say whether an account exists', function (): void {
