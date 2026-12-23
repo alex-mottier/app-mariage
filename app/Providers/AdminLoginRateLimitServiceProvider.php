@@ -6,10 +6,13 @@ namespace App\Providers;
 
 use App\Domains\Compliance\Public\Actions\RecordPlatformAuditEvent;
 use App\Domains\Compliance\Public\PlatformAuditAction;
+use App\Http\Controllers\Admin\AdminTotpController;
+use App\Models\User;
 use App\Support\Hosts\ClientKey;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Exceptions\ThrottleRequestsException;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 
@@ -31,7 +34,8 @@ final class AdminLoginRateLimitServiceProvider extends ServiceProvider
             $email = is_string($email) ? mb_strtolower($email) : '';
             $blocked = static function (Request $request, array $headers) use ($ip): never {
                 RateLimiter::attempt('admin-login-audit|'.$ip, 1, static function () use ($request): void {
-                    app(RecordPlatformAuditEvent::class)(PlatformAuditAction::LoginThrottled, $request, null, ['limiter' => $request->routeIs('admin.totp.store') ? 'admin-login.totp' : 'admin-login']);
+                    $totpStep = $request->routeIs('admin.totp.store');
+                    app(RecordPlatformAuditEvent::class)(PlatformAuditAction::LoginThrottled, $request, $totpStep ? self::pendingAccount($request) : null, ['limiter' => $totpStep ? 'admin-login.totp' : 'admin-login']);
                 }, 60);
 
                 throw new ThrottleRequestsException('Too Many Attempts.', null, $headers);
@@ -42,5 +46,18 @@ final class AdminLoginRateLimitServiceProvider extends ServiceProvider
                 Limit::perMinute(20)->by('admin-login-ip|'.$ip)->response($blocked),
             ];
         });
+    }
+
+    /**
+     * Compte dont le mot de passe vient d'être jugé juste, en attente du code (m336) : c'est lui qui essaie des codes, on le
+     * nomme sur l'événement. Rien n'est connu à l'étape du mot de passe : une adresse saisie n'est pas un acteur.
+     */
+    private static function pendingAccount(Request $request): ?User
+    {
+        $pending = $request->session()->get(AdminTotpController::PENDING);
+        $id = is_array($pending) ? ($pending['user_id'] ?? null) : null;
+        $user = is_string($id) ? Auth::guard('admin')->getProvider()->retrieveById($id) : null;
+
+        return $user instanceof User && $user->is_platform_admin ? $user : null;
     }
 }
