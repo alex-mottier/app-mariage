@@ -46,7 +46,7 @@ const HouseholdSuggestions = lazy(() =>
 
 type GuestsProps = {
     householdSuggestions?: App.Domains.Guests.Public.Data.HouseholdSuggestionData[];
-    mergeAll?: { merged: number; ignored: number } | null;
+    mergeAll?: { merged: number; ignored: number; mixed?: number } | null;
     guests: App.Domains.Guests.Public.Data.GuestListData;
     canEdit: boolean;
     canExport: boolean;

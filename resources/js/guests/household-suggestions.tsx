@@ -16,7 +16,7 @@ type Props = {
     slug: string;
     suggestions: readonly Suggestion[];
     /** Résultat du dernier « Tout accepter » (flash `merge_all`), affiché même quand il ne reste aucune proposition. */
-    result?: { merged: number; ignored: number } | null;
+    result?: { merged: number; ignored: number; mixed?: number } | null;
 };
 
 /**
@@ -47,6 +47,8 @@ export function HouseholdSuggestions({
                           ignored: result.ignored,
                       })
                     : t('guests.suggest.result', { merged: result.merged })}
+                {(result.mixed ?? 0) > 0 &&
+                    ` ${t('guests.suggest.resultMixed', { mixed: result.mixed ?? 0 })}`}
             </p>
         );
 
@@ -54,6 +56,10 @@ export function HouseholdSuggestions({
         return outcome;
     }
 
+    // « Tout accepter » ne prend que les groupes qui tiennent dans un foyer et dont les noms sont les mêmes (57b, S1).
+    const bulk = suggestions.filter(
+        (suggestion) => suggestion.fits && !suggestion.mixedFamilyNames,
+    );
     const at = Math.min(index, suggestions.length - 1);
     const current = suggestions[at];
     const options = {
@@ -91,13 +97,13 @@ export function HouseholdSuggestions({
                     <Button
                         type="button"
                         variant="outline"
-                        disabled={busy}
+                        disabled={busy || bulk.length === 0}
                         onClick={() => {
                             setBusy(true);
                             router.post(
                                 acceptAll(slug).url,
                                 {
-                                    groups: suggestions.map((suggestion) =>
+                                    groups: bulk.map((suggestion) =>
                                         suggestion.households.map(
                                             (household) => household.id,
                                         ),
@@ -108,7 +114,7 @@ export function HouseholdSuggestions({
                         }}
                     >
                         <Check aria-hidden="true" />
-                        {t('guests.suggest.acceptAll')}
+                        {t('guests.suggest.acceptAll', { count: bulk.length })}
                     </Button>
                 </div>
                 <InputError
@@ -117,6 +123,11 @@ export function HouseholdSuggestions({
                 />
                 <div className="mt-3 rounded-md border p-3">
                     <p className="text-sm font-medium">{current.address}</p>
+                    {current.mixedFamilyNames && (
+                        <p className="text-sm text-muted-foreground">
+                            {t('guests.suggest.mixed')}
+                        </p>
+                    )}
                     <ul className="mt-2 grid gap-2 md:grid-cols-2">
                         {current.households.map((household) => (
                             <li key={household.id} className="text-sm">

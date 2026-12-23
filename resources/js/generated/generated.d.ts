@@ -307,6 +307,7 @@ address: string,
 households: App.Domains.Guests.Public.Data.HouseholdSuggestionMemberData[],
 people: number,
 fits: boolean,
+mixedFamilyNames: boolean,
 };
 export type HouseholdSuggestionMemberData = {
 id: string,

@@ -23,7 +23,8 @@ const person = (id: string, firstName: string) => ({
     lastName: 'Gaillard',
 });
 
-const suggestion = (keepId: string, fits = true) => ({
+const suggestion = (keepId: string, fits = true, mixedFamilyNames = false) => ({
+    mixedFamilyNames,
     keepId,
     address: 'Avenue de la Gare 7, 1800 Vevey',
     people: 2,
@@ -90,6 +91,33 @@ describe('HouseholdSuggestions', () => {
             { groups: [['h1', 'h2']] },
             expect.anything(),
         );
+    });
+
+    it('marks a mixed group and leaves it out of accept all, announcing the count', () => {
+        mount(
+            <HouseholdSuggestions
+                slug="lea-marc"
+                suggestions={[suggestion('h1'), suggestion('h3', true, true)]}
+            />,
+        );
+
+        expect(button('Tout accepter (1)')).not.toBeNull();
+        expect(document.body.textContent).not.toContain('Noms différents');
+
+        click(button('Tout accepter')!);
+
+        expect(mocks.post).toHaveBeenCalledWith(
+            '/w/lea-marc/guests/households/merge-all',
+            { groups: [['h1', 'h2']] },
+            expect.anything(),
+        );
+
+        click(button('Proposition suivante')!);
+
+        expect(document.body.textContent).toContain(
+            'Noms différents : à valider un par un',
+        );
+        expect(button('Regrouper (2 personnes)')).not.toBeNull();
     });
 
     it('moves a person to the other household of the suggestion', async () => {
