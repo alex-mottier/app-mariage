@@ -18,6 +18,7 @@ use App\Domains\Guests\Public\Queries\ShowHousehold;
 use App\Domains\Guests\Public\Queries\ShowHouseholdEvents;
 use App\Domains\Guests\Public\Queries\ShowPerson;
 use App\Domains\Guests\Public\Queries\ShowPersonEvents;
+use App\Domains\Guests\Public\Queries\SuggestHouseholds;
 use App\Http\Requests\ListGuestsRequest;
 use Closure;
 use Inertia\Inertia;
@@ -34,7 +35,7 @@ use Inertia\Response;
  */
 final class GuestListController extends Controller
 {
-    public function __invoke(ListGuestsRequest $request, ListGuests $guests, ShowHousehold $household, ShowInvitationLink $invitationLink, ShowHouseholdEvents $householdEvents, ShowQrPdf $qrPdf, ShowPerson $person, ShowPersonEvents $personEvents, ListGroupMemberships $groups, ListEvents $events): Response
+    public function __invoke(ListGuestsRequest $request, ListGuests $guests, ShowHousehold $household, ShowInvitationLink $invitationLink, ShowHouseholdEvents $householdEvents, ShowQrPdf $qrPdf, ShowPerson $person, ShowPersonEvents $personEvents, ListGroupMemberships $groups, ListEvents $events, SuggestHouseholds $suggestions): Response
     {
         $householdId = $request->panelHouseholdId();
         $personId = $request->panelPersonId();
@@ -46,6 +47,10 @@ final class GuestListController extends Controller
         $eventList = $this->once($events(...));
 
         return Inertia::render('wedding/guests', [
+            // Foyers proposés (tâche 57c, m439) : adresses et noms, calculés et envoyés seulement à qui a `guests.edit` ; absents sinon.
+            ...($canEdit ? ['householdSuggestions' => fn () => $suggestions()] : []),
+            // Résultat de « Tout accepter » (57b : flash `merge_all`), lu une fois puis oublié.
+            ...($canEdit ? ['mergeAll' => fn () => $request->session()->get('merge_all')] : []),
             'guests' => fn () => $guests($request->view(), $request->household(), $request->group(), $request->response(), $memberships(), $eventList()),
             'household' => fn () => $householdId === null ? null : ($household($householdId, $memberships(), $canEdit) ?? abort(404)),
             'canEdit' => $canEdit,

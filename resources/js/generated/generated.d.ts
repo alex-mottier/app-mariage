@@ -324,6 +324,12 @@ export type HouseholdSuggestionMemberData = {
 id: string,
 name: string,
 people: number,
+members: App.Domains.Guests.Public.Data.HouseholdSuggestionPersonData[],
+};
+export type HouseholdSuggestionPersonData = {
+id: string,
+firstName: string,
+lastName: string | null,
 };
 export type InvitedEventsData = {
 events: App.Domains.Core.Public.Data.EventData[],
