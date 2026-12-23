@@ -17,7 +17,7 @@ use App\Support\Tenancy\WeddingContextMismatch;
  */
 final readonly class RsvpDeadlineProvider implements DataProviderInterface
 {
-    public function __construct(private WeddingContext $context, private ShowRsvpDeadline $deadline) {}
+    public function __construct(private ShowRsvpDeadline $deadline) {}
 
     public function key(): string
     {
@@ -30,8 +30,8 @@ final readonly class RsvpDeadlineProvider implements DataProviderInterface
             return ['deadline' => null, 'open' => true];
         }
 
-        if ($viewer->weddingId !== $this->context->id()) {
-            throw WeddingContextMismatch::forContextChange($viewer->weddingId, $this->context->id());
+        if ($viewer->weddingId !== WeddingContext::current()->id()) {
+            throw WeddingContextMismatch::forContextChange($viewer->weddingId, WeddingContext::current()->id());
         }
 
         $deadline = ($this->deadline)($viewer->householdId);

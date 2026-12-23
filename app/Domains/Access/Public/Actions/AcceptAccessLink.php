@@ -45,7 +45,6 @@ use Illuminate\Support\Facades\Date;
 final readonly class AcceptAccessLink
 {
     public function __construct(
-        private WeddingContext $context,
         private EnsureMembership $membership,
         private RecordAuditEvent $audit,
         private Atomically $atomically,
@@ -74,7 +73,7 @@ final readonly class AcceptAccessLink
         }
 
         try {
-            ($this->atomically)(fn () => $this->context->run($wedding, fn () => $this->consume($user, $wedding, $ref->id)));
+            ($this->atomically)(fn () => WeddingContext::current()->run($wedding, fn () => $this->consume($user, $wedding, $ref->id)));
         } catch (AccessLinkRefused $refused) {
             // Un lien expiré est inscrit au journal, une fois, après l'annulation de la transaction (m45). Le refus reste le même.
             if ($refused->rule() === 'unusable') {

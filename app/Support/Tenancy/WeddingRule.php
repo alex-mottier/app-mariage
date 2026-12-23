@@ -33,7 +33,7 @@ final class WeddingRule
      */
     public static function exists(string $model, string $column = 'id'): Exists
     {
-        $rule = Rule::exists(self::scoped($model), $column)->where('wedding_id', app(WeddingContext::class)->id());
+        $rule = Rule::exists(self::scoped($model), $column)->where('wedding_id', WeddingContext::current()->id());
 
         return in_array(SoftDeletes::class, class_uses_recursive($model), true) ? $rule->withoutTrashed() : $rule;
     }
@@ -43,7 +43,7 @@ final class WeddingRule
      */
     public static function unique(string $model, string $column = 'NULL'): Unique
     {
-        return Rule::unique(self::scoped($model), $column)->where('wedding_id', app(WeddingContext::class)->id());
+        return Rule::unique(self::scoped($model), $column)->where('wedding_id', WeddingContext::current()->id());
     }
 
     /**

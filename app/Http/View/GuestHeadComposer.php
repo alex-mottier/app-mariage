@@ -15,13 +15,11 @@ use Illuminate\View\View;
  */
 final readonly class GuestHeadComposer
 {
-    public function __construct(private WeddingContext $context) {}
-
     public function compose(View $view): void
     {
         $locale = app()->getLocale();
-        $names = $this->context->has()
-            ? array_filter([$this->context->wedding()->partner_one, $this->context->wedding()->partner_two], fn (?string $name): bool => $name !== null && trim($name) !== '')
+        $names = WeddingContext::current()->has()
+            ? array_filter([WeddingContext::current()->wedding()->partner_one, WeddingContext::current()->wedding()->partner_two], fn (?string $name): bool => $name !== null && trim($name) !== '')
             : [];
 
         $view->with([

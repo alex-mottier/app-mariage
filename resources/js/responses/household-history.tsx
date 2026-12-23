@@ -42,6 +42,8 @@ export function HouseholdHistory({
                 <Link
                     href={close}
                     preserveScroll
+                    preserveState
+                    only={['history']}
                     className={buttonVariants({
                         variant: 'outline',
                         size: 'sm',

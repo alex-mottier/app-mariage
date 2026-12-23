@@ -35,7 +35,6 @@ final readonly class IssueAccessLinkAsPlatformAdmin
 {
     public function __construct(
         private AccessLinkWriter $links,
-        private WeddingContext $context,
         private RecordAuditEvent $audit,
         private RecordPlatformAuditEvent $platformAudit,
         private Atomically $atomically,
@@ -50,7 +49,7 @@ final readonly class IssueAccessLinkAsPlatformAdmin
         return ($this->atomically)(function () use ($admin, $wedding, $preset, $validFor, $request): IssuedAccessLink {
             $token = InvitationToken::generate();
 
-            $invitation = $this->context->run($wedding, function () use ($admin, $preset, $validFor, $token) {
+            $invitation = WeddingContext::current()->run($wedding, function () use ($admin, $preset, $validFor, $token) {
                 // Un nouveau lien remplace le précédent encore en attente du même préréglage (22c3, m317) : jamais deux liens vivants.
                 foreach ($this->links->revokePending($preset) as $revoked) {
                     ($this->audit)(AuditAction::AccessLinkRevoked, $admin, $revoked, ['preset' => $preset], byPlatformAdmin: true);

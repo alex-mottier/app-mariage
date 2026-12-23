@@ -32,7 +32,6 @@ use Inertia\Response;
 final readonly class GuestInvitationController
 {
     public function __construct(
-        private WeddingContext $context,
         private ResolveInvitationToken $resolve,
         private RecordAccess $record,
         private HouseholdGuard $guard,
@@ -92,7 +91,7 @@ final readonly class GuestInvitationController
     {
         $resolved = ($this->resolve)($token);
 
-        if ($resolved === null || ! $resolved->isActive() || $resolved->weddingId !== $this->context->id()) {
+        if ($resolved === null || ! $resolved->isActive() || $resolved->weddingId !== WeddingContext::current()->id()) {
             return null;
         }
 
@@ -113,6 +112,6 @@ final readonly class GuestInvitationController
 
     private function home(): RedirectResponse
     {
-        return redirect()->route('guest.home', ['slug' => $this->context->wedding()->slug], 303);
+        return redirect()->route('guest.home', ['slug' => WeddingContext::current()->wedding()->slug], 303);
     }
 }

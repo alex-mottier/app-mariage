@@ -20,11 +20,9 @@ use App\Support\Tenancy\WeddingContext;
  */
 final readonly class EnsureMembership
 {
-    public function __construct(private WeddingContext $context) {}
-
     public function __invoke(Wedding $wedding, User $user, MembershipPreset $preset): void
     {
-        $this->context->run($wedding, static function () use ($user, $preset): void {
+        WeddingContext::current()->run($wedding, static function () use ($user, $preset): void {
             if (Membership::query()->where('user_id', $user->id)->exists()) {
                 return;
             }
