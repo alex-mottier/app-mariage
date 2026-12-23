@@ -32,7 +32,6 @@ final readonly class CreateWeddingAsPlatformAdmin
     public function __construct(
         private Atomically $atomically,
         private CreateWedding $create,
-        private WeddingContext $context,
         private RecordAuditEvent $audit,
         private RecordPlatformAuditEvent $platformAudit,
     ) {}
@@ -46,7 +45,7 @@ final readonly class CreateWeddingAsPlatformAdmin
         return ($this->atomically)(function () use ($admin, $input, $request): Wedding {
             $wedding = ($this->create)($input);
 
-            $this->context->run($wedding, fn () => ($this->audit)(AuditAction::WeddingCreatedByAdmin, $admin, $wedding, byPlatformAdmin: true));
+            WeddingContext::current()->run($wedding, fn () => ($this->audit)(AuditAction::WeddingCreatedByAdmin, $admin, $wedding, byPlatformAdmin: true));
             ($this->platformAudit)(PlatformAuditAction::WeddingCreated, $request, $admin, ['wedding' => $wedding->id]);
 
             return $wedding;

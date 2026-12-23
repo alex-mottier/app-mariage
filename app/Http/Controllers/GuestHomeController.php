@@ -25,7 +25,6 @@ use Inertia\Response;
 final readonly class GuestHomeController
 {
     public function __construct(
-        private WeddingContext $context,
         private HouseholdGuard $guard,
         private GreetHousehold $greet,
         private ShowHouseholdRsvp $showRsvp,
@@ -34,11 +33,11 @@ final readonly class GuestHomeController
     public function __invoke(): Response
     {
         $householdId = $this->guard->id();
-        $weddingSlug = $this->context->wedding()->slug;
+        $weddingSlug = WeddingContext::current()->wedding()->slug;
         $form = $householdId === null ? null : ($this->showRsvp)($householdId);
 
         return Inertia::render('home', [
-            'wedding' => GuestWeddingData::fromWedding($this->context->wedding()),
+            'wedding' => GuestWeddingData::fromWedding(WeddingContext::current()->wedding()),
             'household' => $householdId === null ? null : ($this->greet)($householdId),
             // Bouton « Répondre » (32b) : absent sans événement ouvert aux réponses ; `answered` le change en « Modifier ».
             'rsvp' => $form === null ? null : new GuestRsvpStatusData(

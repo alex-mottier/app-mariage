@@ -23,11 +23,11 @@ final readonly class GuestPrivacyController
     /** Finalités affichées, dans l'ordre. */
     private const PURPOSES = ['health_allergies', 'health_on_behalf'];
 
-    public function __construct(private WeddingContext $context, private ShowConsentText $show) {}
+    public function __construct(private ShowConsentText $show) {}
 
     public function __invoke(): Response
     {
-        $wedding = $this->context->wedding();
+        $wedding = WeddingContext::current()->wedding();
         $consents = [];
 
         foreach (self::PURPOSES as $purpose) {

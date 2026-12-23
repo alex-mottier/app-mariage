@@ -24,12 +24,12 @@ final readonly class RecordExpiredAccessLinks
     /** Au plus ce nombre de liens par appel : le reste sera inscrit à l'appel suivant. */
     private const int BATCH = 100;
 
-    public function __construct(private WeddingContext $context, private RecordAuditEvent $audit, private Atomically $atomically) {}
+    public function __construct(private RecordAuditEvent $audit, private Atomically $atomically) {}
 
     /** Renvoie le nombre d'expirations inscrites. */
     public function __invoke(Wedding $wedding): int
     {
-        return $this->context->run($wedding, fn (): int => ($this->atomically)(function (): int {
+        return WeddingContext::current()->run($wedding, fn (): int => ($this->atomically)(function (): int {
             $now = Date::now();
             $recorded = 0;
 

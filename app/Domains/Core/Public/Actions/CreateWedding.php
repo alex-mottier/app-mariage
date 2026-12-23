@@ -32,7 +32,7 @@ final readonly class CreateWedding
 
     public const int NAME_MAX = 60;
 
-    public function __construct(private Atomically $atomically, private WeddingContext $context, private CreateEvents $events) {}
+    public function __construct(private Atomically $atomically, private CreateEvents $events) {}
 
     public function __invoke(NewWeddingInput $input): Wedding
     {
@@ -53,7 +53,7 @@ final readonly class CreateWedding
             $names = $input->eventNames ?? self::BASE_EVENTS;
 
             if ($names !== []) {
-                $this->context->run($wedding, fn (): array => ($this->events)($names));
+                WeddingContext::current()->run($wedding, fn (): array => ($this->events)($names));
             }
 
             return $wedding;

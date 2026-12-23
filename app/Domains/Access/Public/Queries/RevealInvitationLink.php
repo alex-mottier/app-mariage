@@ -16,12 +16,10 @@ use App\Support\Tenancy\WeddingContext;
  */
 final readonly class RevealInvitationLink
 {
-    public function __construct(private WeddingContext $context) {}
-
     public function __invoke(string $householdId): ?string
     {
         $link = InvitationLink::query()->where('household_id', $householdId)->whereNull('revoked_at')->first();
 
-        return $link === null ? null : GuestSiteUrl::for($this->context->wedding()->slug, 'i/'.$link->token_encrypted);
+        return $link === null ? null : GuestSiteUrl::for(WeddingContext::current()->wedding()->slug, 'i/'.$link->token_encrypted);
     }
 }

@@ -18,6 +18,7 @@ use App\Http\Controllers\InvitationLinkController;
 use App\Http\Controllers\PersonController;
 use App\Http\Controllers\PersonEventExceptionController;
 use App\Http\Controllers\QrPdfController;
+use App\Http\Controllers\SiteDraftController;
 use App\Http\Controllers\TeamController;
 use App\Http\Controllers\TeamInvitationController;
 use App\Http\Controllers\TeamMemberController;
@@ -142,6 +143,13 @@ Route::prefix('w/{wedding}')
 
         // Réponses par événement (tâche 35a) : lecture seule, `rsvp.manage` (S9). Route non nommée (poids de l'entrée, comme `people`).
         Route::get('events/{event}/responses', [EventResponsesController::class, 'show'])->middleware('can:rsvp.manage')->whereUuid('event');
+
+        // Brouillon du site (tâche 39a1) : `site.edit` (S9), écritures limitées comme celles des invités (`guests-write`, par compte et par
+        // mariage). Sans nom : le client (éditeur, chargé à la demande) l'appelle par l'action du contrôleur ; une route nommée alourdirait
+        // l'objet `wedding` de Wayfinder (budget de poids). Le corps est le document de site lui-même ; la page vient de l'URL.
+        Route::put('site/pages/{page}', [SiteDraftController::class, 'update'])
+            ->middleware(['can:site.edit', 'throttle:guests-write'])
+            ->where('page', '[a-z0-9]+(?:-[a-z0-9]+)*');
 
         // Équipe (tâche 55b2b) : lecture et retrait réservés à `team.manage` ; le retrait est limité (`team-write`, m45).
         Route::middleware('can:team.manage')->prefix('team')->group(function (): void {

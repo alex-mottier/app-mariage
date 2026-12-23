@@ -74,7 +74,7 @@ trait BelongsToWedding
      */
     public function belongsToContextWedding(): bool
     {
-        return ($this->getOriginal('wedding_id') ?? $this->getAttribute('wedding_id')) === app(WeddingContext::class)->id();
+        return ($this->getOriginal('wedding_id') ?? $this->getAttribute('wedding_id')) === WeddingContext::current()->id();
     }
 
     /**
@@ -206,7 +206,7 @@ trait BelongsToWedding
 
         parent::setKeysForSaveQuery($query);
 
-        $query->where($this->qualifyColumn('wedding_id'), app(WeddingContext::class)->id());
+        $query->where($this->qualifyColumn('wedding_id'), WeddingContext::current()->id());
 
         return self::trusted($query);
     }
@@ -231,7 +231,7 @@ trait BelongsToWedding
 
     private static function fillWeddingOf(Model $model): void
     {
-        $expected = app(WeddingContext::class)->id();
+        $expected = WeddingContext::current()->id();
         $actual = $model->getAttribute('wedding_id');
 
         if ($actual === null) {
@@ -244,7 +244,7 @@ trait BelongsToWedding
     /** La ligne (telle qu'en base) est celle du mariage du contexte ; sans contexte, `MissingWeddingContext`. */
     private static function assertWeddingOwns(Model $model, string $operation): void
     {
-        $expected = app(WeddingContext::class)->id();
+        $expected = WeddingContext::current()->id();
         $owner = $model->getOriginal('wedding_id') ?? $model->getAttribute('wedding_id');
 
         if ($owner !== $expected) {

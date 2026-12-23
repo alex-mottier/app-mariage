@@ -42,6 +42,9 @@ enum AuditAction: string
     case AccessLinkRevoked = 'access_link.revoked';
     case AccessLinkAutoRevoked = 'access_link.auto_revoked';
     case ConsentTextUnpublished = 'consent.text_unpublished';
+    case PersonHealthRead = 'person_health.read';
+    case PersonHealthCorrected = 'person_health.corrected';
+    case PersonHealthCleared = 'person_health.cleared';
 
     /**
      * Liste blanche des clés de `meta` de l'action (S12) : clé => type. Type = `'uuid'`, `'int'`, `'bool'`, le nom d'une
@@ -85,6 +88,8 @@ enum AuditAction: string
             self::AccessLinkIssued, self::AccessLinkAccepted, self::AccessLinkExpired, self::AccessLinkRevoked, self::AccessLinkAutoRevoked => ['preset' => MembershipPreset::class],
             // Une donnée de santé refusée faute de texte de consentement publié (S12) : seule la finalité (constante) est notée.
             self::ConsentTextUnpublished => ['purpose' => ['health_allergies', 'health_on_behalf']],
+            // Lecture, correction ou effacement des allergies par un organisateur (S12, m389) : la personne et l'acteur, jamais la valeur.
+            self::PersonHealthRead, self::PersonHealthCorrected, self::PersonHealthCleared => ['person_id' => 'uuid'],
         };
     }
 

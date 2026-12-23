@@ -19,11 +19,9 @@ final readonly class RecordWeddingOpened
     /** Délai minimal entre deux écritures pour un même compte et un même mariage. */
     public const int MIN_INTERVAL_SECONDS = 60;
 
-    public function __construct(private WeddingContext $context) {}
-
     public function __invoke(Wedding $wedding, User $user): void
     {
-        $this->context->run($wedding, static function () use ($user): void {
+        WeddingContext::current()->run($wedding, static function () use ($user): void {
             $membership = Membership::query()->where('user_id', $user->getKey())->first();
 
             if (! $membership instanceof Membership) {

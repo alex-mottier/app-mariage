@@ -13,8 +13,6 @@ use App\Support\Tenancy\WeddingContext;
  */
 final readonly class RsvpDeadline
 {
-    public function __construct(private WeddingContext $context) {}
-
     public function day(): ?string
     {
         return $this->wedding()->rsvp_deadline?->format('Y-m-d');
@@ -29,6 +27,6 @@ final readonly class RsvpDeadline
 
     private function wedding(): Wedding
     {
-        return $this->context->wedding();
+        return WeddingContext::current()->wedding();
     }
 }

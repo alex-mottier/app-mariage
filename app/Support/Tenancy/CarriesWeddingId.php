@@ -42,7 +42,7 @@ trait CarriesWeddingId
             throw new LogicException('The wedding of a job is set once, at creation.');
         }
 
-        $this->weddingId = app(WeddingContext::class)->id();
+        $this->weddingId = WeddingContext::current()->id();
     }
 
     public function weddingId(): ?string

@@ -41,6 +41,7 @@ use App\Domains\Guests\Public\Actions\SetPlusOneAllowance;
 use App\Domains\Guests\Public\Actions\SetRsvpDeadline;
 use App\Domains\Guests\Public\Actions\SubmitRsvp;
 use App\Domains\Guests\Public\Actions\UpdateHousehold;
+use App\Domains\Guests\Public\Data\HealthChange;
 use App\Domains\Guests\Public\Data\HouseholdInput;
 use App\Domains\Guests\Public\Data\HouseholdMemberInput;
 use App\Domains\Guests\Public\Data\PersonHealthInput;
@@ -49,6 +50,7 @@ use App\Domains\Guests\Public\Data\RsvpAnswerInput;
 use App\Domains\Guests\Public\Queries\HasRecordedAllergies;
 use App\Domains\Guests\Public\Queries\ShowHousehold;
 use App\Domains\Guests\Public\Queries\ShowHouseholdRsvp;
+use App\Domains\Site\Public\Actions\SaveSiteDraft;
 use App\Models\User;
 use App\Support\Tenancy\WeddingContext;
 use Illuminate\Database\Seeder;
@@ -133,6 +135,7 @@ class DatabaseSeeder extends Seeder
         $this->plusOneAllowanceForHugo($demo, $user);
         $this->changedAnswersForMartin($demo);
         $this->partialAnswersForNguyen($demo);
+        $this->sanitizedSiteDraft($demo);
         $this->platformAdmin();
         $this->platformAuditSample();
         $this->auditLogSample($demo, $user);
@@ -141,6 +144,30 @@ class DatabaseSeeder extends Seeder
         $this->allergiesForCamille($demo);
         $this->householdAddresses($demo, $user);
         $this->sharedAddressHouseholds($demo, $user);
+        $this->allergiesFromHouseholdLink($demo);
+        $this->coupleWithTwoFactor($demo);
+    }
+
+    /**
+     * Un marié avec le code à deux étapes activé (23b) : `2fa@example.com`, mot de passe `password`. Code de l'appli :
+     * secret `JBSWY3DPEHPK3PXP` (démo seulement) ; codes de secours `demo-recovery-1` à `demo-recovery-8`. Idempotent.
+     */
+    private function coupleWithTwoFactor(Wedding $wedding): void
+    {
+        $user = User::query()->firstOrCreate(
+            ['email' => '2fa@example.com'],
+            User::factory()->make(['name' => 'Marié avec code', 'email' => '2fa@example.com'])->getAttributes(),
+        );
+
+        if (! $user->hasEnabledTwoFactorAuthentication()) {
+            $user->forceFill([
+                'two_factor_secret' => encrypt('JBSWY3DPEHPK3PXP'),
+                'two_factor_recovery_codes' => encrypt(json_encode(array_map(fn (int $n): string => "demo-recovery-{$n}", range(1, 8)), JSON_THROW_ON_ERROR)),
+                'two_factor_confirmed_at' => now(),
+            ])->save();
+        }
+
+        app(EnsureMembership::class)($wedding, $user, MembershipPreset::Couple);
     }
 
     /**
@@ -151,6 +178,36 @@ class DatabaseSeeder extends Seeder
         app(SyncConsentTexts::class)();
     }
 
+    /**
+     * Allergies d'un membre de la Famille Nguyen (tâche 34b2), saisies comme depuis le lien du foyer : `SubmitRsvp`, pour le compte
+     * de la personne qui saisit. Idempotent ; sans textes publiés ou sans la famille, rien n'est écrit.
+     */
+    private function allergiesFromHouseholdLink(Wedding $wedding): void
+    {
+        app(WeddingContext::class)->run($wedding, function (): void {
+            $household = Household::query()->where('name', 'Famille Nguyen')->first();
+            $allergies = app(ShowConsentText::class)('health_allergies');
+            $onBehalf = app(ShowConsentText::class)('health_on_behalf');
+            $form = $household === null ? null : app(ShowHouseholdRsvp::class)($household->id);
+
+            if ($household === null || $allergies === null || $onBehalf === null || $form === null || $form->health === null) {
+                return;
+            }
+
+            // Le membre saisi pour le compte d'un autre : tout autre que la personne qui saisit côté serveur (`enteredById`).
+            $enteredById = $form->health->enteredById;
+            $member = collect($form->people)->first(fn ($person): bool => $person->id !== $enteredById);
+
+            if ($member !== null && ! app(HasRecordedAllergies::class)($member->id)) {
+                app(SubmitRsvp::class)($household->id, [], [], [new HealthChange($member->id, 'Lactose', true, $allergies->id, true, $onBehalf->id)]);
+            }
+        });
+    }
+
+    /**
+     * Allergies de Camille Rey (tâche 34b1), par l'Action publique `RecordPersonHealth` avec les versions en vigueur des textes.
+     * Idempotent : rien n'est écrit si une valeur existe déjà ; une Camille absente est ignorée.
+     */
     /**
      * Allergies de Camille Rey (tâche 34b1), par l'Action publique `RecordPersonHealth` avec les versions en vigueur des textes.
      * Idempotent : rien n'est écrit si une valeur existe déjà ; une Camille absente est ignorée.
@@ -611,6 +668,36 @@ class DatabaseSeeder extends Seeder
 
             app(CreateHousehold::class)(new HouseholdInput('Famille Gaillard', null, null, [$member('Paul', 'Gaillard')], address: 'Avenue de la Gare 7, 1800 Vevey'), $user);
             app(CreateHousehold::class)(new HouseholdInput('Léa Gaillard', null, null, [$member('Léa', 'Gaillard')], address: 'avenue de la gare 7 - 1800 VEVEY'), $user);
+        });
+    }
+
+    /**
+     * Brouillon de la page d'accueil du site `demo` (37a, S4) : un texte volontairement piégé (script, gestionnaire, lien
+     * `javascript:`) passe par l'Action, qui l'assainit avant l'écriture. Voir `site_pages.draft` : seul reste le texte sûr. Idempotent.
+     */
+    private function sanitizedSiteDraft(Wedding $wedding): void
+    {
+        $common = ['enabled' => true, 'audience' => ['kind' => 'public', 'groups' => []], 'reveal' => 'none'];
+
+        app(WeddingContext::class)->run($wedding, function () use ($common): void {
+            app(SaveSiteDraft::class)('home', (string) json_encode([
+                'fr' => [
+                    'root' => ['props' => new \stdClass],
+                    'content' => [[
+                        'type' => 'section',
+                        'props' => [
+                            'id' => 'accueil', ...$common, 'name' => '', 'layout' => '1', 'gap' => 'md', 'spaceBefore' => 'md', 'spaceAfter' => 'md',
+                            'background' => 'none', 'width' => 'centered', 'mobileOrder' => 'normal',
+                            'column1' => [[
+                                'type' => 'texte',
+                                'props' => ['id' => 'texte-demo', ...$common, 'align' => 'left', 'body' => 'Bienvenue à notre mariage.<script>alert(1)</script> <a href="javascript:alert(1)" onclick="x()">Programme</a>'],
+                            ]],
+                            'column2' => [], 'column3' => [], 'column4' => [],
+                        ],
+                    ]],
+                    'zones' => new \stdClass,
+                ],
+            ], JSON_UNESCAPED_UNICODE));
         });
     }
 

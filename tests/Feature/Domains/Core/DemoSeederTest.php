@@ -92,8 +92,8 @@ it('seeds a team of several members in the demo wedding, a second couple account
     $team = app(WeddingContext::class)->run($demo, fn () => app(ListTeamMembers::class)(User::query()->where('email', 'test@example.com')->firstOrFail()));
     $roles = array_map(fn ($member) => $member->role, $team->members);
 
-    expect($team->members)->toHaveCount(5)
-        ->and(array_count_values($roles))->toBe(['couple' => 2, 'co_organizer' => 2, 'co_organizer_budget' => 1]);
+    expect($team->members)->toHaveCount(6)
+        ->and(array_count_values($roles))->toBe(['couple' => 3, 'co_organizer' => 2, 'co_organizer_budget' => 1]);
 });
 
 it('gives the demo weddings couple names, a date and a venue, and fills them on an already seeded database', function (): void {
@@ -295,4 +295,15 @@ it('seeds one pending access link bound to a guest, once, so its automatic revoc
     );
 
     expect($bound)->toBe(1);
+});
+
+it('seeds a couple member with the two-step code enabled, once (23b)', function (): void {
+    $this->seed(DatabaseSeeder::class);
+    $this->seed(DatabaseSeeder::class);
+
+    $users = User::query()->where('email', '2fa@example.com')->get();
+
+    expect($users)->toHaveCount(1)
+        ->and($users->first()->hasEnabledTwoFactorAuthentication())->toBeTrue()
+        ->and(decrypt($users->first()->two_factor_recovery_codes))->toContain('demo-recovery-1');
 });

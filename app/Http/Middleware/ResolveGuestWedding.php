@@ -20,8 +20,6 @@ use Symfony\Component\HttpFoundation\Response;
  */
 final readonly class ResolveGuestWedding
 {
-    public function __construct(private WeddingContext $context) {}
-
     public function handle(Request $request, Closure $next): Response
     {
         $slug = $request->route('slug');
@@ -32,7 +30,7 @@ final readonly class ResolveGuestWedding
         // d'existence). Aucune branche ne fait de travail en plus pour l'un ou l'autre cas.
         abort_if($wedding === null || ! $wedding->isPublished(), 404);
 
-        $this->context->set($wedding);
+        WeddingContext::current()->set($wedding);
 
         return $next($request);
     }
@@ -43,6 +41,6 @@ final readonly class ResolveGuestWedding
      */
     public function terminate(Request $request, Response $response): void
     {
-        $this->context->clear();
+        WeddingContext::current()->clear();
     }
 }

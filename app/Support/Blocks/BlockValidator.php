@@ -12,7 +12,7 @@ use stdClass;
 
 /**
  * Valide un document de site `{ "fr": DonnéesPuck }` avec le JSON Schema généré (opis/json-schema), puis contrôle
- * ce que le schéma ne dit pas : identifiants de blocs uniques dans l'arbre, colonnes inutilisées vides, profondeur.
+ * ce que le schéma ne dit pas : identifiants de blocs uniques dans l'arbre, colonnes inutilisées vides, profondeur, nombre total de blocs.
  *
  * Entrée : un document décodé avec `json_decode($json, false)` (objets), pas un tableau associatif. Raison : en
  * tableau PHP, `{}` et `[]` se confondent (`zones: {}` deviendrait `[]` et serait refusé). Colonne JSONB : lire avec
@@ -21,6 +21,9 @@ use stdClass;
 final readonly class BlockValidator
 {
     private const MAX_ERRORS = 10;
+
+    /** Plafond du nombre total de blocs (sections, sous-sections et contenu) d'une page dans une langue : le schéma borne chaque liste, pas leur somme. */
+    public const MAX_BLOCKS_PER_PAGE = 300;
 
     public function __construct(private BlockSchema $schema) {}
 
@@ -67,7 +70,35 @@ final readonly class BlockValidator
             return $errors === [] ? ['/: invalid'] : array_values(array_unique($errors));
         }
 
-        return $this->structureErrors($document);
+        return [...$this->nullByteErrors($document, ''), ...$this->structureErrors($document)];
+    }
+
+    /**
+     * `\u0000` dans un texte ou une clé : PostgreSQL le refuse en JSONB, il faut donc un 422 et non un 500.
+     *
+     * @return list<string>
+     */
+    private function nullByteErrors(mixed $node, string $path): array
+    {
+        if (is_string($node)) {
+            return str_contains($node, "\0") ? ["{$path}: null byte"] : [];
+        }
+
+        $errors = [];
+
+        if (is_array($node) || $node instanceof stdClass) {
+            foreach ((array) $node as $key => $child) {
+                $childPath = "{$path}/{$key}";
+
+                if (str_contains((string) $key, "\0")) {
+                    $errors[] = "{$path}: null byte in key";
+                }
+
+                $errors = [...$errors, ...$this->nullByteErrors($child, $childPath)];
+            }
+        }
+
+        return $errors;
     }
 
     /**
@@ -85,6 +116,10 @@ final readonly class BlockValidator
             $content = is_object($puckData) && is_array($puckData->content ?? null) ? $puckData->content : [];
 
             $this->walk($content, "/{$locale}/content", 0, $seen, $errors);
+
+            if (count($seen) > self::MAX_BLOCKS_PER_PAGE) {
+                $errors[] = "/{$locale}/content: too many blocks";
+            }
         }
 
         return $errors;
