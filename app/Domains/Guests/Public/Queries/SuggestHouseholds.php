@@ -9,6 +9,7 @@ use App\Domains\Guests\Internal\AddressKey;
 use App\Domains\Guests\Public\Data\HouseholdSuggestionData;
 use App\Domains\Guests\Public\Data\HouseholdSuggestionMemberData;
 use App\Domains\Guests\Public\Data\HouseholdSuggestionPersonData;
+use Illuminate\Support\Str;
 
 /**
  * Query : propose de fusionner les foyers du mariage du contexte (importés ou saisis à la main) dont l'adresse normalisée
@@ -47,6 +48,7 @@ final readonly class SuggestHouseholds
                 array_map(fn (Household $household): HouseholdSuggestionMemberData => new HouseholdSuggestionMemberData($household->id, $household->name, self::peopleOf($household), self::membersOf($household)), $households),
                 $people,
                 $people <= $max,
+                count(array_unique(array_map(fn (Household $household): string => self::nameKey($household->name), $households))) > 1,
             );
         }
 
@@ -71,6 +73,12 @@ final readonly class SuggestHouseholds
         sort($ids);
 
         return implode(',', $ids);
+    }
+
+    /** Nom de famille comparable : sans casse, accents ni espaces superflus (S1). */
+    private static function nameKey(string $name): string
+    {
+        return (string) preg_replace('/\s+/u', ' ', mb_strtolower(trim(Str::ascii($name))));
     }
 
     private static function peopleOf(Household $household): int

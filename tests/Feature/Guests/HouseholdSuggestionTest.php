@@ -269,27 +269,27 @@ describe('accepting a suggestion', function (): void {
 describe('accepting all suggestions', function (): void {
     it('merges every suggestion that fits and leaves the others', function (): void {
         config()->set('guests.max_household_members', 3);
-        householdAt('Rue 1', 'A1');
-        householdAt('Rue 1', 'A2');
-        householdAt('Rue 2', 'B1');
-        householdAt('Rue 2', 'B2');
-        householdAt('Rue 3', 'C1', 2);
-        householdAt('Rue 3', 'C2', 2);
+        householdAt('Rue 1', 'Alpha');
+        householdAt('Rue 1', 'Alpha');
+        householdAt('Rue 2', 'Beta');
+        householdAt('Rue 2', 'Beta');
+        householdAt('Rue 3', 'Gamma', 2);
+        householdAt('Rue 3', 'Gamma', 2);
         householdAt('Rue 4', 'D');
 
         $merged = app(AcceptAllHouseholdSuggestions::class)($this->editor, shown());
 
-        expect($merged)->toBe(['merged' => 2, 'ignored' => 1])
+        expect($merged)->toBe(['merged' => 2, 'ignored' => 1, 'mixed' => 0])
             ->and(Household::query()->count())->toBe(6)
             ->and(Person::query()->count())->toBe(10)
             ->and(app(SuggestHouseholds::class)())->toHaveCount(1);
     });
 
     it('ignores a household added to the address after the display and a group that was never shown', function (): void {
-        $a = householdAt('Rue 1', 'A1');
-        $b = householdAt('Rue 1', 'A2');
-        $c = householdAt('Rue 2', 'B1');
-        $d = householdAt('Rue 2', 'B2');
+        $a = householdAt('Rue 1', 'Alpha');
+        $b = householdAt('Rue 1', 'Alpha');
+        $c = householdAt('Rue 2', 'Beta');
+        $d = householdAt('Rue 2', 'Beta');
         $shown = shown();
         $late = householdAt('Rue 1', 'Late');
         $other = householdAt('Rue 9', 'X');
@@ -304,10 +304,32 @@ describe('accepting all suggestions', function (): void {
             ->and(Household::query()->whereKey([$other->id, $other2->id])->count())->toBe(2);
     });
 
+    it('leaves a group with different family names pending and counts it, but accepts it one by one', function (): void {
+        $same1 = householdAt('Rue 1', 'Müller');
+        $same2 = householdAt('Rue 1', '  MULLER ');
+        $mixed1 = householdAt('Rue 2', 'Martin');
+        $mixed2 = householdAt('Rue 2', 'Dupont');
+
+        $suggestions = collect(app(SuggestHouseholds::class)());
+        expect($suggestions->firstWhere('address', 'Rue 1')->mixedFamilyNames)->toBeFalse()
+            ->and($suggestions->firstWhere('address', 'Rue 2')->mixedFamilyNames)->toBeTrue();
+
+        $result = app(AcceptAllHouseholdSuggestions::class)($this->editor, shown());
+
+        expect($result)->toBe(['merged' => 1, 'ignored' => 0, 'mixed' => 1])
+            ->and(Household::query()->whereKey([$same1->id, $same2->id])->count())->toBe(1)
+            ->and(Household::query()->whereKey([$mixed1->id, $mixed2->id])->count())->toBe(2)
+            ->and(app(SuggestHouseholds::class)())->toHaveCount(1);
+
+        app(AcceptHouseholdSuggestion::class)($this->editor, [$mixed1->id, $mixed2->id]);
+
+        expect(Household::query()->whereKey([$mixed1->id, $mixed2->id])->count())->toBe(1);
+    });
+
     it('does nothing without a suggestion', function (): void {
         householdAt('Rue 1');
 
-        expect(app(AcceptAllHouseholdSuggestions::class)($this->editor, []))->toBe(['merged' => 0, 'ignored' => 0])
+        expect(app(AcceptAllHouseholdSuggestions::class)($this->editor, []))->toBe(['merged' => 0, 'ignored' => 0, 'mixed' => 0])
             ->and(AuditEvent::query()->where('action', AuditAction::HouseholdsMerged->value)->count())->toBe(0);
     });
 
