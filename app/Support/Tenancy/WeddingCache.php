@@ -84,12 +84,12 @@ final class WeddingCache
     private function prefix(): string
     {
         // Le nom est validé par `key()` ; le préfixe ne dépend que du contexte.
-        return 'w:'.app(WeddingContext::class)->id().':v'.$this->version().':';
+        return 'w:'.WeddingContext::current()->id().':v'.$this->version().':';
     }
 
     private function versionKey(): string
     {
-        return 'w:'.app(WeddingContext::class)->id().':version';
+        return 'w:'.WeddingContext::current()->id().':version';
     }
 
     private function version(): int

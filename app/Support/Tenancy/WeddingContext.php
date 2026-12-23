@@ -19,6 +19,17 @@ final class WeddingContext
     private ?Wedding $wedding = null;
 
     /**
+     * Le contexte de la requête (ou du job) **en cours**, résolu à chaque appel (tâche 70). Seule façon, dans `app/`,
+     * d'obtenir le contexte hors d'une injection de méthode : aucune classe ne le reçoit par son constructeur ni ne le
+     * garde en propriété (`tests/Arch/WeddingContextResolutionTest.php`). Un processus qui garde un objet d'une requête à
+     * l'autre (contrôleur gardé sur sa route, serveur des tests navigateur) lirait sinon le contexte d'une requête passée.
+     */
+    public static function current(): self
+    {
+        return app(self::class);
+    }
+
+    /**
      * Pose le mariage courant. Un second appel avec un autre mariage échoue : le contexte ne change pas en cours de
      * requête (utiliser `run()`, à réserver aux jobs, seeders et à la console admin auditée).
      */
@@ -89,6 +100,6 @@ final class WeddingContext
     {
         $wedding = $this->wedding();
 
-        return static fn (mixed ...$arguments): mixed => app(self::class)->run($wedding, fn (): mixed => $callback(...$arguments));
+        return static fn (mixed ...$arguments): mixed => self::current()->run($wedding, fn (): mixed => $callback(...$arguments));
     }
 }

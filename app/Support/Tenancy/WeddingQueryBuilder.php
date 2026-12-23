@@ -66,7 +66,7 @@ class WeddingQueryBuilder extends Builder
             $bounded->addNestedWhereQuery($group);
         }
 
-        return $bounded->where($this->pinnedColumn, '=', app(WeddingContext::class)->id());
+        return $bounded->where($this->pinnedColumn, '=', WeddingContext::current()->id());
     }
 
     private static function unpinned(mixed $query): mixed
@@ -392,7 +392,7 @@ class WeddingQueryBuilder extends Builder
             return $values;
         }
 
-        $expected = app(WeddingContext::class)->id();
+        $expected = WeddingContext::current()->id();
         $isBatch = array_is_list($values) && is_array($values[0]);
 
         $rows = array_map(function (mixed $row) use ($expected, $operation): array {
@@ -466,7 +466,7 @@ class WeddingQueryBuilder extends Builder
         }
 
         $column = self::identOf($join->table).'.wedding_id';
-        $expected = app(WeddingContext::class)->id();
+        $expected = WeddingContext::current()->id();
         $pinned = false;
 
         foreach ($join->wheres as $where) {

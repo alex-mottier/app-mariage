@@ -17,13 +17,13 @@ use Inertia\Inertia;
  */
 final readonly class GuestHouseholdController
 {
-    public function __construct(private WeddingContext $context, private HouseholdGuard $guard) {}
+    public function __construct(private HouseholdGuard $guard) {}
 
     public function forget(Request $request): RedirectResponse
     {
         $this->guard->close($request);
         Inertia::clearHistory();
 
-        return redirect()->route('guest.home', ['slug' => $this->context->wedding()->slug], 303);
+        return redirect()->route('guest.home', ['slug' => WeddingContext::current()->wedding()->slug], 303);
     }
 }

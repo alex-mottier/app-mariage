@@ -34,7 +34,6 @@ final readonly class GuestRsvpController
     private const string SENT = 'guest.rsvp.sent';
 
     public function __construct(
-        private WeddingContext $context,
         private HouseholdGuard $guard,
         private SubmitRsvp $submit,
         private ShowHouseholdRsvp $show,
@@ -44,7 +43,7 @@ final readonly class GuestRsvpController
     public function show(Request $request): Response|RedirectResponse
     {
         $householdId = $this->guard->id();
-        $wedding = $this->context->wedding();
+        $wedding = WeddingContext::current()->wedding();
         $form = $householdId === null ? null : ($this->show)($householdId);
 
         if ($householdId === null || $form === null) {
@@ -91,6 +90,6 @@ final readonly class GuestRsvpController
 
         $request->session()->put(self::SENT, true);
 
-        return redirect()->route('guest.rsvp', ['slug' => $this->context->wedding()->slug], 303);
+        return redirect()->route('guest.rsvp', ['slug' => WeddingContext::current()->wedding()->slug], 303);
     }
 }
