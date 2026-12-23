@@ -8,12 +8,27 @@
 #    un autre JSON (guillemets et antislashs doublés, au pire ~1,1 Mo) ; les autres formulaires font quelques Ko.
 #    Aucun envoi de photo ne passe par PHP aujourd'hui (aucun UploadedFile hors import) ; l'upload de 40a ira vers S3
 #    ou aura sa propre exception ici.
-#  - import d'invités : 8 MiB ; fichier ou texte collé de 2 MiB (guests.import.max_bytes) ; en JSON, du texte accentué
-#    peut tripler (\u00e9), soit ~6 Mio, plus l'enveloppe. Seule route concernée : POST /w/{mariage}/guests/import.
+#  - import d'invités : 8 MiB, mais SEULEMENT pour un multipart (le front poste avec forceFormData, fichier comme texte
+#    collé) ; fichier ou texte de 2 MiB (guests.import.max_bytes) plus l'enveloppe multipart et le reste du formulaire.
+#    Un corps JSON, même sur cette route, reste à 2 MiB : TrimStrings (middleware global, avant l'authentification)
+#    le décode, ~511 Mo de pic à 8 MiB contre memory_limit = 256M. Laravel isJson() cherche "/json" ou "+json" n'importe
+#    où dans Content-Type : on exige multipart/form-data ET aucune occurrence de "json" (sinon `boundary=/json` passe).
+#    Seule route concernée : POST /w/{mariage}/guests/import.
 # Si guests.import.max_bytes ou SaveSiteDraft::MAX_BYTES change, revoir ces valeurs.
 
-@guest_import path_regexp ^/w/[^/]+/guests/import/?$
-@other_bodies not path_regexp ^/w/[^/]+/guests/import/?$
+# Les deux matchers sont complémentaires : @other_bodies = tout ce qui n'est pas @guest_import (mêmes conditions).
+@guest_import {
+	method POST
+	path_regexp ^/w/[^/]+/guests/import/?$
+	header_regexp Content-Type (?i)^multipart/form-data
+	not header_regexp Content-Type (?i)json
+}
+@other_bodies not {
+	method POST
+	path_regexp ^/w/[^/]+/guests/import/?$
+	header_regexp Content-Type (?i)^multipart/form-data
+	not header_regexp Content-Type (?i)json
+}
 
 request_body @guest_import {
 	max_size 8MiB
