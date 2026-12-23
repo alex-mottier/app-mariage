@@ -43,7 +43,8 @@ function shown(): array
 function householdAt(?string $address, string $name = 'Foyer', int $people = 1): Household
 {
     $household = Household::factory()->create(['name' => $name, 'address' => $address]);
-    Person::factory()->count($people)->create(['household_id' => $household->id]);
+    // S1 : le nom de famille des personnes suit le nom passé (comparé par `SuggestHouseholds`).
+    Person::factory()->count($people)->create(['household_id' => $household->id, 'last_name' => $name]);
 
     return $household;
 }
@@ -301,6 +302,31 @@ describe('accepting all suggestions', function (): void {
             ->and(Household::query()->whereKey([$a->id, $b->id, $late->id])->count())->toBe(3)
             ->and(Household::query()->whereKey([$c->id, $d->id])->count())->toBe(1)
             ->and(Household::query()->whereKey([$other->id, $other2->id])->count())->toBe(2);
+    });
+
+    it('compares the family names of the people, not the household names (S1)', function (): void {
+        // Même famille, foyers nommés autrement : pas mixte.
+        $paul = Household::factory()->create(['name' => 'Famille Gaillard', 'address' => 'Rue 3']);
+        Person::factory()->create(['household_id' => $paul->id, 'last_name' => 'Gaillard']);
+        $lea = Household::factory()->create(['name' => 'Léa', 'address' => 'Rue 3']);
+        Person::factory()->create(['household_id' => $lea->id, 'last_name' => 'gaillard']);
+        // Couple non marié : un nom commun suffit.
+        $couple = Household::factory()->create(['name' => 'Rochat-Martin', 'address' => 'Rue 4']);
+        Person::factory()->create(['household_id' => $couple->id, 'last_name' => 'Rochat']);
+        Person::factory()->create(['household_id' => $couple->id, 'last_name' => 'Martin']);
+        $parent = Household::factory()->create(['name' => 'Famille Martin', 'address' => 'Rue 4']);
+        Person::factory()->create(['household_id' => $parent->id, 'last_name' => 'Martin']);
+        // Nom de famille absent : on ne peut pas conclure, mixte par prudence.
+        $unknown = Household::factory()->create(['name' => 'Famille Blanc', 'address' => 'Rue 5']);
+        Person::factory()->create(['household_id' => $unknown->id, 'last_name' => null]);
+        $blanc = Household::factory()->create(['name' => 'Famille Blanc bis', 'address' => 'Rue 5']);
+        Person::factory()->create(['household_id' => $blanc->id, 'last_name' => 'Blanc']);
+
+        $suggestions = collect(app(SuggestHouseholds::class)());
+
+        expect($suggestions->firstWhere('address', 'Rue 3')->mixedFamilyNames)->toBeFalse()
+            ->and($suggestions->firstWhere('address', 'Rue 4')->mixedFamilyNames)->toBeFalse()
+            ->and($suggestions->firstWhere('address', 'Rue 5')->mixedFamilyNames)->toBeTrue();
     });
 
     it('leaves a group with different family names pending and counts it, but accepts it one by one', function (): void {

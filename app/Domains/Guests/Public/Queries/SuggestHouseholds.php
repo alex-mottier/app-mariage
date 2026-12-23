@@ -23,7 +23,7 @@ final readonly class SuggestHouseholds
     {
         $groups = [];
 
-        foreach (Household::query()->whereNotNull('address')->withCount('people')->orderBy('id')->get() as $household) {
+        foreach (Household::query()->whereNotNull('address')->withCount('people')->with('people:id,household_id,last_name')->orderBy('id')->get() as $household) {
             $key = AddressKey::of($household->address);
 
             if ($key !== null) {
@@ -47,7 +47,7 @@ final readonly class SuggestHouseholds
                 array_map(fn (Household $household): HouseholdSuggestionMemberData => new HouseholdSuggestionMemberData($household->id, $household->name, self::peopleOf($household)), $households),
                 $people,
                 $people <= $max,
-                count(array_unique(array_map(fn (Household $household): string => self::nameKey($household->name), $households))) > 1,
+                self::mixedFamilyNames($households),
             );
         }
 
@@ -66,6 +66,38 @@ final readonly class SuggestHouseholds
         sort($ids);
 
         return implode(',', $ids);
+    }
+
+    /**
+     * S1 : le groupe est « mixte » si aucun nom de famille (`people.last_name`) n'est commun à tous ses foyers. Un foyer
+     * peut porter plusieurs noms (couple non marié) : il suffit d'en partager un. Un foyer sans nom de famille renseigné
+     * ne permet pas de conclure : le groupe est alors mixte (validation ligne par ligne, par prudence).
+     *
+     * @param  non-empty-list<Household>  $households
+     */
+    private static function mixedFamilyNames(array $households): bool
+    {
+        $common = null;
+
+        foreach ($households as $household) {
+            $names = [];
+
+            foreach ($household->people as $person) {
+                $key = self::nameKey((string) $person->last_name);
+
+                if ($key !== '') {
+                    $names[$key] = true;
+                }
+            }
+
+            $common = $common === null ? $names : array_intersect_key($common, $names);
+
+            if ($common === []) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /** Nom de famille comparable : sans casse, accents ni espaces superflus (S1). */
