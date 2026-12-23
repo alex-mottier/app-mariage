@@ -32,6 +32,11 @@ final class PlusOneRefused extends RuntimeException
         return new self('brings_plus_one', 'A person who brings a plus-one cannot be removed from the household while the plus-one stays.');
     }
 
+    public static function staysWithGuest(): self
+    {
+        return new self('stays_with_guest', 'A plus-one stays in the household of the guest who brings it.');
+    }
+
     public function reason(): string
     {
         return $this->reason;

@@ -32,6 +32,7 @@ use App\Domains\Core\Public\Data\EventInput;
 use App\Domains\Core\Public\Data\NewWeddingInput;
 use App\Domains\Core\Public\PersonKind;
 use App\Domains\Core\Public\Queries\ListEvents;
+use App\Domains\Guests\Public\Actions\CreateHousehold;
 use App\Domains\Guests\Public\Actions\CreatePerson;
 use App\Domains\Guests\Public\Actions\InviteGroupToEvent;
 use App\Domains\Guests\Public\Actions\RecordPersonHealth;
@@ -142,6 +143,7 @@ class DatabaseSeeder extends Seeder
         $this->consentTexts();
         $this->allergiesForCamille($demo);
         $this->householdAddresses($demo, $user);
+        $this->sharedAddressHouseholds($demo, $user);
         $this->allergiesFromHouseholdLink($demo);
         $this->coupleWithTwoFactor($demo);
     }
@@ -648,6 +650,24 @@ class DatabaseSeeder extends Seeder
 
                 app(UpdateHousehold::class)($user, $household->id, new HouseholdInput($data->name, $data->email, $data->phone, $members, $seen, $address));
             }
+        });
+    }
+
+    /**
+     * Deux foyers qui partagent une adresse (écrite de deux façons) pour voir la proposition de fusion (57b) ; non fusionnés.
+     * Idempotent : rien n'est créé si le premier existe déjà.
+     */
+    private function sharedAddressHouseholds(Wedding $wedding, User $user): void
+    {
+        app(WeddingContext::class)->run($wedding, function () use ($user): void {
+            if (Household::query()->where('name', 'Famille Gaillard')->exists()) {
+                return;
+            }
+
+            $member = fn (string $first, string $last): HouseholdMemberInput => new HouseholdMemberInput(null, $first, $last, PersonKind::Adult, null, null);
+
+            app(CreateHousehold::class)(new HouseholdInput('Famille Gaillard', null, null, [$member('Paul', 'Gaillard')], address: 'Avenue de la Gare 7, 1800 Vevey'), $user);
+            app(CreateHousehold::class)(new HouseholdInput('Léa Gaillard', null, null, [$member('Léa', 'Gaillard')], address: 'avenue de la gare 7 - 1800 VEVEY'), $user);
         });
     }
 

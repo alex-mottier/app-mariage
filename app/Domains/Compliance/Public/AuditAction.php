@@ -23,10 +23,13 @@ enum AuditAction: string
     case HouseholdDeleted = 'household.deleted';
     case HouseholdDeleteRefused = 'household.delete_refused';
     case HouseholdUpdateRefused = 'household.update_refused';
+    case HouseholdsMerged = 'household.merged';
+    case PersonMoved = 'person.moved';
     case InvitationLinkCreated = 'invitation_link.created';
     case InvitationLinkRegenerated = 'invitation_link.regenerated';
     case InvitationLinkRevoked = 'invitation_link.revoked';
     case InvitationLinkRevealed = 'invitation_link.revealed';
+    case InvitationLinkMoved = 'invitation_link.moved';
     case QrPdfRequested = 'qr_pdf.requested';
     case QrPdfDownloaded = 'qr_pdf.downloaded';
     case EventDeleted = 'event.deleted';
@@ -61,9 +64,15 @@ enum AuditAction: string
             self::GroupMemberRemoved => ['person_id' => 'uuid'],
             self::GroupMemberRefused => ['rule' => self::REFUSAL_RULES],
             self::HouseholdDeleted => ['members' => 'int'],
+            // 57b : le foyer gardé est le sujet, seul le nombre de personnes réunies est noté (jamais un nom ni une adresse).
+            self::HouseholdsMerged => ['members' => 'int'],
+            // 57b : le foyer d'arrivée est le sujet, jamais le nom de la personne ni une adresse.
+            self::PersonMoved => [],
             self::HouseholdDeleteRefused, self::HouseholdUpdateRefused => ['rule' => ['linked_account']],
             // Jamais le jeton ni son empreinte (S2, m47) : le foyer est le sujet, rien d'autre.
             self::InvitationLinkCreated, self::InvitationLinkRegenerated, self::InvitationLinkRevoked, self::InvitationLinkRevealed => [],
+            // 57b : le lien passe du foyer fusionné (meta) au foyer gardé (sujet) ; identifiants seulement, jamais le jeton.
+            self::InvitationLinkMoved => ['from_household_id' => 'uuid'],
             // Le PDF porte les liens de tous les foyers : l'export est le sujet, seul le nombre de foyers est noté, jamais un lien.
             self::QrPdfRequested => ['households' => 'int'],
             self::QrPdfDownloaded => [],
