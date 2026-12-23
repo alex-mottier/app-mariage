@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Database\Seeders;
 
+use App\Auth\KnownDevices;
 use App\Domains\Access\Public\Actions\AddPeopleToGroup;
 use App\Domains\Access\Public\Actions\CopyInvitationLink;
 use App\Domains\Access\Public\Actions\CreateGroup;
@@ -139,6 +140,16 @@ class DatabaseSeeder extends Seeder
         $this->allergiesForCamille($demo);
         $this->allergiesFromHouseholdLink($demo);
         $this->coupleWithTwoFactor($demo);
+        $this->knownDeviceForDemo($user);
+    }
+
+    /**
+     * Un appareil déjà connu pour `test@example.com` (23c1). Le navigateur d'Alex ne porte pas ce jeton de démonstration :
+     * sa première connexion envoie donc l'e-mail de nouvelle connexion (visible dans Mailpit), les suivantes non. Idempotent.
+     */
+    private function knownDeviceForDemo(User $user): void
+    {
+        app(KnownDevices::class)->remember($user, 'demoDeviceToken0000000000000000000000000');
     }
 
     /**

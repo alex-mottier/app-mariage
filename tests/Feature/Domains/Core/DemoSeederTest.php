@@ -28,6 +28,7 @@ use App\Domains\Guests\Public\Data\GuestResponseStatus;
 use App\Domains\Guests\Public\Queries\InvitedEvents;
 use App\Domains\Guests\Public\Queries\ListGuests;
 use App\Domains\Guests\Public\Queries\ShowHouseholdRsvp;
+use App\Models\KnownDevice;
 use App\Models\User;
 use App\Support\Tenancy\WeddingContext;
 use Database\Seeders\DatabaseSeeder;
@@ -306,4 +307,13 @@ it('seeds a couple member with the two-step code enabled, once (23b)', function 
     expect($users)->toHaveCount(1)
         ->and($users->first()->hasEnabledTwoFactorAuthentication())->toBeTrue()
         ->and(decrypt($users->first()->two_factor_recovery_codes))->toContain('demo-recovery-1');
+});
+
+it('seeds one known device for test@example.com, once (23c1)', function (): void {
+    $this->seed(DatabaseSeeder::class);
+    $this->seed(DatabaseSeeder::class);
+
+    $user = User::query()->where('email', 'test@example.com')->sole();
+
+    expect(KnownDevice::query()->where('user_id', $user->id)->count())->toBe(1);
 });
