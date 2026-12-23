@@ -9,8 +9,10 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
 use Inertia\Testing\AssertableInertia as Assert;
 use Laravel\Fortify\Features;
+use PHPUnit\Framework\Attributes\Group;
 use Tests\TestCase;
 
+#[Group('front')]
 class SecurityTest extends TestCase
 {
     use RefreshDatabase;

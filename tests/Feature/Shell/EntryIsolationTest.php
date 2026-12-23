@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+pest()->group('front');
+
 /*
  * Tâche 12 : les entrées invité et admin n'importent ni shadcn complet, ni le code du back-office. Trois contrôles
  * indépendants : (1) le graphe d'imports des sources ; (2) le contenu du build (aucun marqueur de shadcn/Radix dans

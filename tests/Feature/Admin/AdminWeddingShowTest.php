@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+pest()->group('front');
+
 use App\Domains\Access\Internal\AccountInvitation;
 use App\Domains\Access\Public\Actions\AcceptAccessLink;
 use App\Domains\Access\Public\Actions\IssueAccessLink;

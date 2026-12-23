@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+pest()->group('front');
+
 use App\Domains\Compliance\Public\Actions\PublishConsentText;
 use App\Domains\Core\Internal\Wedding;
 use Inertia\Inertia;
