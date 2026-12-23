@@ -24,12 +24,22 @@ use App\Http\Controllers\TeamMemberController;
 use App\Http\Controllers\WeddingHomeController;
 use App\Http\Controllers\WeddingPinController;
 use Illuminate\Support\Facades\Route;
+use Laravel\Fortify\Http\Controllers\NewPasswordController;
+use Laravel\Fortify\Http\Controllers\PasswordResetLinkController;
+use Laravel\Fortify\RoutePath;
 
 /*
  * Back-office : chargé par bootstrap/app.php sous l'hôte `hosts.app` (ADR 003).
  */
 
 Route::inertia('/', 'welcome')->name('home');
+
+// « Mot de passe oublié » et réinitialisation (tâche 23c2, A2, S19) : Fortify ne les limite pas. Mêmes adresse, contrôleur,
+// nom et garde `guest` que ses routes, qu'elles remplacent (chargées après), avec le limiteur `password-reset` en plus.
+Route::middleware(['guest:'.config()->string('fortify.guard'), 'throttle:password-reset'])->group(function (): void {
+    Route::post(RoutePath::for('password.email', '/forgot-password'), [PasswordResetLinkController::class, 'store'])->name('password.email');
+    Route::post(RoutePath::for('password.update', '/reset-password'), [NewPasswordController::class, 'store'])->name('password.update');
+});
 
 // Page « Accepter » d'un lien d'accès (tâche 22c2, S1, S11) : le GET n'use rien (robots d'aperçu), seul le POST consomme. Pas de
 // `auth` : sans session, le POST mémorise l'adresse puis passe par la connexion. `noindex`, `no-referrer`, limites de débit (m319).
