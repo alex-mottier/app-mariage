@@ -124,7 +124,7 @@ final readonly class UpdateHousehold
             throw PlusOneRefused::bringsPlusOne();
         }
 
-        $household->fill(['name' => $input->name, 'email' => $input->email, 'phone' => $input->phone]);
+        $household->fill(['name' => $input->name, 'email' => $input->email, 'phone' => $input->phone, 'address' => $input->address]);
         $household->save();
 
         foreach ($current as $id => $person) {

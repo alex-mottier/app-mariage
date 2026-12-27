@@ -22,6 +22,8 @@ use Illuminate\Validation\Rule;
  */
 final class SaveHouseholdRequest extends FormRequest
 {
+    public const int ADDRESS_MAX = 300;
+
     /** Chiffres, espace, `+`, parenthèses, point, tiret, barre oblique : assez pour « +41 79 123 45 67 », pas pour du texte libre. */
     private const string PHONE_PATTERN = '/^\+?[0-9 ().\/-]{6,32}$/';
 
@@ -41,6 +43,7 @@ final class SaveHouseholdRequest extends FormRequest
             'name' => ['required', 'string', 'max:120'],
             'email' => ['nullable', 'email:rfc', 'max:254'],
             'phone' => ['nullable', 'string', 'regex:'.self::PHONE_PATTERN],
+            'address' => ['nullable', 'string', 'max:'.self::ADDRESS_MAX],
             'members' => ['required', 'array', 'min:1', 'max:'.(is_int($maxMembers) ? $maxMembers : 20)],
             'seen_ids' => [$this->isMethod('PUT') ? 'present' : 'nullable', 'array', 'max:'.(is_int($maxMembers) ? $maxMembers : 20)],
             'seen_ids.*' => ['uuid'],
@@ -68,6 +71,7 @@ final class SaveHouseholdRequest extends FormRequest
             'name' => 'nom du foyer',
             'email' => 'adresse e-mail',
             'phone' => 'téléphone',
+            'address' => 'adresse',
             'members' => 'membres',
             'members.*.id' => 'membre',
             'members.*.first_name' => 'prénom',
@@ -85,7 +89,7 @@ final class SaveHouseholdRequest extends FormRequest
 
     public function toInput(): HouseholdInput
     {
-        /** @var array{name: string, email?: string|null, phone?: string|null, seen_ids?: list<string>|null, members: array<int, array{id?: string|null, first_name: string, last_name?: string|null, kind: string, email?: string|null, phone?: string|null, group_ids?: list<string>|null, new_groups?: list<string>|null, plus_one_allowed?: bool|int|string}>} $data */
+        /** @var array{name: string, email?: string|null, phone?: string|null, address?: string|null, seen_ids?: list<string>|null, members: array<int, array{id?: string|null, first_name: string, last_name?: string|null, kind: string, email?: string|null, phone?: string|null, group_ids?: list<string>|null, new_groups?: list<string>|null, plus_one_allowed?: bool|int|string}>} $data */
         $data = $this->validated();
 
         return new HouseholdInput(
@@ -104,6 +108,7 @@ final class SaveHouseholdRequest extends FormRequest
                 isset($member['plus_one_allowed']) ? filter_var($member['plus_one_allowed'], FILTER_VALIDATE_BOOLEAN) : null,
             ), array_values($data['members'])),
             $data['seen_ids'] ?? null,
+            $data['address'] ?? null,
         );
     }
 }

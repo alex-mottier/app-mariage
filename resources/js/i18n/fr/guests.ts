@@ -86,6 +86,7 @@ export const guests = {
     'guests.field.name': 'Nom du foyer',
     'guests.field.email': 'Adresse e-mail',
     'guests.field.phone': 'Téléphone',
+    'guests.field.address': 'Adresse postale',
     'guests.field.firstName': 'Prénom',
     'guests.field.lastName': 'Nom',
     'guests.field.kind': 'Type',
