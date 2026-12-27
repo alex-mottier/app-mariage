@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+pest()->group('front');
+
 /*
  * i18n FR (tâche 12) : aucune chaîne d'interface en dur dans les composants. Le texte entre balises est contrôlé par
  * la règle `react/jsx-no-literals` (vite.config.ts, `pnpm check`) ; ce test couvre ce que la règle ne voit pas : les

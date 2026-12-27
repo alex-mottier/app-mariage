@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+pest()->group('front');
+
 use App\Domains\Compliance\Internal\PlatformAuditEvent;
 use App\Domains\Compliance\Public\PlatformAuditAction;
 use App\Http\Middleware\EnsurePlatformAdmin;

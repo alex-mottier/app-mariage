@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+pest()->group('front');
+
 use App\Domains\Core\Internal\Wedding;
 use Tests\Support\Blocks\DemoSite;
 use Tests\Support\Ssr\GuestSsrServer;

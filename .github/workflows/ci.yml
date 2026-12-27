@@ -38,6 +38,8 @@ jobs:
       tests: ${{ steps.zones.outputs.tests }}
       bundle: ${{ steps.zones.outputs.bundle }}
       image: ${{ steps.zones.outputs.image }}
+      tests_front: ${{ steps.zones.outputs.tests_front }}
+      browser: ${{ steps.zones.outputs.browser }}
     steps:
       - name: Checkout (merge commit and its first parent)
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -163,16 +165,45 @@ jobs:
         if: failure()
         run: docker compose --env-file .env.docker logs --tail=80 postgres s3
 
+  # Tests PHP qui lisent le front (tâche 6d) : groupe Pest `front` (resources/js, resources/css, composants Inertia, public/build ;
+  # tests/Arch/FrontGroupTest.php impose que tout test qui les lit y soit). SQLite en mémoire (phpunit.xml), ni Postgres ni S3.
+  # Tourne quand le front change sans la suite serveur : si `tests` tourne, il couvre déjà le groupe. Deux tests qui exigent
+  # Postgres (verrou consultatif des invitations) y sautent ; `tests` les exécute.
+  tests-front:
+    name: tests-front
+    needs: changes
+    # Si `changes` échoue, `tests` tourne et couvre le groupe.
+    if: ${{ !cancelled() && needs.changes.result == 'success' && needs.changes.outputs.tests_front == 'true' && needs.changes.outputs.tests != 'true' }}
+    runs-on: ubuntu-26.04
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+        with:
+          build: 'true'
+      - name: Pest group front (SQLite in memory)
+        run: php artisan test --compact --group=front
+
   # Tests en vrai navigateur (tâche 24c, pest-plugin-browser + Chromium sans tête). Base SQLite en mémoire (phpunit.xml), aucun service :
   # le serveur HTTP du test tourne dans le processus Pest. Pas un check requis des rulesets.
-  # Seulement à la release (décision d'Alex, 2026-12-09) : PR vers `main`, push sur `main`, cron et lancement manuel. Jamais sur une PR vers
-  # `develop` ni sur un push sur `develop` ; en dev, `composer test:browser` en local.
+  # Sur une PR vers `develop` quand le front, les vues ou les tests navigateur changent (sortie `browser`, tâche 6d, qui revient sur
+  # la décision du 2026-12-09) ; toujours à la release : PR vers `main`, push sur `main`, cron et lancement manuel. Jamais sur un push
+  # sur `develop`. Une PR backend seule ne les lance pas (filet : la release). Sauté par `if:`, jamais par un filtre `paths`.
   browser:
     name: browser
     needs: changes
-    if: ${{ !cancelled() && (github.base_ref == 'main' || github.ref == 'refs/heads/main' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') }}
+    if: ${{ !cancelled() && (github.base_ref == 'main' || github.ref == 'refs/heads/main' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || (github.base_ref == 'develop' && (needs.changes.result != 'success' || needs.changes.outputs.browser == 'true'))) }}
     runs-on: ubuntu-26.04
     timeout-minutes: 15
+    # Mêmes hôtes que phpunit.xml : Wayfinder les fige dans le build (sinon `localhost`, les routes des tests répondent 404).
+    # Posés sur ce job seul : le build de bundle-budget et des autres jobs reste sans hôtes.
+    env:
+      APP_HOST: app.mariage.localhost
+      ADMIN_HOST: admin.mariage.localhost
+      GUEST_DOMAIN: invites.localhost
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

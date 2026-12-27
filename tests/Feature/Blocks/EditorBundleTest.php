@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+pest()->group('front');
+
 /*
  * Tâche 17 (ADR 005, S18, conformité C) : ce que le build embarque. Puck (éditeur) et Zod (définitions) vivent dans le
  * back-office, chargés à la demande ; l'entrée invité n'en contient aucune trace ; aucun fichier compilé ne désigne un CDN

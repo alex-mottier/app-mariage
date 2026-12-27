@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+pest()->group('front');
+
 use App\Domains\Access\Internal\Group;
 use App\Domains\Access\Internal\Membership;
 use App\Domains\Core\Internal\Household;

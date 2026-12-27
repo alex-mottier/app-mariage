@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+pest()->group('front');
+
 use App\Support\Blocks\BlockSchema;
 use App\Support\Blocks\BlockValidator;
 use App\Support\Blocks\InvalidSiteDocument;
