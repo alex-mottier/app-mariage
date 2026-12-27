@@ -1,0 +1,38 @@
+# Limite de taille du corps des requêtes (tâche 69, m464), AVANT PHP : sans elle, un anonyme peut envoyer plusieurs
+# dizaines de Mo à n'importe quelle URL, que Laravel décode avant toute vérification de connexion (~15 Mo suffisent à
+# atteindre memory_limit = 256M). Au-delà : 413 immédiat, sans lire le corps. Importé par docker/caddy/Caddyfile
+# et par le Caddyfile du test (tests/Feature/Tenancy/RequestBodyLimitTest.php), qui vérifient donc ce fichier-ci.
+#
+# Valeurs (le plus gros corps légitime, mesuré dans le code) :
+#  - par défaut 2 MiB : brouillon de site = JSON borné à 500 000 octets (SaveSiteDraft::MAX_BYTES), qui voyage dans
+#    un autre JSON (guillemets et antislashs doublés, au pire ~1,1 Mo) ; les autres formulaires font quelques Ko.
+#    Aucun envoi de photo ne passe par PHP aujourd'hui (aucun UploadedFile hors import) ; l'upload de 40a ira vers S3
+#    ou aura sa propre exception ici.
+#  - import d'invités : 8 MiB, mais SEULEMENT pour un multipart (le front poste avec forceFormData, fichier comme texte
+#    collé) ; fichier ou texte de 2 MiB (guests.import.max_bytes) plus l'enveloppe multipart et le reste du formulaire.
+#    Un corps JSON, même sur cette route, reste à 2 MiB : TrimStrings (middleware global, avant l'authentification)
+#    le décode, ~511 Mo de pic à 8 MiB contre memory_limit = 256M. Laravel isJson() cherche "/json" ou "+json" n'importe
+#    où dans Content-Type : on exige multipart/form-data ET aucune occurrence de "json" (sinon `boundary=/json` passe).
+#    Seule route concernée : POST /w/{mariage}/guests/import.
+# Si guests.import.max_bytes ou SaveSiteDraft::MAX_BYTES change, revoir ces valeurs.
+
+# Les deux matchers sont complémentaires : @other_bodies = tout ce qui n'est pas @guest_import (mêmes conditions).
+@guest_import {
+	method POST
+	path_regexp ^/w/[^/]+/guests/import/?$
+	header_regexp Content-Type (?i)^multipart/form-data
+	not header_regexp Content-Type (?i)json
+}
+@other_bodies not {
+	method POST
+	path_regexp ^/w/[^/]+/guests/import/?$
+	header_regexp Content-Type (?i)^multipart/form-data
+	not header_regexp Content-Type (?i)json
+}
+
+request_body @guest_import {
+	max_size 8MiB
+}
+request_body @other_bodies {
+	max_size 2MiB
+}

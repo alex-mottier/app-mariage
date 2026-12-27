@@ -46,6 +46,10 @@
 
 	route {
 		root * "{$APP_PUBLIC_PATH}"
+
+		# Corps de requête borné avant PHP (m464, tâche 69) : 413 au-delà ; valeurs et raisons dans le fichier.
+		import request-body-limit.caddy
+
 		encode @compressible zstd br gzip
 
 		{$CADDY_SERVER_EXTRA_DIRECTIVES}
