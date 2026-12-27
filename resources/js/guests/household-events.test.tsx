@@ -34,6 +34,7 @@ const household: App.Domains.Guests.Public.Data.HouseholdData = {
     name: 'Famille Martin',
     email: null,
     phone: null,
+    address: null,
     members: [
         {
             plusOneAllowed: false,
