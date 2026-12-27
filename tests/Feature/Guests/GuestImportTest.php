@@ -80,11 +80,15 @@ describe('column guessing', function (): void {
     it('recognises French and English headers, without accents, case or punctuation', function (array $headers, array $expected): void {
         expect(app(ColumnGuesser::class)($headers)->toColumns())->toBe($expected);
     })->with([
-        'french' => [IMPORT_HEADER, ['first_name' => 0, 'last_name' => 1, 'household' => 2, 'kind' => 3, 'email' => 4, 'phone' => 5]],
-        'shuffled and shouted' => [['E-MAIL', 'TÉL.', 'PRENOM', 'NOM DE FAMILLE'], ['first_name' => 2, 'last_name' => 3, 'household' => null, 'kind' => null, 'email' => 0, 'phone' => 1]],
-        'english' => [['First name', 'Last name', 'Household', 'Email', 'Phone'], ['first_name' => 0, 'last_name' => 1, 'household' => 2, 'kind' => null, 'email' => 3, 'phone' => 4]],
-        'long headers' => [['Nom du foyer', 'Prénom de l’invité', 'Courriel', 'Numéro de téléphone mobile'], ['first_name' => 1, 'last_name' => null, 'household' => 0, 'kind' => null, 'email' => 2, 'phone' => 3]],
-        'nothing known' => [['A', 'B'], ['first_name' => null, 'last_name' => null, 'household' => null, 'kind' => null, 'email' => null, 'phone' => null]],
+        'french' => [IMPORT_HEADER, ['first_name' => 0, 'last_name' => 1, 'household' => 2, 'kind' => 3, 'email' => 4, 'phone' => 5, 'address' => null]],
+        'shuffled and shouted' => [['E-MAIL', 'TÉL.', 'PRENOM', 'NOM DE FAMILLE'], ['first_name' => 2, 'last_name' => 3, 'household' => null, 'kind' => null, 'email' => 0, 'phone' => 1, 'address' => null]],
+        'english' => [['First name', 'Last name', 'Household', 'Email', 'Phone'], ['first_name' => 0, 'last_name' => 1, 'household' => 2, 'kind' => null, 'email' => 3, 'phone' => 4, 'address' => null]],
+        'long headers' => [['Nom du foyer', 'Prénom de l’invité', 'Courriel', 'Numéro de téléphone mobile'], ['first_name' => 1, 'last_name' => null, 'household' => 0, 'kind' => null, 'email' => 2, 'phone' => 3, 'address' => null]],
+        'postal address' => [['Prénom', 'Adresse', 'E-mail'], ['first_name' => 0, 'last_name' => null, 'household' => null, 'kind' => null, 'email' => 2, 'phone' => null, 'address' => 1]],
+        'postal address, other names' => [['First name', 'Rue', 'Address'], ['first_name' => 0, 'last_name' => null, 'household' => null, 'kind' => null, 'email' => null, 'phone' => null, 'address' => 1]],
+        'e-mail address is not a postal address' => [['Prénom', 'Adresse e-mail', 'Adresse postale'], ['first_name' => 0, 'last_name' => null, 'household' => null, 'kind' => null, 'email' => 1, 'phone' => null, 'address' => 2]],
+        'second e-mail address column stays unmapped' => [['Prénom', 'Courriel', 'Adresse électronique'], ['first_name' => 0, 'last_name' => null, 'household' => null, 'kind' => null, 'email' => 1, 'phone' => null, 'address' => null]],
+        'nothing known' => [['A', 'B'], ['first_name' => null, 'last_name' => null, 'household' => null, 'kind' => null, 'email' => null, 'phone' => null, 'address' => null]],
     ]);
 
     it('never gives a column to two fields', function (): void {
@@ -95,6 +99,28 @@ describe('column guessing', function (): void {
 });
 
 describe('row parsing', function (): void {
+    it('reads the household address from the first row that has one, and refuses an over-long or formula address', function (): void {
+        $mapping = new ColumnMapping(0, 1, 2, null, null, null, 3);
+        [$households, $problems] = (function () use ($mapping): array {
+            $parsed = app(ImportRowParser::class)([
+                ['Prénom', 'Nom', 'Foyer', 'Adresse'],
+                ['Marie', 'Martin', 'Famille Martin', ''],
+                ['Paul', 'Martin', 'Famille Martin', 'Rue du Lac 4, 1800 Vevey'],
+                ['Zoé', 'Martin', 'Famille Martin', 'Autre rue 9'],
+                ['Anh', 'Nguyen', 'Famille Nguyen', ''],
+                ['Mai', 'Nguyen', 'Famille Long', str_repeat('a', 301)],
+                ['Léo', 'Nguyen', 'Famille Formule', '=HYPERLINK("x")'],
+            ], $mapping, true, 20);
+
+            return [$parsed->households, $parsed->problems];
+        })();
+
+        expect($households)->toHaveCount(2)
+            ->and($households[0]->address)->toBe('Rue du Lac 4, 1800 Vevey')
+            ->and($households[1]->address)->toBeNull()
+            ->and($problems)->toBe([['row' => 6, 'reason' => 'too_long'], ['row' => 7, 'reason' => 'unsafe_cell']]);
+    });
+
     function parseRows(array $rows, ?ColumnMapping $mapping = null, bool $header = true, int $maxMembers = 20): array
     {
         $parsed = app(ImportRowParser::class)($rows, $mapping ?? standardMapping(), $header, $maxMembers);
@@ -197,7 +223,7 @@ describe('actions (isolation A/B, S5)', function (): void {
             ->and($page->current?->preview)->toHaveCount(5)
             ->and($page->current?->preview[0][0])->toBe('Invité1')
             ->and($page->current?->rowCount)->toBe(9)
-            ->and($page->current?->mapping->toColumns())->toBe(['first_name' => 0, 'last_name' => 1, 'household' => 2, 'kind' => 3, 'email' => 4, 'phone' => 5])
+            ->and($page->current?->mapping->toColumns())->toBe(['first_name' => 0, 'last_name' => 1, 'household' => 2, 'kind' => 3, 'email' => 4, 'phone' => 5, 'address' => null])
             ->and($page->maxBytes)->toBe(2_097_152)
             ->and(json_encode($page))->not->toContain('payload');
     });
@@ -503,7 +529,7 @@ describe('routes', function (): void {
 
         $response->assertRedirect(importUrl('alpha', '', '?import='.$import->id));
 
-        $this->actingAs($this->user)->post(importUrl('alpha', '/'.$import->id), ['has_header' => true, 'mapping' => ['first_name' => 0, 'last_name' => 1, 'household' => 2, 'kind' => 3, 'email' => 4, 'phone' => 5]])
+        $this->actingAs($this->user)->post(importUrl('alpha', '/'.$import->id), ['has_header' => true, 'mapping' => ['first_name' => 0, 'last_name' => 1, 'household' => 2, 'kind' => 3, 'email' => 4, 'phone' => 5, 'address' => null]])
             ->assertRedirect(importUrl('alpha', '', '?import='.$import->id));
 
         $this->ab->actAsA();
@@ -648,5 +674,31 @@ describe('routes', function (): void {
         $this->actingAs($this->user)->post(importUrl('alpha'), ['text' => "=cmd();x\n=cmd();y\n"])->assertSessionHasErrors('text');
 
         expect(session()->getOldInput())->not->toHaveKey('text')->not->toHaveKey('file');
+    });
+});
+
+describe('household address import (57a)', function (): void {
+    it('imports the address into the household and keeps it inside the wedding (S5)', function (): void {
+        $ab = TenantAB::fresh();
+        $ab->actAsA();
+        $ab->seed(fn (string $label) => Household::query()->create(['name' => 'Foyer '.$label, 'address' => 'Adresse '.$label]));
+
+        $import = runImport(csvOf([['Prénom', 'Foyer', 'Adresse'], ['Marie', 'Famille Martin', 'Rue du Lac 4, 1800 Vevey'], ['Paul', 'Famille Martin', '']]), new ColumnMapping(0, null, 1, null, null, null, 2));
+
+        expect($import->status)->toBe(GuestImportStatus::Done)
+            ->and(Household::query()->where('name', 'Famille Martin')->firstOrFail()->address)->toBe('Rue du Lac 4, 1800 Vevey')
+            ->and(Household::query()->pluck('address')->sort()->values()->all())->toBe(['Adresse A', 'Rue du Lac 4, 1800 Vevey']);
+
+        $ab->attackFromA(fn (TenantAB $ab) => Household::query()->get(['id', 'name', 'address']));
+    });
+
+    it('guesses the address column when staging a file', function (): void {
+        TenantAB::fresh()->actAsA();
+        $user = Membership::factory()->create()->user;
+        $id = app(StageGuestImport::class)($user, csvOf([['Prénom', 'Adresse', 'Adresse e-mail'], ['Marie', 'Rue 1', 'm@example.test']]));
+
+        $mapping = app(ShowGuestImportPage::class)($id)->current?->mapping;
+
+        expect($mapping?->address)->toBe(1)->and($mapping?->email)->toBe(2);
     });
 });

@@ -45,6 +45,7 @@ const staged: Import = {
         kind: null,
         email: null,
         phone: null,
+        address: null,
     },
     householdsCreated: 0,
     peopleCreated: 0,
@@ -120,7 +121,7 @@ describe('mapping step', () => {
         expect(document.body.textContent).toContain('Famille Martin');
         expect(
             document.querySelectorAll('button[role="combobox"]'),
-        ).toHaveLength(6);
+        ).toHaveLength(7);
     });
 
     it('sends the mapping to the server, with the header choice', () => {
@@ -143,6 +144,7 @@ describe('mapping step', () => {
                     kind: null,
                     email: null,
                     phone: null,
+                    address: null,
                 },
             },
             expect.any(Object),

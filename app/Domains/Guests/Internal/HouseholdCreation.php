@@ -49,7 +49,7 @@ final readonly class HouseholdCreation
             }
 
             $household = new Household;
-            $household->fill(['name' => $input->name, 'email' => $input->email, 'phone' => $input->phone]);
+            $household->fill(['name' => $input->name, 'email' => $input->email, 'phone' => $input->phone, 'address' => $input->address]);
             $household->save();
 
             $groupIds = [];

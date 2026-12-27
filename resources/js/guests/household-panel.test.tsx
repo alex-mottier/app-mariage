@@ -4,7 +4,14 @@ import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
 import { HouseholdPanel, HouseholdPanelFooter } from './household-panel';
 import { t } from './t';
 import { householdPanelTitle } from './household-title';
-import { click, lea, mount, setPage, unmount } from '@/shell/test-support';
+import {
+    click,
+    lea,
+    mount,
+    setPage,
+    type,
+    unmount,
+} from '@/shell/test-support';
 
 const router = vi.hoisted(() => ({
     post: vi.fn(),
@@ -32,6 +39,7 @@ const martin: App.Domains.Guests.Public.Data.HouseholdData = {
     name: 'Famille Martin',
     email: 'martin@example.test',
     phone: null,
+    address: 'Rue du Lac 4, 1800 Vevey',
     members: [
         {
             plusOneAllowed: false,
@@ -133,6 +141,22 @@ describe('HouseholdPanel', () => {
         expect(url).toBe(`/w/lea-marc/guests/households/${martin.id}`);
         expect(body.members[0].id).toBe(martin.members[0].id);
         expect(body.phone).toBeNull();
+        expect(body.address).toBe('Rue du Lac 4, 1800 Vevey');
+    });
+
+    it('edits the postal address and clears it with an empty field', () => {
+        open(martin);
+        mount(<HouseholdPanel id={martin.id} />);
+
+        const input =
+            document.querySelector<HTMLInputElement>('#household-address')!;
+
+        expect(input.value).toBe('Rue du Lac 4, 1800 Vevey');
+
+        type(input, '  ');
+        submit();
+
+        expect(router.put.mock.calls[0][1].address).toBeNull();
     });
 
     it('creates a new household with POST from a blank form', () => {
