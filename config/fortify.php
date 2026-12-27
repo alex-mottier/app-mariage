@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Illuminate\Session\Middleware\AuthenticateSession;
 use Laravel\Fortify\Features;
 
 return [
@@ -103,7 +104,9 @@ return [
     |
     */
 
-    'middleware' => ['web'],
+    // 23c4 (S19) : comme le groupe du back-office (bootstrap/app.php), un mot de passe changé ou réinitialisé
+    // ferme les autres sessions, y compris sur les routes de Fortify.
+    'middleware' => ['web', AuthenticateSession::class],
 
     /*
     |--------------------------------------------------------------------------

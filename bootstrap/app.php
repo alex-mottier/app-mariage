@@ -24,6 +24,7 @@ use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\Middleware\AddLinkHeadersForPreloadedAssets;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Middleware\SubstituteBindings;
+use Illuminate\Session\Middleware\AuthenticateSession;
 use Illuminate\Session\Middleware\StartSession;
 use Illuminate\Support\Facades\Route;
 use Inertia\Middleware\EncryptHistory;
@@ -36,7 +37,10 @@ return Application::configure(basePath: dirname(__DIR__))
             // Trois groupes de routes, un par hôte (ADR 003). Un groupe dont l'hôte n'est pas configuré n'existe pas.
             // Back-office : jamais mis en cache (S8). Historique Inertia chiffré sur tout l'hôte (m220), donc sur tout `w/{wedding}` :
             // l'écran des réponses porte des allergies ; vidé à la déconnexion (`LogoutResponse`).
-            Route::middleware(['web', NoStoreResponses::class, EncryptHistory::class])
+            // `AuthenticateSession` (23c4, S19) : un mot de passe changé ou réinitialisé ferme les autres sessions du garde `web`.
+            // Seulement ici et sur les routes de Fortify (`config/fortify.php`) : la console a sa propre empreinte (AdminTotp)
+            // et le site du mariage son garde `guest`.
+            Route::middleware(['web', AuthenticateSession::class, NoStoreResponses::class, EncryptHistory::class])
                 ->domain(config()->string('hosts.app'))
                 ->group(base_path('routes/web.php'));
 

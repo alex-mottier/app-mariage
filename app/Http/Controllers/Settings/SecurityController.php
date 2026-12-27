@@ -8,6 +8,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Settings\PasswordUpdateRequest;
 use App\Http\Requests\Settings\TwoFactorAuthenticationRequest;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Validation\Rules\Password;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -59,9 +60,14 @@ class SecurityController extends Controller
      */
     public function update(PasswordUpdateRequest $request): RedirectResponse
     {
-        ($request->user() ?? abort(401))->update([
+        $user = $request->user() ?? abort(401);
+        $user->update([
             'password' => $request->password,
         ]);
+
+        // 23c4 (S19) : `AuthenticateSession` ferme toute session dont l'empreinte ne correspond plus au mot de passe.
+        // On remet à jour celle de la session courante : celui qui change son mot de passe reste connecté, les autres non.
+        $request->session()->put('password_hash_web', Auth::guard('web')->hashPasswordForCookie($user->getAuthPassword()));
 
         Inertia::flash('toast', ['type' => 'success', 'message' => __('Password updated.')]);
 
