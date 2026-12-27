@@ -5,10 +5,12 @@
  * produit jamais un champ silencieusement faux.
  */
 import type { Field } from '@puckeditor/core';
+import { createElement } from 'react';
 import type { z } from 'zod';
 import { t } from '@/i18n';
 import type { FieldMeta } from '../define-block.ts';
 import { app } from '@/i18n/fr/app';
+import { visibleLength } from '../decode-entities.ts';
 
 const dictionary: Readonly<Record<string, string>> = app;
 
@@ -26,6 +28,54 @@ function metaOf(schema: z.ZodType): Partial<FieldMeta> {
         : own;
 }
 
+/**
+ * Zone de texte d'un texte riche avec son compteur « n / max ». Le dépassement est dit en toutes lettres (« n caractères
+ * en trop »), pas seulement par la couleur ; la région `aria-live` existe dès le rendu pour que le changement soit annoncé.
+ */
+function richTextField(label: string, max: number): Field {
+    return {
+        type: 'custom',
+        label,
+        render: ({ value, onChange, name, id, readOnly }) => {
+            const text = typeof value === 'string' ? value : '';
+            const used = visibleLength(text);
+            const over = used - max;
+            const countId = `${id ?? name}-count`;
+
+            return createElement(
+                'div',
+                { className: 'flex flex-col gap-1' },
+                createElement('textarea', {
+                    id: id ?? name,
+                    name,
+                    value: text,
+                    readOnly,
+                    rows: 6,
+                    className:
+                        'border-input placeholder:text-muted-foreground w-full min-w-0 rounded-md border bg-transparent px-3 py-2 text-base outline-none md:text-sm focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/25 aria-invalid:border-destructive',
+                    'aria-invalid': over > 0,
+                    'aria-describedby': countId,
+                    onChange: (event: { currentTarget: { value: string } }) =>
+                        onChange(event.currentTarget.value),
+                }),
+                createElement(
+                    'p',
+                    {
+                        id: countId,
+                        'aria-live': 'polite',
+                        className:
+                            over > 0
+                                ? 'text-[13px] text-destructive-foreground'
+                                : 'text-[13px] text-muted-foreground',
+                    },
+                    t('blocks.richtext.count', { used, max }),
+                    over > 0 ? ` ${t('blocks.richtext.over', { over })}` : null,
+                ),
+            );
+        },
+    };
+}
+
 export function fieldFromSchema(name: string, schema: z.ZodType): Field {
     const meta = metaOf(schema);
     const label = labelFor(meta['x-label'] ?? name);
@@ -40,7 +90,14 @@ export function fieldFromSchema(name: string, schema: z.ZodType): Field {
 
             return { ...inner, label };
         }
-        case 'string':
+        case 'string': {
+            const { maxLength } = schema as z.ZodString;
+
+            // Texte riche borné : zone de texte avec compteur sur la longueur visible, comme le serveur (m398).
+            if (meta['x-widget'] === 'richtext' && maxLength !== null) {
+                return richTextField(label, maxLength);
+            }
+
             return {
                 type:
                     meta['x-widget'] === 'textarea' ||
@@ -49,6 +106,7 @@ export function fieldFromSchema(name: string, schema: z.ZodType): Field {
                         : 'text',
                 label,
             };
+        }
         case 'number': {
             const { minValue, maxValue } = schema as z.ZodNumber;
 

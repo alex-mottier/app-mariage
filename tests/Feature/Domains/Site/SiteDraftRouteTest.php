@@ -158,3 +158,17 @@ it('is limited by the write throttle and requires site.edit on the route', funct
 
     expect($route->gatherMiddleware())->toContain('can:site.edit')->toContain('throttle:guests-write');
 });
+
+it('names the field that is too long in a French message and accepts escaped characters up to the visible ceiling', function (): void {
+    $this->actingAs($this->user);
+    $texte = fn (string $body): array => ['type' => 'texte', 'props' => ['id' => 'texte-1', 'enabled' => true, 'audience' => ['kind' => 'public', 'groups' => []], 'reveal' => 'none', 'body' => $body, 'align' => 'left']];
+
+    putDraft($this, sitePageUrl('alpha'), siteDocument([$texte(str_repeat('&', 4500))]))->assertNoContent();
+
+    $response = putDraft($this, sitePageUrl('alpha'), siteDocument([$texte(str_repeat('a', 5001))]))
+        ->assertUnprocessable()
+        ->assertJsonValidationErrors(['document', 'document_fields']);
+
+    expect($response->json('errors.document_fields.0'))->toContain('/fr/content/0/props/column1/0/props/body')->toContain('longueur maximale')
+        ->and($response->getContent())->not->toContain('aaaa');
+});

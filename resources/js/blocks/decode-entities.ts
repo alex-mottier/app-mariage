@@ -32,3 +32,12 @@ export function decodeEntities(text: string): string {
         },
     );
 }
+
+/**
+ * Longueur d'un texte riche telle que les mariés la voient, en points de code. Même règle que `RichTextLength` côté
+ * serveur (m398), mêmes cas dans `tests/Fixtures/blocks/rich-text-length.json` : une balise est `<` suivi d'une lettre
+ * (ou de `/` et d'une lettre) jusqu'au premier `>` ; tout autre `<` ou `>` est du texte ; `&amp;` compte 1, `&nbsp;` 6.
+ */
+export function visibleLength(text: string): number {
+    return [...decodeEntities(text.replace(/<\/?[A-Za-z][^>]*>/g, ''))].length;
+}

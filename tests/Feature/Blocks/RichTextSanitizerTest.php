@@ -107,3 +107,18 @@ it('rejects a null byte in a text or a key with a 422-style error, not a databas
 it('accepts the literal text backslash-u0000 (an escaped backslash is not a null byte)', function (): void {
     expect(savedRichFields(richDocumentJson('voir \\u0000'))['texte'])->toBe('voir \\u0000');
 });
+
+it('counts the visible length of rich text: escaped characters pass under the ceiling, a longer text is refused (m398)', function (): void {
+    expect(savedRichFields(richDocumentJson(str_repeat('&', 4500).str_repeat('<3', 100)))['texte'])->toContain('&amp;');
+
+    $refused = fn (string $body) => fn () => savedRichFields(richDocumentJson($body));
+
+    expect($refused(str_repeat('&', 5001)))->toThrow(InvalidSiteDocument::class)
+        ->and($refused(str_repeat('a', 5001)))->toThrow(InvalidSiteDocument::class);
+
+    try {
+        savedRichFields(richDocumentJson(str_repeat('a', 5001)));
+    } catch (InvalidSiteDocument $e) {
+        expect($e->tooLongFields)->toBe(['/fr/content/0/props/column1/0/props/body']);
+    }
+});
