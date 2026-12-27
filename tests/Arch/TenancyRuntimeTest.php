@@ -96,7 +96,7 @@ it('makes every queued class of a domain a wedding job, and allows no queued lis
 
 /**
  * Seuls ces fichiers de `app/` touchent au cache ou au stockage directement : les helpers de mariage, et le limiteur de
- * débit de connexion et le défi TOTP de la console (clés par utilisateur et par IP, pas par mariage) et celui des écritures du module Invités (clé
+ * débit de connexion (et de réinitialisation du mot de passe) et le défi TOTP de la console (clés par utilisateur et par IP, pas par mariage) et celui des écritures du module Invités (clé
  * compte + slug, compteur de requêtes sans donnée de mariage, tâche 26). Tout le reste de `app/` (domaines, traits et
  * classes de `Support` qu'un domaine emploierait) passe par `WeddingCache` / `WeddingFiles`.
  */
@@ -105,6 +105,7 @@ const DIRECT_ACCESS_ALLOWLIST = [
     'app/Support/Tenancy/WeddingFiles.php',
     'app/Providers/AccessLinkRateLimitServiceProvider.php',
     'app/Providers/AdminLoginRateLimitServiceProvider.php',
+    'app/Providers/PasswordResetRateLimitServiceProvider.php',
     'app/Http/Controllers/Admin/AdminTotpController.php',
     'app/Providers/FortifyServiceProvider.php',
     'app/Providers/GuestSiteRateLimitServiceProvider.php',
