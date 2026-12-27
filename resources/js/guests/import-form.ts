@@ -15,7 +15,8 @@ export const FIELDS: ReadonlyArray<{
         | 'guests.import.map.household'
         | 'guests.field.kind'
         | 'guests.field.email'
-        | 'guests.field.phone';
+        | 'guests.field.phone'
+        | 'guests.field.address';
     required: boolean;
 }> = [
     { key: 'firstName', label: 'guests.field.firstName', required: true },
@@ -24,6 +25,7 @@ export const FIELDS: ReadonlyArray<{
     { key: 'kind', label: 'guests.field.kind', required: false },
     { key: 'email', label: 'guests.field.email', required: false },
     { key: 'phone', label: 'guests.field.phone', required: false },
+    { key: 'address', label: 'guests.field.address', required: false },
 ];
 
 /** Lettre de colonne d'un tableur : 0 → A, 25 → Z, 26 → AA. */
@@ -73,6 +75,7 @@ export function mappingPayload(mapping: ColumnMapping) {
         kind: mapping.kind,
         email: mapping.email,
         phone: mapping.phone,
+        address: mapping.address,
     };
 }
 

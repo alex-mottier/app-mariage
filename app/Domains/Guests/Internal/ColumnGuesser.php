@@ -26,6 +26,7 @@ final readonly class ColumnGuesser
         'kind' => ['type', 'age', 'categorie', 'kind', 'adulteenfant', 'adultchild', 'statut'],
         'email' => ['email', 'mail', 'courriel', 'emailaddress', 'adresseemail', 'adressemail', 'adresseelectronique'],
         'phone' => ['telephone', 'tel', 'mobile', 'portable', 'phone', 'gsm', 'numerodetelephone', 'numero'],
+        'address' => ['adresse', 'adressepostale', 'adressedufoyer', 'rue', 'address', 'postaladdress', 'streetaddress', 'street', 'homeaddress'],
     ];
 
     /**
@@ -39,7 +40,11 @@ final readonly class ColumnGuesser
         'email' => ['mail', 'courriel'],
         'phone' => ['telephone', 'mobile', 'portable', 'phone'],
         'last_name' => ['lastname', 'surname'],
+        'address' => ['adresse', 'address', 'street'],
     ];
+
+    /** Un en-tête qui parle de courrier électronique n'est jamais une adresse postale (« Adresse e-mail 2 »). */
+    private const array NOT_POSTAL = ['mail', 'courriel', 'electronique'];
 
     /**
      * @param  list<string>  $headers
@@ -66,7 +71,7 @@ final readonly class ColumnGuesser
             }
 
             foreach ($normalized as $index => $header) {
-                if (! isset($taken[$index]) && $this->containsAny($header, $fragments)) {
+                if (! isset($taken[$index]) && $this->containsAny($header, $fragments) && ! ($field === 'address' && $this->containsAny($header, self::NOT_POSTAL))) {
                     $chosen[$field] = $index;
                     $taken[$index] = true;
                     break;

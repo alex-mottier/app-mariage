@@ -21,6 +21,7 @@ const mapping = (change: Partial<ColumnMapping> = {}): ColumnMapping => ({
     kind: null,
     email: 2,
     phone: null,
+    address: null,
     ...change,
 });
 
@@ -70,6 +71,7 @@ describe('mapping', () => {
             kind: null,
             email: 2,
             phone: null,
+            address: null,
         });
     });
 

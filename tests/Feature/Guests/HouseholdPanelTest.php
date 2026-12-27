@@ -290,7 +290,7 @@ describe('routes', function (): void {
 
         expect($props['household']['email'])->toBe('martin@example.test')
             ->and($props['household']['members'][0]['firstName'])->toBe('Marie')
-            ->and(array_keys($props['household']))->toBe(['id', 'name', 'email', 'phone', 'members'])
+            ->and(array_keys($props['household']))->toBe(['id', 'name', 'email', 'phone', 'address', 'members'])
             ->and($props['canEdit'])->toBeTrue();
     });
 
