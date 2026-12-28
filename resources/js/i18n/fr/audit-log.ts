@@ -43,12 +43,18 @@ export const auditLog = {
         '{actor} a tenté de supprimer un foyer : la demande a été refusée.',
     'audit.sentence.household.update_refused':
         '{actor} a tenté de modifier un foyer : la demande a été refusée.',
+    'audit.sentence.household.merged':
+        '{actor} a fusionné des foyers ({count} personnes).',
+    'audit.sentence.person.moved':
+        '{actor} a déplacé une personne vers le foyer {subject}.',
     'audit.sentence.invitation_link.created':
         '{actor} a créé le lien d’invitation du foyer {subject}.',
     'audit.sentence.invitation_link.regenerated':
         '{actor} a régénéré le lien d’invitation du foyer {subject}.',
     'audit.sentence.invitation_link.revoked':
         '{actor} a révoqué le lien d’invitation du foyer {subject}.',
+    'audit.sentence.invitation_link.moved':
+        '{actor} a rattaché au foyer {subject} le lien d’invitation d’un foyer fusionné.',
     'audit.sentence.invitation_link.revealed':
         '{actor} a affiché le lien d’invitation du foyer {subject}.',
     'audit.sentence.qr_pdf.requested':
