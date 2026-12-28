@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Domains\Site\Public\SiteServiceProvider;
 use App\Providers\AccessLinkRateLimitServiceProvider;
 use App\Providers\AdminLoginRateLimitServiceProvider;
 use App\Providers\AppServiceProvider;
@@ -22,6 +23,7 @@ return [
     GuestSiteRateLimitServiceProvider::class,
     GuestWriteRateLimitServiceProvider::class,
     PasswordResetRateLimitServiceProvider::class,
+    SiteServiceProvider::class,
     TeamWriteRateLimitServiceProvider::class,
     TypeScriptTransformerServiceProvider::class,
 ];

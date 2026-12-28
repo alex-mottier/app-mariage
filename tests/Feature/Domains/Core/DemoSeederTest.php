@@ -28,6 +28,7 @@ use App\Domains\Guests\Public\Data\GuestResponseStatus;
 use App\Domains\Guests\Public\Queries\InvitedEvents;
 use App\Domains\Guests\Public\Queries\ListGuests;
 use App\Domains\Guests\Public\Queries\ShowHouseholdRsvp;
+use App\Domains\Site\Internal\SitePage;
 use App\Models\User;
 use App\Support\Tenancy\WeddingContext;
 use Database\Seeders\DatabaseSeeder;
@@ -306,4 +307,21 @@ it('seeds a couple member with the two-step code enabled, once (23b)', function 
     expect($users)->toHaveCount(1)
         ->and($users->first()->hasEnabledTwoFactorAuthentication())->toBeTrue()
         ->and(decrypt($users->first()->two_factor_recovery_codes))->toContain('demo-recovery-1');
+});
+
+it('keeps the starter site as the demo home page and seeds the sanitized trap on another page, idempotently', function (): void {
+    $this->seed(DatabaseSeeder::class);
+    $this->seed(DatabaseSeeder::class);
+
+    $pages = app(WeddingContext::class)->run(Wedding::query()->where('slug', 'demo')->firstOrFail(), fn () => SitePage::query()->pluck('draft', 'slug')->all());
+
+    $home = json_decode($pages['home'], true)['fr']['content'];
+    $types = array_map(fn (array $section): string => $section['props']['column1'][0]['type'], $home);
+
+    expect($types)->toBe(['accueil', 'repondre'])
+        ->and($pages)->toHaveKey('essai-assainissement')
+        ->and($pages['essai-assainissement'])->toContain('Bienvenue')
+        ->not->toContain('<script')
+        ->not->toContain('javascript:')
+        ->not->toContain('onclick');
 });
