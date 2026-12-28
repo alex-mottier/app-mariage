@@ -37,7 +37,16 @@ const QrPdfSection = lazy(() =>
     })),
 );
 
+// Foyers proposés (tâche 57c) : à la demande, seulement quand il y a des propositions (budget de poids de l'entrée).
+const HouseholdSuggestions = lazy(() =>
+    import('@/guests/household-suggestions').then((module) => ({
+        default: module.HouseholdSuggestions,
+    })),
+);
+
 type GuestsProps = {
+    householdSuggestions?: App.Domains.Guests.Public.Data.HouseholdSuggestionData[];
+    mergeAll?: { merged: number; ignored: number; mixed?: number } | null;
     guests: App.Domains.Guests.Public.Data.GuestListData;
     canEdit: boolean;
     canExport: boolean;
@@ -50,7 +59,8 @@ type GuestsProps = {
  * personne s'ouvre d'un clic sur sa ligne (`?panel=person:<id>`) et « + Invité » ouvre `?panel=person` (tâche 24d).
  */
 export default function WeddingGuests() {
-    const { guests, canEdit, canExport } = usePage<GuestsProps>().props;
+    const { guests, canEdit, canExport, householdSuggestions, mergeAll } =
+        usePage<GuestsProps>().props;
     const { url } = usePage();
     const slug = currentWeddingSlug(url) ?? '';
     const query: GuestQuery = {
@@ -158,6 +168,17 @@ export default function WeddingGuests() {
                     </section>
                 ) : (
                     <>
+                        {canEdit &&
+                            ((householdSuggestions?.length ?? 0) > 0 ||
+                                mergeAll) && (
+                                <Suspense fallback={null}>
+                                    <HouseholdSuggestions
+                                        slug={slug}
+                                        suggestions={householdSuggestions ?? []}
+                                        result={mergeAll ?? null}
+                                    />
+                                </Suspense>
+                            )}
                         {canExport && (
                             <Suspense fallback={null}>
                                 <QrPdfSection />
