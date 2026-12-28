@@ -6,7 +6,8 @@ export const guests = {
         'Ces foyers ont la même adresse : regroupez-les pour n’envoyer qu’une invitation.',
     'guests.suggest.acceptAll': 'Tout accepter ({count})',
     'guests.suggest.mixed': 'Noms différents : à valider un par un',
-    'guests.suggest.resultMixed': '{mixed} à valider un par un (noms différents).',
+    'guests.suggest.resultMixed':
+        '{mixed} à valider un par un (noms différents).',
     'guests.suggest.accept': 'Regrouper ({count} personnes)',
     'guests.suggest.tooBig':
         'Ces {count} personnes dépassent la taille maximale d’un foyer : déplacez-en avant de regrouper.',
