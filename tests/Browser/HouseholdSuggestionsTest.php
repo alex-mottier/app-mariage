@@ -13,10 +13,10 @@ use Tests\Support\Tenancy\TenantAB;
  * puis regroupement.
  */
 
-function suggestedHousehold(string $name, string $first, string $address): Household
+function suggestedHousehold(string $name, string $first, string $address, ?string $last = null): Household
 {
     $household = Household::factory()->create(['name' => $name, 'address' => $address]);
-    Person::factory()->create(['first_name' => $first, 'last_name' => $name, 'household_id' => $household->id]);
+    Person::factory()->create(['first_name' => $first, 'last_name' => $last ?? $name, 'household_id' => $household->id]);
 
     return $household;
 }
@@ -28,9 +28,9 @@ beforeEach(function (): void {
     $ab->actAsA();
     $user = Membership::factory()->create()->user;
     suggestedHousehold('Gaillard', 'Paul', 'Avenue de la Gare 7, 1800 Vevey');
-    suggestedHousehold('Gaillard-Léa', 'Léa', 'avenue de la gare 7 - 1800 VEVEY');
+    suggestedHousehold('Gaillard-Léa', 'Léa', 'avenue de la gare 7 - 1800 VEVEY', last: 'Gaillard');
     suggestedHousehold('Rochat', 'Anne', 'Chemin des Vignes 12, Cully');
-    suggestedHousehold('Rochat-Jean', 'Jean', 'chemin des vignes 12 cully');
+    suggestedHousehold('Rochat-Jean', 'Jean', 'chemin des vignes 12 cully', last: 'Rochat');
     $ab->actAsA();
 
     $this->actingAs($user);
@@ -53,6 +53,7 @@ it('shows one proposal at a time with title and pagination in view, then merges 
         ->assertNoJavaScriptErrors();
 })->with([[1280, 800], [375, 812]]);
 
+// Noms de famille identiques (voir `beforeEach`) : « Tout accepter » saute les foyers aux noms différents (57b, S1).
 it('accepts every proposal at once and shows the result', function (int $width, int $height): void {
     $page = visit('/w/alpha/guests')->on()->desktop()->resize($width, $height);
 
