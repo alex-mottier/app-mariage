@@ -203,5 +203,7 @@ it('logs a rate limit on the second step apart from the one on the password (m28
     $this->post(hardenedUrl('/two-factor'), ['email' => $admin->email, 'code' => '000000'])->assertTooManyRequests();
 
     $blocked = PlatformAuditEvent::query()->where('action', PlatformAuditAction::LoginThrottled->value)->sole();
-    expect($blocked->context)->toBe(['limiter' => 'admin-login.totp']);
+    // m336 : the password was right, so the account trying codes is known and named on the event.
+    expect($blocked->context)->toBe(['limiter' => 'admin-login.totp'])
+        ->and($blocked->user_id)->toBe($admin->id);
 });
